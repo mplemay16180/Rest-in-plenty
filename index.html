@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After Us · Plenty Hill</title>
+<meta name="claude:search" content="A playable prototype of a village-building game seen from a fixed three-quarter view. The player places and moves a field, granary, mill, food store and bridges along a river, paints paths, and watches residents carry grain to the mill. Bubbles explain why a delivery is stuck. Similar to a small settlement or colony management sim.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+
+<header id="top">
+  <div class="brand"><h1 data-t="game.title"></h1><small data-t="game.subtitle"></small></div>
+  <output id="clock"></output>
+  <div class="group" id="speed">
+    <button data-speed="0" data-t="speed.pause"></button>
+    <button data-speed="1" data-t="speed.play"></button>
+    <button data-speed="3" data-t="speed.fast"></button>
+  </div>
+  <div class="group">
+    <button id="save" data-t="menu.save"></button>
+    <button id="load" data-t="menu.load"></button>
+    <button id="new" data-t="menu.new"></button>
+  </div>
+</header>
+
+<nav id="tools">
+  <button data-tool="select"><kbd>1</kbd><span data-t="tool.select"></span></button>
+  <button data-tool="move"><kbd>2</kbd><span data-t="tool.move"></span></button>
+  <button data-tool="path"><kbd>3</kbd><span data-t="tool.path"></span></button>
+  <button data-tool="erase"><kbd>4</kbd><span data-t="tool.erase"></span></button>
+  <hr>
+  <small data-t="tool.build"></small>
+  <div id="build"></div>
+</nav>
+
+<aside id="panel"></aside>
+<footer id="hint"><span id="toolHelp"></span><span id="cameraHelp" data-t="camera.help"></span></footer>
+<div id="toast" hidden></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

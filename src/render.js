@@ -1,0 +1,287 @@
+// Affichage du village sur un canvas 2D, vue 3/4 fixe.
+// Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
+// Ce fichier ne change jamais l'etat du jeu.
+
+import { t } from './text.js';
+
+export const TW = 48; // largeur d'une case en pixels
+export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
+
+const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad' };
+const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full']);
+
+export function buildingBox(sim, b) {
+  const d = sim.def(b);
+  const [w, h] = d.size;
+  const H = d.look.height;
+  return { x: b.x * TW, y: b.y * TH - H, w: w * TW, h: h * TH + H, base: (b.y + h) * TH, H };
+}
+
+export function residentPoint(r, pos) {
+  const p = pos || r;
+  return { x: (p.x + 0.5) * TW, y: (p.y + 0.5) * TH };
+}
+
+export function drawWorld(ctx, sim, view, ui, time) {
+  const { width, height } = sim.s;
+  ctx.fillStyle = '#0b1013';
+  ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
+
+  // ---- le sol ----
+  const x0 = Math.max(0, Math.floor(view.camX / TW) - 1), y0 = Math.max(0, Math.floor(view.camY / TH) - 1);
+  const x1 = Math.min(width - 1, Math.ceil((view.camX + view.cssW / view.zoom) / TW) + 1);
+  const y1 = Math.min(height - 1, Math.ceil((view.camY + view.cssH / view.zoom) / TH) + 3);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const px = x * TW, py = y * TH, n = hash(x, y);
+      if (sim.terrain(x, y) === '~') {
+        ctx.fillStyle = n < 0.5 ? '#1f4b57' : '#22515d';
+        ctx.fillRect(px, py, TW, TH);
+        const wave = (time / 900 + n * 6 + y * 0.35) % 1;
+        ctx.fillStyle = 'rgba(160, 220, 215, 0.18)';
+        ctx.fillRect(px + 6 + wave * 28, py + 8 + n * 14, 12, 2);
+      } else {
+        ctx.fillStyle = n < 0.33 ? '#3e5a34' : n < 0.66 ? '#42603a' : '#3a5531';
+        ctx.fillRect(px, py, TW, TH);
+        if (n > 0.85) { ctx.fillStyle = 'rgba(200, 220, 140, 0.25)'; ctx.fillRect(px + n * 30, py + 10, 2, 5); }
+        if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, n);
+        // berge : une bordure plus sombre du cote de l'eau
+        ctx.fillStyle = 'rgba(20, 30, 20, 0.55)';
+        if (x > 0 && sim.terrain(x - 1, y) === '~') ctx.fillRect(px, py, 3, TH);
+        if (x < width - 1 && sim.terrain(x + 1, y) === '~') ctx.fillRect(px + TW - 3, py, 3, TH);
+      }
+    }
+  }
+
+  // portes : un petit seuil devant chaque batiment
+  for (const b of sim.s.buildings) {
+    const door = sim.doorOf(b);
+    if (!door) continue;
+    ctx.fillStyle = 'rgba(30, 22, 15, 0.45)';
+    ctx.fillRect(door[0] * TW + 10, door[1] * TH + 2, TW - 20, 8);
+  }
+
+  // ---- les objets, du fond vers l'avant ----
+  const items = [];
+  for (const b of sim.s.buildings) items.push({ base: buildingBox(sim, b).base, b });
+  for (const r of sim.s.residents) {
+    const p = ui.positions.get(r.id) || r;
+    items.push({ base: (p.y + 0.5) * TH + 0.1, r, p });
+  }
+  items.sort((a, b) => a.base - b.base);
+  const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
+  for (const it of items) {
+    if (it.b) {
+      const box = buildingBox(sim, it.b);
+      // transparence quand un resident marche derriere
+      const hidden = box.H > 10 && residentPts.some(p => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.base - 4);
+      const ghosted = ui.moving === it.b.id;
+      ctx.globalAlpha = ghosted ? 0.25 : hidden ? 0.45 : 1;
+      drawBuilding(ctx, sim, it.b, time);
+      ctx.globalAlpha = 1;
+      if (ui.selected && ui.selected.kind === 'b' && ui.selected.id === it.b.id) outline(ctx, box);
+    } else {
+      drawResident(ctx, sim, it.r, it.p, ui, time);
+    }
+  }
+
+  // ---- bulles : pourquoi ca bloque ----
+  for (const b of sim.s.buildings) {
+    if (ui.moving === b.id) continue;
+    const key = b.alert ? b.alert.key : b.status;
+    if (!b.alert && !PROBLEM.has(key)) continue;
+    const box = buildingBox(sim, b);
+    bubble(ctx, box.x + box.w / 2, box.y - 6, t(key, b.vars), b.alert || key === 'status.output_full' ? '#e0705a' : '#e0a95a', view.zoom);
+  }
+  for (const r of sim.s.residents) {
+    if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
+    const p = residentPoint(r, ui.positions.get(r.id));
+    bubble(ctx, p.x, p.y - 34, t(r.status, r.vars), '#e0705a', view.zoom);
+  }
+
+  // ---- outils : apercu du placement, case survolee ----
+  if (ui.ghost) drawGhost(ctx, sim, ui.ghost, view.zoom);
+  if (ui.hoverTile && (ui.tool === 'path' || ui.tool === 'erase')) {
+    const [hx, hy] = ui.hoverTile;
+    ctx.strokeStyle = ui.tool === 'path' ? 'rgba(248, 181, 121, 0.9)' : 'rgba(224, 112, 90, 0.9)';
+    ctx.lineWidth = 2 / view.zoom;
+    ctx.strokeRect(hx * TW + 1, hy * TH + 1, TW - 2, TH - 2);
+  }
+}
+
+function drawPathTile(ctx, sim, x, y, n) {
+  const px = x * TW, py = y * TH;
+  ctx.fillStyle = '#8a7556';
+  const pad = 6;
+  ctx.fillRect(px + pad, py + pad, TW - 2 * pad, TH - 2 * pad);
+  // relier aux chemins voisins
+  if (sim.hasPath(x - 1, y)) ctx.fillRect(px, py + pad, pad, TH - 2 * pad);
+  if (sim.hasPath(x + 1, y)) ctx.fillRect(px + TW - pad, py + pad, pad, TH - 2 * pad);
+  if (sim.hasPath(x, y - 1)) ctx.fillRect(px + pad, py, TW - 2 * pad, pad);
+  if (sim.hasPath(x, y + 1)) ctx.fillRect(px + pad, py + TH - pad, TW - 2 * pad, pad);
+  ctx.fillStyle = 'rgba(60, 45, 30, 0.5)';
+  ctx.fillRect(px + 12 + n * 18, py + 12, 3, 2);
+  ctx.fillRect(px + 30 - n * 10, py + 19, 2, 2);
+}
+
+export function drawBuilding(ctx, sim, b, time, tint) {
+  const d = sim.def(b);
+  const box = buildingBox(sim, b);
+  const { x, H } = box;
+  const top = b.y * TH, [w, h] = d.size;
+  const W = w * TW, D = h * TH;
+  const color = tint || d.look.color;
+
+  if (b.type === 'field') {
+    ctx.fillStyle = shade(color, -0.25);
+    ctx.fillRect(x, top, W, D);
+    const ripe = Math.min(1, ((b.inv.grain || 0) + 1) / 6);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = shade(color, -0.05 + 0.25 * ripe);
+      ctx.fillRect(x + 4, top + 4 + i * (D - 8) / 6, W - 8, (D - 8) / 6 - 3);
+    }
+    ctx.strokeStyle = '#5b4a33'; ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, top + 1, W - 2, D - 2);
+    return;
+  }
+  if (b.type === 'bridge') {
+    ctx.fillStyle = '#6b4a35';
+    ctx.fillRect(x - 6, top + 4, W + 12, D - 8);
+    ctx.fillStyle = shade('#6b4a35', 0.15);
+    for (let i = 0; i < 9; i++) ctx.fillRect(x - 4 + i * (W + 8) / 9, top + 5, 3, D - 10);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 6, top + 1, W + 12, 4);
+    ctx.fillRect(x - 6, top + D - 6, W + 12, 4);
+    for (const px of [x - 6, x + W / 2 - 2, x + W + 2]) { ctx.fillRect(px, top - 4, 4, 9); ctx.fillRect(px, top + D - 11, 4, 9); }
+    return;
+  }
+  // une boite : la facade, puis le toit
+  const front = top + D - H;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillRect(x + 4, top + D - 2, W, 6);
+  ctx.fillStyle = shade(color, -0.2);
+  ctx.fillRect(x, front, W, H);
+  ctx.fillStyle = shade(color, 0.12);
+  ctx.fillRect(x, top - H, W, D);
+  ctx.fillStyle = shade(color, 0.28);
+  ctx.fillRect(x, top - H + D / 2 - 2, W, 3); // faitage
+  // la porte
+  if (d.door && d.door[1] === h) {
+    const dx = x + d.door[0] * TW + TW * 0.3;
+    const dh = Math.min(H * 0.65, 26);
+    ctx.fillStyle = '#2a1d14';
+    ctx.fillRect(dx, top + D - dh, TW * 0.4, dh);
+    ctx.fillStyle = 'rgba(255, 190, 110, 0.35)';
+    ctx.fillRect(dx + 3, top + D - dh + 3, TW * 0.4 - 6, 4);
+  }
+  // une fenetre
+  ctx.fillStyle = 'rgba(255, 200, 120, 0.55)';
+  ctx.fillRect(x + W - 22, front + 8, 12, 9);
+  // la roue du moulin, du cote de l'eau
+  if (b.type === 'mill') {
+    const wetLeft = b.x > 0 && sim.terrain(b.x - 1, b.y + h - 1) === '~';
+    const cx = wetLeft ? x - 4 : x + W + 4, cy = top + D - 18;
+    const turning = b.status === 'status.working' ? time / 600 : 0;
+    ctx.strokeStyle = '#5a3b25'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = turning + i * Math.PI / 4;
+      ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 16, cy - Math.sin(a) * 16); ctx.lineTo(cx + Math.cos(a) * 16, cy + Math.sin(a) * 16); ctx.stroke();
+    }
+  }
+  if (d.look.icon) {
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(d.look.icon, x + W / 2, top - H + D / 2 - 6);
+  }
+}
+
+function drawResident(ctx, sim, r, p, ui, time) {
+  const { x, y } = residentPoint(r, p);
+  const moving = r.route && r.route.length;
+  const bob = moving ? Math.abs(Math.sin(time / 140 + r.id)) * 2 : 0;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath(); ctx.ellipse(x, y + 4, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  const c = JOB_COLOR[r.job] || '#ccc';
+  ctx.fillStyle = shade(c, -0.25);
+  roundRect(ctx, x - 6, y - 16 - bob, 12, 18, 4); ctx.fill();
+  ctx.fillStyle = '#e8d6b8';
+  ctx.beginPath(); ctx.arc(x, y - 21 - bob, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c; // un chapeau, couleur du metier
+  ctx.fillRect(x - 7, y - 27 - bob, 14, 3);
+  if (r.carry) {
+    const g = sim.defs.goods[r.carry.good];
+    ctx.fillStyle = g ? g.color : '#fff';
+    ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.5;
+    ctx.fillRect(x - 6, y - 40 - bob, 12, 9);
+    ctx.strokeRect(x - 6, y - 40 - bob, 12, 9);
+  }
+  const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
+  if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#f4e8ce';
+    ctx.fillText(r.name, x, y - 42 - bob);
+    if (sel) { ctx.strokeStyle = '#f8b579'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + 4, 11, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
+  }
+}
+
+function drawGhost(ctx, sim, g, zoom) {
+  const d = sim.defs.buildings[g.type];
+  const [w, h] = d.size;
+  ctx.globalAlpha = 0.7;
+  drawBuilding(ctx, sim, { id: -1, type: g.type, x: g.x, y: g.y, inv: {}, status: '' }, 0, g.ok ? null : '#8a3b30');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = g.ok ? 'rgba(129, 217, 207, 0.25)' : 'rgba(224, 112, 90, 0.3)';
+  ctx.fillRect(g.x * TW, g.y * TH, w * TW, h * TH);
+  if (d.door) {
+    ctx.strokeStyle = g.ok ? '#81d9cf' : '#e0705a'; ctx.lineWidth = 2 / zoom;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect((g.x + d.door[0]) * TW + 3, (g.y + d.door[1]) * TH + 3, TW - 6, TH - 6);
+    ctx.setLineDash([]);
+  }
+  if (!g.ok) bubble(ctx, (g.x + w / 2) * TW, g.y * TH - d.look.height - 6, t(g.reason), '#e0705a', zoom);
+}
+
+function bubble(ctx, x, y, text, color, zoom) {
+  const s = 1 / Math.max(0.75, Math.min(zoom, 1.4)); // texte lisible a tous les zooms
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.font = '600 12px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 22;
+  ctx.fillStyle = 'rgba(14, 20, 22, 0.92)';
+  roundRect(ctx, -w / 2, -24, w, 20, 6); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-5, -4); ctx.lineTo(0, 2); ctx.lineTo(5, -4); ctx.fillStyle = 'rgba(14, 20, 22, 0.92)'; ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(-w / 2 + 10, -14, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f4e8ce';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, -w / 2 + 17, -14);
+  ctx.restore();
+}
+
+function outline(ctx, box) {
+  ctx.strokeStyle = '#f8b579'; ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(box.x - 3, box.y - 3, box.w + 6, box.h + 6);
+  ctx.setLineDash([]);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function hash(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = c => Math.max(0, Math.min(255, Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt)));
+  return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
+}

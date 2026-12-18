@@ -1,0 +1,350 @@
+// Demarrage, boucle de jeu, souris/clavier et panneaux.
+
+import { Sim, TICKS_PER_SECOND } from './sim.js';
+import { drawWorld, buildingBox, residentPoint, TW, TH } from './render.js';
+import { loadText, t } from './text.js';
+
+const SAVE_KEY = 'after-us-save';
+const STEP_MS = 1000 / TICKS_PER_SECOND;
+
+const json = async p => (await fetch(p)).json();
+const [buildings, goods, map] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), loadText('en')]);
+const defs = { buildings, goods };
+
+let sim = Sim.newGame(defs, map);
+const canvas = document.getElementById('world');
+const ctx = canvas.getContext('2d');
+const view = { camX: 0, camY: 0, zoom: 1, cssW: 0, cssH: 0, dpr: 1 };
+const ui = {
+  tool: 'select', buildType: null, selected: null, hover: null, hoverTile: null,
+  moving: null, grab: [0, 0], ghost: null, positions: new Map(), speed: 1
+};
+
+// ---------- textes et boutons ----------
+
+for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+const buildBox = document.getElementById('build');
+for (const type of Object.keys(buildings)) {
+  const b = document.createElement('button');
+  b.dataset.build = type;
+  b.textContent = t('building.' + type);
+  buildBox.append(b);
+}
+document.getElementById('tools').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tool) setTool(b.dataset.tool);
+  if (b.dataset.build) setTool('build', b.dataset.build);
+});
+document.getElementById('speed').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) setSpeed(+b.dataset.speed);
+});
+document.getElementById('save').onclick = () => {
+  try { localStorage.setItem(SAVE_KEY, sim.save()); toast(t('menu.saved')); } catch { toast(t('menu.no_storage')); }
+};
+document.getElementById('load').onclick = () => {
+  let data = null;
+  try { data = localStorage.getItem(SAVE_KEY); } catch { return toast(t('menu.no_storage')); }
+  if (!data) return toast(t('menu.no_save'));
+  try { sim = Sim.load(defs, data); } catch (err) { return toast(t(err.message)); }
+  resetView(); toast(t('menu.loaded'));
+};
+// Nouvelle partie : un deuxieme clic dans les 3 secondes confirme (pas de fenetre confirm)
+let newArmed = 0;
+document.getElementById('new').onclick = () => {
+  if (performance.now() - newArmed > 3000) { newArmed = performance.now(); return toast(t('menu.confirm_new')); }
+  newArmed = 0;
+  sim = Sim.newGame(defs, map); resetView();
+};
+
+function resetView() {
+  ui.selected = null; ui.moving = null; ui.ghost = null; ui.positions.clear();
+  setTool('select');
+}
+
+function setTool(tool, buildType = null) {
+  ui.tool = tool; ui.buildType = buildType; ui.moving = null; ui.ghost = null;
+  for (const b of document.querySelectorAll('#tools button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.tool === tool || (tool === 'build' && b.dataset.build === buildType)));
+  }
+  updateHelp();
+}
+
+function setSpeed(s) {
+  ui.speed = s;
+  for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', String(+b.dataset.speed === s));
+}
+
+function updateHelp() {
+  let text = t('tool.' + ui.tool + '.help');
+  if (ui.tool === 'build') text = t('tool.build.help', { building: ui.buildType });
+  if (ui.moving) text = t('tool.move.carrying', { building: sim.byId.get(ui.moving).type });
+  document.getElementById('toolHelp').textContent = text;
+}
+
+let toastTimer;
+function toast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+// ---------- camera ----------
+
+function resize() {
+  view.dpr = window.devicePixelRatio || 1;
+  view.cssW = innerWidth; view.cssH = innerHeight;
+  canvas.width = Math.round(view.cssW * view.dpr);
+  canvas.height = Math.round(view.cssH * view.dpr);
+}
+function centerCamera() {
+  const mw = sim.s.width * TW, mh = sim.s.height * TH;
+  // la zone libre entre la barre d'outils (gauche) et le panneau (droite)
+  const left = 190, right = 300;
+  view.zoom = Math.max(0.6, Math.min(1.4, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
+  view.camX = mw / 2 - (left + (view.cssW - left - right) / 2) / view.zoom;
+  view.camY = mh / 2 - view.cssH / 2 / view.zoom - 10;
+}
+function zoomAt(sx, sy, factor) {
+  const z = Math.max(0.5, Math.min(2.5, view.zoom * factor));
+  const wx = view.camX + sx / view.zoom, wy = view.camY + sy / view.zoom;
+  view.zoom = z;
+  view.camX = wx - sx / z; view.camY = wy - sy / z;
+}
+const toWorld = (sx, sy) => [view.camX + sx / view.zoom, view.camY + sy / view.zoom];
+const toTile = (wx, wy) => [Math.floor(wx / TW), Math.floor(wy / TH)];
+
+addEventListener('resize', resize);
+resize(); centerCamera();
+
+// ---------- souris ----------
+
+// ce qui est sous le curseur : un resident d'abord, puis le batiment le plus en avant
+function pick(wx, wy) {
+  for (const r of sim.s.residents) {
+    const p = residentPoint(r, ui.positions.get(r.id));
+    if (Math.abs(wx - p.x) < 10 && wy > p.y - 30 && wy < p.y + 6) return { kind: 'r', id: r.id };
+  }
+  const list = sim.s.buildings.map(b => ({ b, box: buildingBox(sim, b) })).sort((a, b) => b.box.base - a.box.base);
+  for (const { b, box } of list) {
+    if (wx >= box.x && wx <= box.x + box.w && wy >= box.y && wy <= box.base) return { kind: 'b', id: b.id };
+  }
+  return null;
+}
+
+let drag = null; // { button, sx, sy, camX, camY, moved, lastTile }
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null };
+  if (e.button === 0 && (ui.tool === 'path' || ui.tool === 'erase')) paint(e);
+});
+canvas.addEventListener('pointermove', e => {
+  const [wx, wy] = toWorld(e.clientX, e.clientY);
+  ui.hoverTile = toTile(wx, wy);
+  ui.hover = pick(wx, wy);
+  updateGhost();
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+  if (drag.button === 2 || drag.button === 1) {
+    view.camX = drag.camX - (e.clientX - drag.sx) / view.zoom;
+    view.camY = drag.camY - (e.clientY - drag.sy) / view.zoom;
+  } else if (drag.button === 0 && (ui.tool === 'path' || ui.tool === 'erase')) paint(e);
+});
+canvas.addEventListener('pointerup', e => {
+  const d = drag; drag = null;
+  if (!d) return;
+  if (d.button === 2 && !d.moved) return cancel();
+  if (d.button !== 0 || d.moved) return;
+  const [wx, wy] = toWorld(e.clientX, e.clientY);
+  click(wx, wy, e.shiftKey);
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+
+function click(wx, wy, shift) {
+  const tile = toTile(wx, wy);
+  if (ui.tool === 'select') { ui.selected = pick(wx, wy); return; }
+  if (ui.tool === 'move') {
+    if (!ui.moving) {
+      const hit = pick(wx, wy);
+      if (hit && hit.kind === 'b') startMove(hit.id, tile);
+      return;
+    }
+    const g = ui.ghost;
+    const res = sim.move(ui.moving, g.x, g.y);
+    if (!res.ok) return toast(t(res.reason));
+    ui.selected = { kind: 'b', id: ui.moving };
+    ui.moving = null; ui.ghost = null; updateHelp();
+    return;
+  }
+  if (ui.tool === 'build') {
+    const g = ui.ghost;
+    const res = sim.place(ui.buildType, g.x, g.y);
+    if (!res.ok) return toast(t(res.reason));
+    ui.selected = { kind: 'b', id: res.id };
+    if (!shift) setTool('select');
+  }
+}
+
+function startMove(id, tile) {
+  const b = sim.byId.get(id);
+  ui.tool = 'move';
+  setTool('move');
+  ui.moving = id;
+  ui.grab = tile ? [tile[0] - b.x, tile[1] - b.y] : [0, 0];
+  updateGhost(); updateHelp();
+}
+
+function cancel() {
+  if (ui.moving || ui.tool !== 'select') setTool('select');
+}
+
+function updateGhost() {
+  if (!ui.hoverTile) return;
+  const [tx, ty] = ui.hoverTile;
+  if (ui.tool === 'build') {
+    const [w, h] = buildings[ui.buildType].size;
+    const x = tx - Math.floor((w - 1) / 2), y = ty - Math.floor((h - 1) / 2);
+    const c = sim.canPlace(ui.buildType, x, y);
+    ui.ghost = { type: ui.buildType, x, y, ok: c.ok, reason: c.reason };
+  } else if (ui.moving) {
+    const b = sim.byId.get(ui.moving);
+    const x = tx - ui.grab[0], y = ty - ui.grab[1];
+    const c = sim.canPlace(b.type, x, y, b.id);
+    ui.ghost = { type: b.type, x, y, ok: c.ok, reason: c.reason };
+  } else ui.ghost = null;
+}
+
+// peindre un chemin en suivant la souris, sans sauter de case
+function paint(e) {
+  const tile = toTile(...toWorld(e.clientX, e.clientY));
+  const from = drag.lastTile || tile;
+  let [x, y] = from;
+  const on = ui.tool === 'path';
+  sim.setPath(x, y, on);
+  while (x !== tile[0] || y !== tile[1]) {
+    if (x !== tile[0]) x += Math.sign(tile[0] - x); else y += Math.sign(tile[1] - y);
+    sim.setPath(x, y, on);
+  }
+  drag.lastTile = tile;
+}
+
+// ---------- clavier ----------
+
+const keys = new Set();
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  keys.add(e.key.toLowerCase());
+  if (e.key === ' ') { e.preventDefault(); setSpeed(ui.speed ? 0 : 1); }
+  if (e.key === 'Escape') cancel();
+  if (e.key === '1') setTool('select');
+  if (e.key === '2') setTool('move');
+  if (e.key === '3') setTool('path');
+  if (e.key === '4') setTool('erase');
+  if (e.key === '+' || e.key === '=') zoomAt(view.cssW / 2, view.cssH / 2, 1.15);
+  if (e.key === '-') zoomAt(view.cssW / 2, view.cssH / 2, 1 / 1.15);
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+
+function panKeys(dt) {
+  const v = 600 * dt / view.zoom;
+  if (keys.has('a') || keys.has('arrowleft')) view.camX -= v;
+  if (keys.has('d') || keys.has('arrowright')) view.camX += v;
+  if (keys.has('w') || keys.has('arrowup')) view.camY -= v;
+  if (keys.has('s') || keys.has('arrowdown')) view.camY += v;
+}
+
+// ---------- panneau d'inspection ----------
+
+const panel = document.getElementById('panel');
+panel.addEventListener('click', e => {
+  if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
+});
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function statusColor(key, alert) {
+  if (alert || key === 'status.output_full' || key === 'res.stuck' || key === 'res.no_path') return '#e0705a';
+  if (key === 'status.no_worker' || key === 'status.waiting_input') return '#e0a95a';
+  if (key === 'status.working' || key.startsWith('res.')) return '#81d9cf';
+  return '#7d8c88';
+}
+
+function renderPanel() {
+  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0 }))}</p>`;
+  const sel = ui.selected;
+  const b = sel && sel.kind === 'b' ? sim.byId.get(sel.id) : null;
+  const r = sel && sel.kind === 'r' ? sim.s.residents.find(x => x.id === sel.id) : null;
+  let html = '';
+  if (b) {
+    const d = sim.def(b);
+    const key = b.alert ? b.alert.key : b.status;
+    html += `<h2>${esc(t('building.' + b.type))}</h2>`;
+    if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
+    const goodsList = { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
+    if (Object.keys(goodsList).length) {
+      html += `<small>${esc(t('panel.inventory'))}</small>`;
+      for (const [g, cap] of Object.entries(goodsList)) {
+        const have = b.inv[g] || 0, coming = b.resIn[g] || 0;
+        html += `<div class="row"><span>${esc(t('good.' + g))}</span><span class="bar">` +
+          `<i style="width:${100 * have / cap}%;background:${goods[g].color}"></i>` +
+          `<i style="width:${100 * coming / cap}%;background:${goods[g].color};opacity:.35"></i></span>` +
+          `<span>${have} / ${cap}</span></div>`;
+        if (coming) html += `<div class="muted" style="margin:-4px 0 4px 72px">${esc(t('panel.incoming', { qty: coming }))}</div>`;
+      }
+    }
+    const workers = sim.s.residents.filter(x => x.work === b.id);
+    if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
+    html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`;
+  } else if (r) {
+    html += `<h2>${esc(r.name)}</h2><small>${esc(t('job.' + r.job))}</small>`;
+    html += `<div class="status"><span class="dot" style="background:${statusColor(r.status)}"></span><span>${esc(t(r.status, r.vars))}</span></div>`;
+    if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
+  } else {
+    html += `<p class="muted">${esc(t('panel.hint'))}</p>`;
+  }
+  html += stats;
+  if (panel.innerHTML !== html) panel.innerHTML = html;
+}
+
+// ---------- boucle ----------
+
+let last = performance.now(), acc = 0, panelTimer = 0;
+const prev = new Map();
+function frame(now) {
+  const dt = Math.min(0.25, (now - last) / 1000);
+  last = now;
+  panKeys(dt);
+  acc += dt * 1000 * ui.speed;
+  let steps = 0;
+  while (acc >= STEP_MS && steps < 40) {
+    for (const r of sim.s.residents) prev.set(r.id, [r.x, r.y]);
+    sim.tick();
+    acc -= STEP_MS; steps++;
+  }
+  if (steps === 40) acc = 0;
+  // position entre deux pas de simulation, pour un mouvement fluide
+  const a = ui.speed ? acc / STEP_MS : 1;
+  for (const r of sim.s.residents) {
+    const p = prev.get(r.id) || [r.x, r.y];
+    const far = Math.abs(p[0] - r.x) > 1.5 || Math.abs(p[1] - r.y) > 1.5;
+    ui.positions.set(r.id, far ? { x: r.x, y: r.y } : { x: p[0] + (r.x - p[0]) * a, y: p[1] + (r.y - p[1]) * a });
+  }
+  if (ui.selected && ui.selected.kind === 'b' && !sim.byId.get(ui.selected.id)) ui.selected = null;
+  ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
+  drawWorld(ctx, sim, view, ui, now);
+  const c = sim.clock();
+  document.getElementById('clock').textContent = t('clock', { day: c.day, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
+  canvas.style.cursor = ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
+  if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); }
+  requestAnimationFrame(frame);
+}
+
+setTool('select');
+setSpeed(1);
+renderPanel();
+requestAnimationFrame(frame);
+window.afterUs = { get sim() { return sim; }, ui, view }; // pour les tests dans le navigateur
