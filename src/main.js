@@ -2,7 +2,7 @@
 
 import { Sim, TICKS_PER_SECOND } from './sim.js';
 import { drawWorld, buildingBox, residentPoint, TW, TH } from './render.js';
-import { loadText, t } from './text.js';
+import { loadText, t, pick as pickText } from './text.js';
 
 const SAVE_KEY = 'after-us-save';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
@@ -17,7 +17,8 @@ const ctx = canvas.getContext('2d');
 const view = { camX: 0, camY: 0, zoom: 1, cssW: 0, cssH: 0, dpr: 1 };
 const ui = {
   tool: 'select', buildType: null, selected: null, hover: null, hoverTile: null,
-  moving: null, grab: [0, 0], ghost: null, positions: new Map(), speed: 1
+  moving: null, grab: [0, 0], ghost: null, positions: new Map(), speed: 1,
+  held: null, dropTarget: null // held : le villageois dans la main { id, wx, wy, cry }
 };
 
 // ---------- textes et boutons ----------
@@ -138,8 +139,12 @@ let drag = null; // { button, sx, sy, camX, camY, moved, lastTile }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
-  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null };
+  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
   if (e.button === 0 && (ui.tool === 'path' || ui.tool === 'erase')) paint(e);
+  if (e.button === 0 && ui.tool === 'select') {
+    const hit = pick(...toWorld(e.clientX, e.clientY));
+    if (hit && hit.kind === 'r') drag.resident = hit.id;
+  }
 });
 canvas.addEventListener('pointermove', e => {
   const [wx, wy] = toWorld(e.clientX, e.clientY);
@@ -148,6 +153,8 @@ canvas.addEventListener('pointermove', e => {
   updateGhost();
   if (!drag) return;
   if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+  if (drag.resident != null && drag.moved && !ui.held) liftHeld(drag.resident, wx, wy);
+  if (ui.held) { ui.held.wx = wx; ui.held.wy = wy; ui.dropTarget = dropTargetAt(wx, wy); return; }
   if (drag.button === 2 || drag.button === 1) {
     view.camX = drag.camX - (e.clientX - drag.sx) / view.zoom;
     view.camY = drag.camY - (e.clientY - drag.sy) / view.zoom;
@@ -156,6 +163,7 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   const d = drag; drag = null;
   if (!d) return;
+  if (ui.held) return dropHeld();
   if (d.button === 2 && !d.moved) return cancel();
   if (d.button !== 0 || d.moved) return;
   const [wx, wy] = toWorld(e.clientX, e.clientY);
@@ -198,7 +206,67 @@ function startMove(id, tile) {
 }
 
 function cancel() {
+  if (ui.held) return dropHeld();
   if (ui.moving || ui.tool !== 'select') setTool('select');
+}
+
+// ---------- la main : prendre et deposer un villageois ----------
+
+function liftHeld(id, wx, wy) {
+  if (!sim.liftResident(id)) return;
+  ui.held = { id, wx, wy, cry: pickText('hand.cries') };
+  ui.selected = { kind: 'r', id };
+  squeak(id);
+  document.getElementById('toolHelp').textContent = t('hand.help');
+}
+
+// le batiment sous la main, s'il peut recevoir ce villageois
+function dropTargetAt(wx, wy) {
+  const hit = pick(wx, wy);
+  if (!hit || hit.kind !== 'b') return null;
+  const d = sim.def(sim.byId.get(hit.id));
+  return d.worker || d.storage ? hit.id : null;
+}
+
+function dropHeld() {
+  const { id, wx, wy } = ui.held;
+  const target = ui.dropTarget;
+  ui.held = null; ui.dropTarget = null;
+  const r = sim.s.residents.find(x => x.id === id);
+  if (target != null) {
+    const b = sim.byId.get(target);
+    const res = sim.assignResident(id, target);
+    sim.dropResident(id, ...sim.doorOf(b));
+    if (res.ok) {
+      let msg = t('hand.assigned', { name: r.name, job: res.job });
+      const other = res.replaced != null && sim.s.residents.find(x => x.id === res.replaced);
+      if (other) msg += ' ' + t('hand.replaced', { name: other.name });
+      toast(msg);
+    }
+  } else {
+    sim.dropResident(id, ...toTile(wx, wy + 14));
+  }
+  prev.delete(id);
+  updateHelp();
+}
+
+// un petit cri, plus ou moins aigu selon le villageois
+let audio = null;
+function squeak(id) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    const base = 620 + (id * 137) % 380;
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(base, now);
+    o.frequency.exponentialRampToValueAtTime(base * 1.9, now + 0.09);
+    o.frequency.exponentialRampToValueAtTime(base * 1.3, now + 0.2);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    o.connect(g).connect(audio.destination);
+    o.start(now); o.stop(now + 0.25);
+  } catch { /* pas de son : le jeu continue */ }
 }
 
 function updateGhost() {
@@ -338,7 +406,7 @@ function frame(now) {
   drawWorld(ctx, sim, view, ui, now);
   const c = sim.clock();
   document.getElementById('clock').textContent = t('clock', { day: c.day, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
-  canvas.style.cursor = ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
+  canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
   if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); }
   requestAnimationFrame(frame);
 }

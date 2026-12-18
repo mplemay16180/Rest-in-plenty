@@ -43,7 +43,7 @@ export class Sim {
     const r = {
       id: this.s.nextId++, name, job, work, x, y,
       route: null, goal: null, task: null, carry: null,
-      atWork: false, wait: 0, status: 'res.idle', vars: {}
+      atWork: false, held: false, wait: 0, status: 'res.idle', vars: {}
     };
     this.s.residents.push(r);
     return r;
@@ -63,7 +63,9 @@ export class Sim {
         if (r.task && (gone.has(r.task.src) || gone.has(r.task.dst))) { r.task = null; r.route = null; }
       }
     }
-    return new Sim(defs, s);
+    const sim = new Sim(defs, s);
+    for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
+    return sim;
   }
 
   // ---------- grille ----------
@@ -230,6 +232,50 @@ export class Sim {
     return null;
   }
 
+  // ---------- la main : soulever, deposer, affecter ----------
+
+  // Soulever un resident : il arrete de marcher. S'il allait chercher quelque chose, la reservation
+  // est liberee ; s'il porte deja des marchandises, il les garde et finira sa livraison.
+  liftResident(id) {
+    const r = this.s.residents.find(x => x.id === id);
+    if (!r || r.held) return false;
+    if (r.task && r.task.phase === 'pickup') { this.release(r.task); r.task = null; }
+    r.held = true; r.atWork = false; r.route = null; r.wait = 0;
+    say(r, 'res.held', {});
+    return true;
+  }
+
+  // Deposer sur une case ; si on ne peut pas s'y tenir (eau, batiment), la plus proche qui va.
+  dropResident(id, x, y) {
+    const r = this.s.residents.find(x => x.id === id);
+    if (!r) return false;
+    x = Math.max(0, Math.min(this.s.width - 1, x)); y = Math.max(0, Math.min(this.s.height - 1, y));
+    const spot = this.cost(x, y) === Infinity ? this.nearestWalkable([x, y]) : [x, y];
+    if (spot) { r.x = spot[0]; r.y = spot[1]; }
+    r.held = false; r.route = null; r.goal = null;
+    return true;
+  }
+
+  // Affecter un resident a un batiment : un poste (champ, moulin) ou un entrepot (il devient porteur).
+  // Un seul travailleur par poste : celui qui y etait devient porteur.
+  assignResident(id, buildingId) {
+    const r = this.s.residents.find(x => x.id === id);
+    const b = this.byId.get(buildingId);
+    if (!r || !b) return { ok: false };
+    const d = this.def(b);
+    if (d.worker) {
+      const before = this.s.residents.find(x => x.work === b.id && x !== r) || null;
+      if (before) { before.job = 'hauler'; before.work = null; before.atWork = false; }
+      r.job = d.worker; r.work = b.id; r.atWork = false;
+      return { ok: true, job: d.worker, replaced: before ? before.id : null };
+    }
+    if (d.storage) {
+      r.job = 'hauler'; r.work = null; r.atWork = false;
+      return { ok: true, job: 'hauler', replaced: null };
+    }
+    return { ok: false };
+  }
+
   // ---------- inventaires ----------
 
   capacity(b, g) {
@@ -254,7 +300,9 @@ export class Sim {
     this.s.tick++;
     for (const b of this.s.buildings) this.produce(b);
     for (const r of this.s.residents) {
-      if (r.job === 'hauler') this.haul(r); else this.work(r);
+      if (r.held) continue;
+      // une livraison commencee se termine, meme si le resident vient de changer de metier
+      if (r.task || r.job === 'hauler') this.haul(r); else this.work(r);
       this.walk(r);
     }
   }
@@ -335,6 +383,7 @@ export class Sim {
       return;
     }
     const t = r.task;
+    if (t.phase === 'pickup' && r.job !== 'hauler') { this.release(t); r.task = null; return; }
     if (t.phase === 'pickup') {
       const src = this.byId.get(t.src);
       const res = this.goTo(r, this.doorOf(src));

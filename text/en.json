@@ -59,6 +59,7 @@
   "alert.no_path": "Nobody can reach the door",
 
   "res.idle": "Nothing to carry",
+  "res.held": "Dangling in the air",
   "res.no_job": "No work",
   "res.working": "Working at the {building}",
   "res.going_to_work": "Walking to the {building}",
@@ -74,5 +75,10 @@
   "panel.carrying": "Carrying",
   "panel.move": "Move",
   "panel.stats": "Since the first morning: {grain} grain harvested, {flour} flour milled",
-  "panel.hint": "Click something in the village."
+  "panel.hint": "Click something in the village. Drag a resident to pick them up.",
+
+  "hand.help": "Drop on a field or the mill to give a job, on a store to make a carrier, or anywhere else to set them down.",
+  "hand.assigned": "{name} is now the {job}.",
+  "hand.replaced": "{name} goes back to carrying.",
+  "hand.cries": ["Eep!", "Whoa!", "Not again!", "Put me down!", "Hey!", "My lunch!", "Too high!"]
 }

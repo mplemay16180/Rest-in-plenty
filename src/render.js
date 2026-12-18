@@ -65,6 +65,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const items = [];
   for (const b of sim.s.buildings) items.push({ base: buildingBox(sim, b).base, b });
   for (const r of sim.s.residents) {
+    if (r.held) continue;
     const p = ui.positions.get(r.id) || r;
     items.push({ base: (p.y + 0.5) * TH + 0.1, r, p });
   }
@@ -80,6 +81,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
       drawBuilding(ctx, sim, it.b, time);
       ctx.globalAlpha = 1;
       if (ui.selected && ui.selected.kind === 'b' && ui.selected.id === it.b.id) outline(ctx, box);
+      if (ui.dropTarget === it.b.id) outline(ctx, box, '#81d9cf');
     } else {
       drawResident(ctx, sim, it.r, it.p, ui, time);
     }
@@ -97,6 +99,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
     const p = residentPoint(r, ui.positions.get(r.id));
     bubble(ctx, p.x, p.y - 34, t(r.status, r.vars), '#e0705a', view.zoom);
+  }
+
+  // ---- le villageois dans la main, par-dessus tout ----
+  if (ui.held) {
+    const r = sim.s.residents.find(x => x.id === ui.held.id);
+    if (r) drawHeld(ctx, r, ui.held, time, view.zoom, sim);
   }
 
   // ---- outils : apercu du placement, case survolee ----
@@ -227,6 +235,38 @@ function drawResident(ctx, sim, r, p, ui, time) {
   }
 }
 
+function drawHeld(ctx, r, h, time, zoom, sim) {
+  const x = h.wx, y = h.wy;
+  const sway = Math.sin(time / 120) * 3;
+  // l'ombre au sol, sous la main
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath(); ctx.ellipse(x, y + 26, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+  const c = JOB_COLOR[r.job] || '#ccc';
+  // les jambes qui gigotent
+  ctx.strokeStyle = shade(c, -0.45); ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 3, y + 2); ctx.lineTo(x - 4 + sway, y + 10);
+  ctx.moveTo(x + 3, y + 2); ctx.lineTo(x + 4 - sway, y + 10);
+  ctx.stroke();
+  ctx.fillStyle = shade(c, -0.25);
+  roundRect(ctx, x - 6, y - 14, 12, 17, 4); ctx.fill();
+  // les bras en l'air
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 10); ctx.lineTo(x - 11, y - 22 + sway);
+  ctx.moveTo(x + 5, y - 10); ctx.lineTo(x + 11, y - 22 - sway);
+  ctx.stroke();
+  ctx.fillStyle = '#e8d6b8';
+  ctx.beginPath(); ctx.arc(x, y - 19, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c;
+  ctx.fillRect(x - 7, y - 25, 14, 3);
+  if (r.carry) {
+    const g = sim.defs.goods[r.carry.good];
+    ctx.fillStyle = g ? g.color : '#fff';
+    ctx.fillRect(x + 8, y - 6, 9, 7);
+  }
+  bubble(ctx, x, y - 30, h.cry, '#f8b579', zoom);
+}
+
 function drawGhost(ctx, sim, g, zoom) {
   const d = sim.defs.buildings[g.type];
   const [w, h] = d.size;
@@ -262,8 +302,8 @@ function bubble(ctx, x, y, text, color, zoom) {
   ctx.restore();
 }
 
-function outline(ctx, box) {
-  ctx.strokeStyle = '#f8b579'; ctx.lineWidth = 2;
+function outline(ctx, box, color = '#f8b579') {
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(box.x - 3, box.y - 3, box.w + 6, box.h + 6);
   ctx.setLineDash([]);

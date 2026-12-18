@@ -9,6 +9,7 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **1 Select** : cliquer un bâtiment ou un résident pour voir ce qu'il fait et pourquoi il attend.
 - **2 Move** : cliquer un bâtiment, puis l'endroit où le poser. Clic droit ou Échap pour annuler.
 - **3 Path / 4 Erase path** : glisser pour tracer ou effacer un chemin. On y marche deux fois plus vite.
+- **Prendre un villageois** (outil Select) : le glisser avec la souris. Il crie un peu. Le déposer sur le champ ou le moulin lui donne ce poste (l'ancien travailleur redevient porteur), sur le grenier ou le magasin il devient porteur, ailleurs on le pose simplement. S'il portait du grain, il le garde et finit sa livraison.
 - **Build** : poser un bâtiment. Maj pour en poser plusieurs.
 - Caméra : clic droit glissé ou WASD, molette pour zoomer, Espace pour la pause.
 - **Save / Load** : une sauvegarde dans le navigateur.

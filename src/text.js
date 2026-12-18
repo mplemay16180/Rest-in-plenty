@@ -9,7 +9,7 @@ export async function loadText(lang = 'en') {
 
 export function t(key, vars = {}) {
   const raw = strings[key];
-  if (raw == null) return key;
+  if (raw == null || Array.isArray(raw)) return key;
   return raw.replace(/\{(\w+)\}/g, (_, name) => {
     const v = vars[name];
     if (v == null) return '';
@@ -18,4 +18,10 @@ export function t(key, vars = {}) {
     if (name === 'job') return t('job.' + v);
     return String(v);
   });
+}
+
+// Une phrase au hasard dans une liste (ex. les cris des villageois)
+export function pick(key) {
+  const list = strings[key];
+  return Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : t(key);
 }

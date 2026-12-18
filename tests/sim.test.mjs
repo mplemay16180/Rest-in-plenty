@@ -106,3 +106,43 @@ test('les reservations correspondent toujours aux taches en cours', () => {
   }
   assert.equal(grainEquivalent(sim), sim.s.stats.grain);
 });
+
+test('soulever un porteur garde ses grains, et il finit sa livraison une fois depose', () => {
+  const sim = Sim.newGame(defs, map);
+  let r;
+  for (let i = 0; i < 6000 && !r; i++) { sim.tick(); r = sim.s.residents.find(x => x.carry); }
+  assert.ok(r);
+  const before = grainEquivalent(sim) - sim.s.stats.grain;
+  assert.ok(sim.liftResident(r.id));
+  run(sim, 50);
+  assert.ok(r.carry, 'toujours en main pendant qu il est souleve');
+  sim.dropResident(r.id, 15, 10); // dans la riviere : il atterrit sur la berge la plus proche
+  assert.notEqual(sim.terrain(r.x, r.y), '~');
+  run(sim, 800);
+  assert.equal(grainEquivalent(sim) - sim.s.stats.grain, before);
+});
+
+test('deposer un porteur sur le moulin en fait le meunier ; l ancien devient porteur', () => {
+  const sim = Sim.newGame(defs, map);
+  run(sim, 200);
+  const mill = find(sim, 'mill');
+  const tove = sim.s.residents.find(x => x.name === 'Tove'), oda = sim.s.residents.find(x => x.name === 'Oda');
+  sim.liftResident(tove.id);
+  const res = sim.assignResident(tove.id, mill.id);
+  sim.dropResident(tove.id, ...sim.doorOf(mill));
+  assert.ok(res.ok);
+  assert.equal(tove.job, 'miller'); assert.equal(tove.work, mill.id);
+  assert.equal(oda.job, 'hauler'); assert.equal(oda.work, null);
+  run(sim, 3000);
+  assert.ok(sim.s.stats.flour > 0);
+  assert.equal(grainEquivalent(sim), sim.s.stats.grain);
+});
+
+test('une sauvegarde faite pendant qu un resident est souleve le repose au chargement', () => {
+  const sim = Sim.newGame(defs, map);
+  run(sim, 100);
+  const isa = sim.s.residents.find(x => x.name === 'Isa');
+  sim.liftResident(isa.id);
+  const loaded = Sim.load(defs, sim.save());
+  assert.equal(loaded.s.residents.find(x => x.name === 'Isa').held, false);
+});
