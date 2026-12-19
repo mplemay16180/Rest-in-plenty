@@ -1,5 +1,5 @@
 {
-  "_comment": "Les moments de l'histoire. when : night (le bilan de ce jour ou apres), year (l'aube de cette annee), lift (la main souleve ce personnage). needs : personnages qui doivent etre en sante, sinon le moment attend. margin : note de Mortimer (cle de text/en.json), gardee dans le registre. line : ce que dit le personnage.",
+  "_comment": "Les moments de l'histoire. when : night (le bilan de ce jour ou apres), year (l'aube de cette annee), lift (la main souleve ce personnage). needs : personnages qui doivent etre en sante, sinon le moment attend. margin : note de Mortimer (cle de text/en.json), gardee dans le registre. line : ce que dit le personnage. cutscene : la cinematique a montrer (data/cutscenes.json).",
   "cast": [
     "Muchu",
     "Pip",
@@ -19,7 +19,8 @@
       "do": {
         "burnHuts": 2
       },
-      "margin": "night.margin_fire"
+      "margin": "night.margin_fire",
+      "cutscene": "fire"
     },
     {
       "id": "barrels",

@@ -340,5 +340,21 @@
   "tool.grass.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
   "tool.dirt.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
   "night.skip": "Skip to the night",
-  "night.rushing": "Finishing the day… Evening work goes on until 20:00."
+  "night.rushing": "Finishing the day… Evening work goes on until 20:00.",
+  "cut.fire.1": "The third night. Something in the grass had started to glow.",
+  "cut.fire.2": "Everyone carried water. Almost everyone.",
+  "cut.fire.3": "By dawn, two homes were gone. And everyone was looking at the one who had slept through it.",
+  "cut.fire.4": "Pip found what was left of it. Mortimer wrote it down. Nobody asked where it came from.",
+  "cut.soup.1": "Pip: \"Do you think she fixed the mill?!\"",
+  "cut.soup.2": "Marta: \"What's that got to do with her being hungry?\"",
+  "cut.next": "Click or Space to continue · Esc to skip",
+  "trace.bench": "Someone fixed the bench in the night. The new plank doesn't match.",
+  "trace.grave_flowers": "Wild flowers on the grave. Nobody picked them, or so they say.",
+  "trace.blanket": "A blanket, folded, left by the door.",
+  "trace.toy_truck": "Pip's toy truck works again. String, and a bottle cap for a wheel.",
+  "trace.bucket": "A bucket of clean water, waiting by the door.",
+  "trace.firewood": "Firewood, stacked and tied. Nobody remembers cutting it.",
+  "trace.teacup": "A cracked teacup with a fresh flower in it.",
+  "trace.cairn": "A little cairn of flat stones, a feather on top.",
+  "night.trace": "Something is different this morning. Have a look around."
 }

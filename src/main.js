@@ -11,7 +11,7 @@ const MORNING_KEY = 'after-us-morning';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 
 const json = async p => (await fetch(p)).json();
-const [buildings, goods, map, rules, icons, story] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), json('data/story.json'), loadText('en')]);
+const [buildings, goods, map, rules, icons, story, cutscenes] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), json('data/story.json'), json('data/cutscenes.json'), loadText('en')]);
 const defs = { buildings, goods, rules, story };
 
 // ---------- la musique ----------
@@ -181,8 +181,50 @@ nightBtn.onclick = () => {
 
 const reportBox = document.getElementById('report');
 let reportShown = false;
+// ---------- les cinematiques ----------
+// Les images de la meme scene en fondu enchaine, avec un lent mouvement ; une ligne de texte par image.
+// Clic ou Espace : image suivante ; Echap : passer. Ensuite, la suite (le bilan).
+const cutBox = document.getElementById('cutscene');
+let cut = null; // { frames, i, done }
+function playCutscene(name, done) {
+  const frames = cutscenes[name];
+  if (!frames || !frames.length) return done();
+  for (const f of frames) { const im = new Image(); im.src = f.img; } // charger d'avance
+  cut = { frames, i: -1, done };
+  cutBox.hidden = false;
+  cutBox.querySelector('.hint').textContent = t('cut.next');
+  nextCut();
+}
+function nextCut() {
+  if (!cut) return;
+  cut.i++;
+  if (cut.i >= cut.frames.length) return endCut();
+  const f = cut.frames[cut.i];
+  const img = document.createElement('img');
+  img.src = f.img; img.alt = ''; img.className = 'move-' + (f.move || 'in');
+  cutBox.querySelector('.frames').append(img);
+  requestAnimationFrame(() => img.classList.add('shown')); // le fondu
+  const old = [...cutBox.querySelectorAll('.frames img')].slice(0, -1);
+  setTimeout(() => old.forEach(o => o.remove()), 1600);
+  const line = cutBox.querySelector('.line');
+  line.classList.remove('shown');
+  setTimeout(() => { line.textContent = t(f.text); line.classList.add('shown'); }, 500);
+}
+function endCut() {
+  const done = cut && cut.done;
+  cut = null;
+  cutBox.hidden = true;
+  cutBox.querySelector('.frames').innerHTML = '';
+  if (done) done();
+}
+cutBox.addEventListener('click', nextCut);
+
 function showReport() {
   const r = sim.s.report;
+  if (r && r.cutscene && !r.cutSeen && !sim.s.over) { // la cinematique d'abord, puis le bilan
+    reportShown = true;
+    return playCutscene(r.cutscene, () => { r.cutSeen = true; reportShown = false; });
+  }
   const card = reportBox.firstElementChild;
   if (sim.s.over) {
     card.innerHTML = `<h2 id="reportTitle">${esc(t('over.title'))}</h2><p>${esc(t('over.text'))}</p>` +
@@ -191,6 +233,7 @@ function showReport() {
   } else {
     const lines = [];
     if (r.fire) { lines.push(['dead', t('night.fire', { n: r.fire })]); lines.push(['bad', t('night.fire_blame')]); }
+    if (r.trace) lines.push(['', t('night.trace')]);
     if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
     if (r.water == null) lines.push(['bad', t('night.no_well')]);
     else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
@@ -493,7 +536,12 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.
 
 function click(wx, wy, shift) {
   const tile = toTile(wx, wy);
-  if (ui.tool === 'select') { ui.selected = pick(wx, wy); return; }
+  if (ui.tool === 'select') {
+    // une trace de la nuit : ce qu'elle raconte
+    const trace = (sim.s.traces || []).find(tr => tr.x === tile[0] && tr.y === tile[1]);
+    if (trace) { toast(t('trace.' + trace.kind)); return; }
+    ui.selected = pick(wx, wy); return;
+  }
   if (ui.tool === 'move') {
     if (!ui.moving) {
       const hit = pick(wx, wy);
@@ -655,6 +703,11 @@ const keys = new Set();
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
   keys.add(e.key.toLowerCase());
+  if (cut) { // une cinematique : Espace ou Entree avance, Echap passe
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); nextCut(); }
+    if (e.key === 'Escape') endCut();
+    return;
+  }
   if (e.key === ' ') { e.preventDefault(); setSpeed(ui.speed ? 0 : 1); }
   if (e.key === 'Escape' && !registryBox.hidden) { registryBox.hidden = true; return; }
   if (e.key === 'Escape') cancel();

@@ -123,6 +123,21 @@ function drawBorderPiece(ctx, p) {
   const w = BORDER.width * TW, h = w * img.height / img.width;
   ctx.drawImage(img, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h);
 }
+// Une trace de la nuit : un petit objet peint, et une petite lueur qui attire l'oeil
+const TRACE = { width: 0.62, anchor: [0.5, 0.975] };
+function drawTrace(ctx, tr, time) {
+  const cx = (tr.x + 0.5) * TW, cy = (tr.y + 1) * TH - 6;
+  const img = spriteOf(`art/traces/${tr.kind}.png`);
+  if (img) {
+    const w = TRACE.width * TW, h = w * img.height / img.width;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.42, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(img, cx - TRACE.anchor[0] * w, cy - TRACE.anchor[1] * h, w, h);
+  }
+  const k = (time / 1600 + tr.x * 0.37) % 1; // une etincelle qui monte doucement
+  ctx.fillStyle = `rgba(255, 236, 170, ${0.8 * Math.sin(k * Math.PI)})`;
+  ctx.beginPath(); ctx.arc(cx + 8 * Math.sin(k * 5), cy - 18 - k * 18, 2.2, 0, Math.PI * 2); ctx.fill();
+}
 function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
   const img = spec && spriteOf(`art/obstacles/${kind}.png`);
@@ -597,6 +612,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k) });
   }
+  for (const tr of sim.s.traces || []) items.push({ base: (tr.y + 1) * TH - 6, trace: tr });
   for (const o of sim.s.obstacles || []) {
     if (o[1] + o[3] < x0 - 2 || o[1] > x1 + 2 || o[2] < y0 || o[2] > y1 + 2) continue;
     items.push({ base: (o[2] + 1) * TH - 3, obstacle: o });
@@ -617,6 +633,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   for (const it of items) {
     if (it.border) drawBorderPiece(ctx, it.border);
+    else if (it.trace) drawTrace(ctx, it.trace, time);
     else if (it.obstacle) drawObstacle(ctx, it.obstacle);
     else if (it.decor) {
       const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);

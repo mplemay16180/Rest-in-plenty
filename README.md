@@ -155,3 +155,9 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - **Obstacles** : `obstacles` = `[sorte, x, y, largeur]` ; leurs cases deviennent `#` (ni bâtir ni marcher). Images dans `art/obstacles/`.
 - **Cadre** : morceaux de `art/borders/` posés tout autour, hors de la zone de jeu.
 - Un bâtiment ne devient transparent que si un villageois est vraiment caché par les pixels de son image (et jamais pour quelqu'un qui dort).
+
+## L'acte 1 en images (art suite 4)
+
+- **Cinématiques** : `data/cutscenes.json` (images de la même scène en fondu, lent mouvement `in` / `out` / `left`, une ligne de texte par image). Un moment de `data/story.json` avec `cutscene` la lance avant le bilan. Clic ou Espace : suivante ; Échap : passer. Le feu de la nuit 3 a la sienne ; celle du bol de soupe attend la panne du moulin.
+- **Traces de la nuit** : chaque matin à partir du jour 2, une petite chose (`art/traces/`) près d'un endroit qui a du sens (fleurs aux arbres du souvenir, camion de Pip, couverture d'un malade, bois l'automne…). Un clic dessus dit ce que c'est ; elle s'efface le lendemain.
+- Le panneau du moulin (mini-jeu de rêve) est gardé pour plus tard, dans `/mnt/project-files/after-us-art/suite4/mill/`.

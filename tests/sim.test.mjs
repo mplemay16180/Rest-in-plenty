@@ -798,3 +798,27 @@ test('peindre le sol : gratuit, tout de suite, 3 x 3 cases, et garde a la sauveg
   const old = JSON.parse(sim.save()); delete old.ground; delete old.painted; // une vieille sauvegarde : tout en herbe
   assert.equal(Sim.load(defs, JSON.stringify(old)).groundAt(5, 5), 'grass');
 });
+
+test('les traces de la nuit : une petite chose au matin, sur une case libre, effacee le lendemain', () => {
+  const sim = Sim.newGame(quiet, map);
+  sim.s.story.fire = 0; // pas de feu dans ce test
+  const seen = new Set();
+  for (let d = 0; d < 6; d++) {
+    sim.endDay(); sim.s.report = null;
+    assert.ok(sim.s.traces.length <= 1, 'une trace au plus par matin');
+    for (const tr of sim.s.traces) {
+      seen.add(tr.kind);
+      assert.equal(tr.day, sim.s.day);
+      assert.equal(sim.terrain(tr.x, tr.y), '.'); assert.ok(!sim.buildingAt(tr.x, tr.y)); assert.ok(!sim.hasPath(tr.x, tr.y));
+    }
+  }
+  assert.ok(seen.size >= 2, 'des traces differentes : ' + [...seen]);
+});
+
+test('le feu de la nuit 3 lance sa cinematique', () => {
+  const sim = Sim.newGame(quiet, map);
+  let rep = null;
+  for (let d = 0; d < 3 && !(rep && rep.cutscene); d++) { rep = sim.endDay(); sim.s.report = null; }
+  assert.equal(rep.cutscene, 'fire');
+  assert.ok(rep.fire > 0);
+});

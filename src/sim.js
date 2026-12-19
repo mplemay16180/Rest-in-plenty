@@ -35,7 +35,7 @@ export class Sim {
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
       trees: {}, ruins: [], story: {}, register: [], dayMark: {}, madeYesterday: null, dug: {}, bodies: [],
-      entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false, ground: {}, painted: {}, obstacles: (map.obstacles || []).map(o => o.slice())
+      entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false, ground: {}, painted: {}, traces: [], obstacles: (map.obstacles || []).map(o => o.slice())
     };
     // les obstacles (rocher, epave, gouffre...) : des cases ou on ne bat ni ne marche
     for (const [, ox, oy, ow] of map.obstacles || []) for (let x = ox; x < ox + ow; x++) {
@@ -106,6 +106,7 @@ export class Sim {
     if (s.story == null) { s.story = {}; if (s.fired) s.story.fire = s.day; } // sauvegarde d'avant le scenario
     if (s.register == null) s.register = [];
     if (s.painted == null) s.painted = {};
+    if (s.traces == null) s.traces = [];
     if (s.obstacles == null) s.obstacles = [];
     if (s.ground == null) { // sauvegarde d'avant la peinture du sol : tout en herbe, comme avant
       s.ground = {};
@@ -1035,8 +1036,44 @@ export class Sim {
     this.runStory('dawn', rep);
     s.trader = this.barrelsOpen() && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
     this.dawn(rep);
+    this.leaveTraces(rep);
     s.report = rep;
     return rep;
+  }
+
+  // ---------- les traces de la nuit ----------
+  // Pendant que le joueur dort, Muchu vit : au matin, une petite chose que personne n'a demandee.
+  // Une trace par matin (a partir du jour 2), pres d'un endroit qui a du sens ; elle s'efface le soir suivant.
+  leaveTraces(rep) {
+    const s = this.s;
+    s.traces = [];
+    if (s.day < 2 || !this.s.residents.some(r => this.isSleeper(r))) return;
+    const homeOf = name => s.buildings.find(b => b.owner === name.toLowerCase() && !b.site);
+    const doorNear = b => b && (this.doorOf(b) || [b.x, b.y + 1]);
+    const options = [];
+    for (const b of s.buildings) if (b.type === 'memorial' && !b.site) options.push(['grave_flowers', [b.x, b.y + 1]]);
+    const pip = s.residents.find(r => r.name === 'Pip');
+    if (pip) options.push(['toy_truck', [Math.round(pip.x), Math.round(pip.y)]]);
+    for (const r of s.residents) if (r.bedridden || r.health < this.rules.needs.sickBelow) {
+      const home = homeOf(r.name) || s.buildings.find(b => this.def(b).beds && !b.site);
+      if (home) options.push(['blanket', doorNear(home)]);
+    }
+    const homes = s.buildings.filter(b => b.owner && !b.site);
+    const sea = this.season().index;
+    for (const [i, kind] of (sea >= 2 ? ['firewood', 'bucket', 'bench', 'teacup', 'cairn'] : ['bucket', 'bench', 'teacup', 'cairn']).entries()) {
+      const home = homes[(s.day + i) % Math.max(1, homes.length)];
+      if (home) options.push([kind, doorNear(home)]);
+    }
+    if (!options.length) return;
+    const [kind, near] = options[(s.day * 7 + 3) % options.length];
+    // une case libre a cote (pas sur un chemin ni devant une porte)
+    const doors = s.buildings.map(b => this.doorOf(b)).filter(Boolean).map(d => d.join(','));
+    for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = near[0] + dx, y = near[1] + dy;
+      if (s.traces.length || !this.inBounds(x, y) || this.terrain(x, y) !== '.' || this.buildingAt(x, y) || this.hasPath(x, y) || doors.includes(x + ',' + y) || (x + ',' + y) in s.trees) continue;
+      s.traces.push({ kind, x, y, day: s.day });
+    }
+    if (s.traces.length && rep) rep.trace = kind;
   }
 
   // ---------- l'aube : saisons, arbres, voyageurs ----------
@@ -1124,6 +1161,7 @@ export class Sim {
       s.story[beat.id] = s.day;
       const doIt = beat.do || {};
       if (doIt.burnHuts) this.burnHuts(rep || {}, doIt.burnHuts);
+      if (beat.cutscene && rep) rep.cutscene = beat.cutscene; // la cinematique passe avant le bilan
       if (beat.margin) {
         s.register.push({ day: s.day, key: beat.margin });
         if (rep && rep.margins) rep.margins.push(beat.margin);

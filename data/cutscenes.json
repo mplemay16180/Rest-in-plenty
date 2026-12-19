@@ -1,0 +1,37 @@
+{
+  "_comment": "Les cinematiques : des images de la meme scene en fondu enchaine, avec un leger mouvement, et une ligne de texte courte par image (cle de text/en.json). Une cinematique se lance quand un moment de l'histoire (data/story.json) a cutscene.",
+  "fire": [
+    {
+      "img": "art/cutscenes/fire_01_battery.jpg",
+      "text": "cut.fire.1",
+      "move": "in"
+    },
+    {
+      "img": "art/cutscenes/fire_02_buckets.jpg",
+      "text": "cut.fire.2",
+      "move": "left"
+    },
+    {
+      "img": "art/cutscenes/fire_03_dawn.jpg",
+      "text": "cut.fire.3",
+      "move": "out"
+    },
+    {
+      "img": "art/cutscenes/fire_04_evidence.jpg",
+      "text": "cut.fire.4",
+      "move": "in"
+    }
+  ],
+  "soup": [
+    {
+      "img": "art/cutscenes/soup_01_offer.jpg",
+      "text": "cut.soup.1",
+      "move": "in"
+    },
+    {
+      "img": "art/cutscenes/soup_02_accepted.jpg",
+      "text": "cut.soup.2",
+      "move": "out"
+    }
+  ]
+}
