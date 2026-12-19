@@ -16,5 +16,9 @@
   "villagers": "art/icons/villagers.png",
   "herbs": "art/icons/herbs.png",
   "healer": "🩺",
-  "bodies": "⚱️"
+  "bodies": "⚱️",
+  "stone": "🪨",
+  "clay": "🧱",
+  "quarrier": "⛏️",
+  "digger": "🪣"
 }

@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192128';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192128';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192128';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192136';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192136';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192136';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192128';
-import { createMusic } from './music.js?v=202612192128';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192128';
+import { createDream } from './dream.js?v=202612192136';
+import { createMusic } from './music.js?v=202612192136';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192136';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -83,6 +83,10 @@ for (const type of Object.keys(buildings)) {
     const img = document.createElement('img');
     img.src = def.look.sprite; img.alt = ''; img.draggable = false;
     b.append(img);
+  } else if (def.look && def.look.icon) { // (palier 2) en attendant l'image : l'icone
+    const ico = document.createElement('i');
+    ico.className = 'tempIcon'; ico.textContent = def.look.icon;
+    b.append(ico);
   }
   const name = document.createElement('span');
   name.textContent = t('building.' + type);
@@ -383,9 +387,15 @@ const icon = key => {
 };
 
 function renderSide() {
+  // (palier 2) la carriere et la glaisiere n'apparaissent qu'a l'acte 2
+  const tier = sim.tier();
+  for (const btn of buildBox.querySelectorAll('[data-build]')) {
+    const need = buildings[btn.dataset.build].tier || 1;
+    btn.classList.toggle('locked', need > tier);
+  }
   const k = sim.kpis();
   const herbs = sim.s.buildings.some(b => b.crop === 'herbs' || sim.def(b).care) || sim.stock('herbs') > 0;
-  const goodsShown = ['grain', 'flour', 'wood', 'straw'].concat(herbs ? ['herbs'] : [], sim.barrelsOpen() ? ['barrel'] : []);
+  const goodsShown = ['grain', 'flour', 'wood', 'straw'].concat(herbs ? ['herbs'] : [], sim.tier() >= 2 ? ['stone', 'clay'] : [], sim.barrelsOpen() ? ['barrel'] : []);
   let html = `<h3>${esc(t('side.resources'))}</h3>`;
   for (const g of goodsShown) {
     const n = sim.stock(g), cap = Math.max(1, sim.storeCapacity(g)), made = sim.madePerDay(g);
@@ -412,7 +422,7 @@ function renderSide() {
   html += `<h3>${esc(t('side.workers'))} <span>· ${esc(t('side.find'))}</span></h3><div class="jobs">`;
   const all = sim.s.residents;
   const idle = all.filter(r => sim.isIdle(r)).length;
-  const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler' && !sim.isIdle(r)).length], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
+  const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(sim.tier() >= 2 ? [['quarrier'], ['digger']] : []), ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler' && !sim.isIdle(r)).length], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
   for (const [job, count] of jobs) {
     const n = count != null ? count : all.filter(r => r.job === job).length;
     html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-job="${job}" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
@@ -879,6 +889,7 @@ panel.addEventListener('click', e => {
   const bld = e.target.closest && e.target.closest('[data-bid]');
   if (bld) { ui.selected = { kind: 'b', id: +bld.dataset.bid }; renderPanel(); return; }
   if (e.target.id === 'repairBtn' && ui.selected) { sim.repair(ui.selected.id); renderPanel(); return; }
+  if (e.target.id === 'upgradeBtn' && ui.selected) { sim.upgrade(ui.selected.id); renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setOvertime(b.id, !b.overtime);
@@ -1006,7 +1017,7 @@ function renderPanel() {
     const title = b.past ? t(`memory.${b.tree}.title`) : b.type === 'memorial' ? t('panel.memorial', { name: b.name || '?' }) : owner ? t('panel.home', { name: owner }) : t('building.' + b.type);
     html += `<h2>${esc(title)}</h2>`;
     if (b.past) html += `<p class="memory">${esc(t(`memory.${b.tree}.note`))}</p>`; // la note de Mortimer
-    if (b.site) html += `<small>${esc(t(b.burnt ? 'panel.site_burnt' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
+    if (b.site) html += `<small>${esc(t(b.upgrading ? 'panel.site_upgrade' : b.burnt ? 'panel.site_burnt' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
     const goodsList = b.hold ? {} : b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
     if (Object.keys(goodsList).length) {
@@ -1032,6 +1043,12 @@ function renderPanel() {
       html += `<p class="muted">${esc(t('panel.overtime_help', { n: rules.build.overtimeHealthPerHour }))}</p>`;
     } else if (d.beds) {
       html += `<p>${esc(t('panel.beds', { n: d.beds }))}</p>`;
+      if (b.tier === 2) html += `<p class="muted">${esc(t('panel.upgraded'))}</p>`;
+      else if (b.type === 'hut' && sim.tier() >= 2) { // (palier 2) ameliorer sur place
+        const cost = Object.entries(rules.tier2.upgrade).map(([g, n]) => `${n} ${t('good.' + g)}`).join(', ');
+        html += `<button id="upgradeBtn" class="spray">${esc(t('panel.upgrade', { cost }))}</button>`;
+        html += `<p class="muted">${esc(t('panel.upgrade_help'))}</p>`;
+      }
     }
     if (d.farm && !b.site) {
       html += `<button id="cropBtn" class="spray" aria-pressed="${b.crop === 'herbs'}">${esc(t(b.crop === 'herbs' ? 'panel.crop_herbs' : 'panel.crop_grain'))}</button>`;

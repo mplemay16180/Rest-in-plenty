@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612192128';
+import { findPath } from './path.js?v=202612192136';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -251,6 +251,8 @@ export class Sim {
         return { ok: false, reason: 'place.door_blocked' };
       }
     }
+    if (d.tier && d.tier > this.tier()) return { ok: false, reason: 'place.locked' };
+    if (d.nearRocks && !this.rockPileNear(type, x, y)) return { ok: false, reason: 'place.needs_rocks' };
     if (d.touchWater) {
       let wet = false;
       this.forFootprint(type, x, y, (cx, cy) => {
@@ -605,6 +607,7 @@ export class Sim {
       }
     }
     if (d.chops && !this.nearestTree(b)) return setStatus(b, 'status.no_trees', {});
+    if (d.nearRocks && !this.rockPileNear(b.type, b.x, b.y)) return setStatus(b, 'status.rocks_gone', {});
     setStatus(b, 'status.working', {});
     // la progression compte en centiemes de tick : un champ fatigue avance moins vite
     const pace = worker ? this.speedOf(worker) : 1; // un enfant au travail va moitie moins vite
@@ -622,6 +625,7 @@ export class Sim {
         if (k > 0) { b.inv[g] = (b.inv[g] || 0) + k; this.s.stats[g] = (this.s.stats[g] || 0) + k; }
       }
       if (d.chops) this.chop(this.nearestTree(b));
+      if (d.nearRocks) this.quarry(this.rockPileNear(b.type, b.x, b.y));
     }
   }
 
@@ -648,7 +652,7 @@ export class Sim {
   // ---------- chantiers ----------
 
   // Un chantier deplace ne demande aucun materiau ; il se remonte en la moitie du temps.
-  siteCost(b) { return b.moved ? {} : this.def(b).cost; }
+  siteCost(b) { return b.moved ? {} : b.upgrading ? this.rules.tier2.upgrade : this.def(b).cost; }
   siteSeconds(b) {
     const M = this.rules.move, d = this.def(b);
     return b.moved ? (d.build || M.baseSeconds) * M.factor : d.build;
@@ -707,6 +711,7 @@ export class Sim {
     }
     for (const [g, n] of Object.entries(this.siteCost(b))) b.inv[g] -= n;
     if (!b.moved && !b.burnt) this.s.stats.built = (this.s.stats.built || 0) + 1;
+    if (b.upgrading) { b.tier = 2; delete b.upgrading; } // la hutte est maintenant en pierre et argile
     b.site = false; b.overtime = false; delete b.build; delete b.moved; delete b.burnt;
     if (b.felled) { this.put('wood', b.felled); delete b.felled; } // les arbres abattus pour faire de la place
   }
@@ -1046,10 +1051,11 @@ export class Sim {
       const need = R.winter.heatPerHutByYear[Math.min(sea.year, R.winter.heatPerHutByYear.length) - 1];
       rep.heat = { burned: 0, cold: 0 };
       for (const h of huts) {
-        const got = this.take('wood', need);
-        if (got < need) this.put('wood', got); // pas assez pour la nuit : on garde le bois
+        const want = h.tier === 2 ? Math.ceil(need / 2) : need; // la pierre et l'argile gardent la chaleur : moitie moins de bois
+        const got = this.take('wood', want);
+        if (got < want) this.put('wood', got); // pas assez pour la nuit : on garde le bois
         else rep.heat.burned += got;
-        warm.set(h.id, got === need);
+        warm.set(h.id, got === want);
       }
     }
     // l'infirmerie : les plus malades y dorment, une herbe chacun, s'il y a quelqu'un pour soigner
@@ -1259,10 +1265,43 @@ export class Sim {
     return false;
   }
 
+  // ---------- le palier 2 : pierre et argile ----------
+
+  // Debloque apres le reve du moulin (debut de l'acte 2), ou des l'annee 2.
+  tier() { return this.s.story.mill_dream != null || this.season().year >= 2 ? 2 : 1; }
+
+  // La pile de roches qui touche l'emprise (une carriere se pose contre elle).
+  rockPileNear(type, x, y) {
+    const kinds = this.rules.tier2.quarry.kinds;
+    const cells = new Set();
+    this.forFootprint(type, x, y, (cx, cy) => { for (const [ax, ay] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) cells.add(ax + ',' + ay); });
+    return this.s.obstacles.find(o => kinds.includes(o[0]) && Array.from({ length: o[3] }, (_, i) => (o[1] + i) + ',' + o[2]).some(k => cells.has(k))) || null;
+  }
+
+  // Une pierre de moins dans la pile ; vide, elle disparait et la case redevient du sol.
+  quarry(o) {
+    if (!o) return;
+    if (o[4] == null) o[4] = this.rules.tier2.quarry.perTile * o[3];
+    o[4]--;
+    if (o[4] > 0) return;
+    for (let i = 0; i < o[3]; i++) if (this.terrain(o[1] + i, o[2]) === '#') this.setTerrain(o[1] + i, o[2], '.');
+    this.s.obstacles = this.s.obstacles.filter(x => x !== o);
+    this.changed();
+  }
+
+  // Ameliorer une hutte sur place : un chantier du soir (pierre + argile) ; on n'y dort pas pendant les travaux.
+  upgrade(id) {
+    const b = this.byId.get(id);
+    if (!b || b.type !== 'hut' || b.site || b.tier === 2 || this.tier() < 2) return false;
+    b.site = true; b.upgrading = true; b.build = 0; b.overtime = false;
+    this.changed();
+    return true;
+  }
+
   // Le feu : il brule les premieres huttes. La maison d'un personnage reste, noircie, a reparer.
   burnHuts(rep, n) {
     const s = this.s;
-    const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id).slice(0, n);
+    const huts = s.buildings.filter(b => this.def(b).beds && !b.site && b.tier !== 2).sort((a, b) => a.id - b.id).slice(0, n); // la pierre ne brule pas
     for (const b of huts) {
       if (b.owner) {
         this.dropTasks(b);

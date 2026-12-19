@@ -16,5 +16,11 @@
   },
   "herbs": {
     "color": "#7fae5a"
+  },
+  "stone": {
+    "color": "#a39e92"
+  },
+  "clay": {
+    "color": "#c0714a"
   }
 }

@@ -115,5 +115,20 @@
   },
   "burial": {
     "sickPerNight": 8
+  },
+  "tier2": {
+    "_help": "Palier 2 (acte 2) : debloque apres le reve du moulin, ou des l'annee 2. Une pile de roches donne perTile pierres par case, puis disparait.",
+    "upgrade": {
+      "stone": 6,
+      "clay": 4
+    },
+    "quarry": {
+      "kinds": [
+        "rocks",
+        "boulder",
+        "slab"
+      ],
+      "perTile": 20
+    }
   }
 }

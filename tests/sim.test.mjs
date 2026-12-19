@@ -907,3 +907,38 @@ test('fin de l\'acte 1 : le moulin tombe en panne au jour 20, le reve le repare,
   assert.equal(sim.s.millBroken, false);
   assert.ok(sim.barrelsOpen()); // l'acte 2 commence avec les barils
 });
+
+test('palier 2 : carriere contre les roches (qui s epuisent), glaisiere au bord de l eau, hutte amelioree', () => {
+  const sim = Sim.newGame(defs, map);
+  const T = defs.rules.tier2;
+  // trouve une case libre a cote d'une pile de roches et une au bord de l'eau
+  const spot = (type, ok) => { for (let y = 0; y < sim.s.height; y++) for (let x = 0; x < sim.s.width; x++) if (ok(x, y) && sim.canPlace(type, x, y).ok) return [x, y]; return null; };
+  sim.s.obstacles.push(['rocks', 0, 0, 1]);
+  sim.setTerrain(0, 0, '#');
+  assert.equal(sim.tier(), 1);
+  const q0 = spot('quarry', () => true);
+  assert.equal(q0, null, 'rien avant l acte 2');
+  sim.s.story.mill_dream = 20;
+  assert.equal(sim.tier(), 2);
+  const q = spot('quarry', () => true);
+  assert.ok(q, 'une carriere se pose contre les roches');
+  assert.ok(sim.rockPileNear('quarry', ...q));
+  const c = spot('claypit', () => true);
+  assert.ok(c, 'une glaisiere au bord de l eau');
+  // la pile s'epuise et disparait
+  const pile = sim.rockPileNear('quarry', ...q);
+  for (let i = 0; i < T.quarry.perTile * pile[3]; i++) sim.quarry(pile);
+  assert.ok(!sim.s.obstacles.includes(pile));
+  assert.equal(sim.terrain(pile[1], pile[2]), '.');
+  // amelioration d'une hutte : chantier pierre + argile, puis moitie moins de bois et pas de feu
+  const hut = sim.s.buildings.find(b => b.type === 'hut' && !b.site);
+  assert.ok(sim.upgrade(hut.id));
+  assert.deepEqual(sim.needs(hut), T.upgrade);
+  for (const [g, n] of Object.entries(T.upgrade)) hut.inv[g] = n;
+  sim.finishSite(hut);
+  assert.equal(hut.tier, 2);
+  assert.ok(!hut.site && sim.beds() > 0);
+  const rep = {};
+  sim.burnHuts(rep, 99);
+  assert.ok(sim.s.buildings.includes(hut) && !hut.burnt, 'la pierre ne brule pas');
+});

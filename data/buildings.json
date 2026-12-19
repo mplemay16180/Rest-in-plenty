@@ -65,7 +65,9 @@
       "wood": 30,
       "straw": 20,
       "barrel": 12,
-      "herbs": 20
+      "herbs": 20,
+      "stone": 30,
+      "clay": 30
     },
     "look": {
       "color": "#8c5e3c",
@@ -145,7 +147,6 @@
       1
     ],
     "on": "land",
-    
     "well": true,
     "look": {
       "color": "#6f7d86",
@@ -456,6 +457,72 @@
           1.587
         ]
       }
+    }
+  },
+  "quarry": {
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      0,
+      2
+    ],
+    "on": "land",
+    "tier": 2,
+    "nearRocks": true,
+    "worker": "quarrier",
+    "output": {
+      "stone": 6
+    },
+    "recipe": {
+      "in": {},
+      "out": {
+        "stone": 1
+      },
+      "seconds": 20
+    },
+    "cost": {
+      "wood": 8
+    },
+    "build": 30,
+    "look": {
+      "color": "#8d8a80",
+      "height": 18,
+      "icon": "⛏"
+    }
+  },
+  "claypit": {
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      0,
+      2
+    ],
+    "on": "land",
+    "tier": 2,
+    "touchWater": true,
+    "worker": "digger",
+    "output": {
+      "clay": 6
+    },
+    "recipe": {
+      "in": {},
+      "out": {
+        "clay": 1
+      },
+      "seconds": 16
+    },
+    "cost": {
+      "wood": 6
+    },
+    "build": 24,
+    "look": {
+      "color": "#a0613d",
+      "height": 10,
+      "icon": "🧱"
     }
   }
 }
