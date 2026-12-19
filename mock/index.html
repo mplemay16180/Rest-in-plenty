@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><title>Maquette menus</title>
+<style>
+@font-face{font-family:'Share Tech';src:url(../fonts/ShareTech.woff2)}
+*{box-sizing:border-box}
+body{margin:0;width:1500px;height:900px;background:url(bg.png) center/cover;color:#ecdfc6;font:16px 'Share Tech',sans-serif;position:relative;overflow:hidden}
+.p{position:absolute;background:linear-gradient(#2a211a,#1d1612);border:2px solid #5a3c26;border-radius:5px;box-shadow:0 0 0 1px #120d0a,inset 0 0 0 1px #3d2c1f,0 6px 18px rgba(0,0,0,.55);padding:12px}
+.p:before,.p:after{content:'';position:absolute;top:5px;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c9905e,#5a3a22)}
+.p:before{left:5px}.p:after{right:5px}
+h3{margin:0 0 8px;font-size:13px;letter-spacing:.14em;color:#c98d5a;text-transform:uppercase;font-weight:400}
+h2{margin:0 0 2px;font-size:24px;font-weight:400;color:#f6e9cf}
+.mut{color:#a08f77;font-size:14px}
+.btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid #6b4a30;border-radius:4px;background:linear-gradient(#3a2c21,#2a1f17);color:#e6d5b8;font-size:14px;letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 1px 0 #55402e}
+.btn.on{color:#1c130c;background:linear-gradient(#f8b579,#d98f52);border-color:#f8c79a;box-shadow:none}
+.res{display:grid;grid-template-columns:26px 1fr 54px 62px;gap:8px;align-items:center;height:34px;border-bottom:1px solid #33261c}
+.res img{width:24px;height:24px;object-fit:contain}
+.bar{height:8px;background:#120d0a;border-radius:4px;overflow:hidden;border:1px solid #3d2c1f}.bar i{display:block;height:100%;border-radius:3px}
+.up{color:#a9bd62}.dn{color:#e0704e}.num{text-align:right}
+.jobs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.job{border:1px solid #4a3524;border-radius:4px;background:#211812;text-align:center;padding:5px 0 4px;font-size:12px;color:#a08f77;letter-spacing:.06em}
+.job b{display:block;font-size:19px;color:#f6e9cf;font-weight:400}.job img{width:26px;height:26px;object-fit:contain}
+.job.warn{border-color:#f8b579;color:#f8b579}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;text-align:left;border-bottom:1px solid #33261c;font-weight:400}
+th{font-size:12px;letter-spacing:.12em;color:#c98d5a;text-transform:uppercase}
+td img{width:30px;height:34px;object-fit:contain;vertical-align:middle}
+.sel{background:#1a120d;color:#ecdfc6;border:1px solid #6b4a30;border-radius:4px;padding:4px 8px;font:inherit;width:170px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.b{border:1px solid #4a3524;border-radius:4px;background:#211812;text-align:center;padding:5px 2px;font-size:13px}.b img{height:44px;max-width:74px;object-fit:contain;display:block;margin:0 auto 2px}
+.b small{color:#a08f77;font-size:11px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tag{position:absolute;background:#f8b579;color:#1c130c;font-size:13px;padding:2px 8px;border-radius:3px;letter-spacing:.05em}
+</style>
+<!-- barre du haut -->
+<div class="p" style="left:12px;top:10px;right:12px;height:54px;padding:9px 14px;display:flex;align-items:center;gap:8px">
+ <span style="font-size:24px;color:#f6e9cf;margin-right:18px">Rest in Plenty</span>
+ <span class="mut" style="font-size:16px;color:#d9c7a6">Spring · day 1 · 06:15</span>
+ <span style="flex:1"></span>
+ <span class="btn">❚❚</span><span class="btn on">▶</span><span class="btn">▶▶</span>
+ <span class="btn" style="margin-left:10px;border-color:#f8b579;color:#f8b579">Call it a night</span>
+ <span class="btn" style="margin-left:10px">☰ Menu</span>
+</div>
+<!-- barre de droite compacte -->
+<div class="p" style="right:12px;top:76px;width:300px">
+ <h3>Resources</h3>
+ <div class="res"><img src="../art/icons/grain.png"><div class="bar"><i style="width:0;background:#d9a441"></i></div><span class="num">0/30</span><span class="up">▲ +0</span></div>
+ <div class="res"><img src="../art/icons/flour.png"><div class="bar"><i style="width:40%;background:#e8dcc0"></i></div><span class="num">12/30</span><span class="dn">▼ −7</span></div>
+ <div class="res"><img src="../art/icons/wood.png"><div class="bar"><i style="width:0;background:#a8703f"></i></div><span class="num">0/30</span><span class="up">▲ +0</span></div>
+ <div class="res"><img src="../art/icons/straw.png"><div class="bar"><i style="width:0;background:#d8c26a"></i></div><span class="num">0/20</span><span class="up">▲ +0</span></div>
+ <div class="res" style="border:0"><img src="../art/icons/beds.png"><div class="bar"><i style="width:70%;background:#7fb8b0"></i></div><span class="num">7/10</span><span class="mut">beds</span></div>
+ <h3 style="margin-top:10px">Workers <span class="mut" style="letter-spacing:0;text-transform:none">· click to find them</span></h3>
+ <div class="jobs">
+  <div class="job"><img src="../art/icons/farmer.png"><b>1</b>Farm</div><div class="job"><img src="../art/icons/miller.png"><b>1</b>Mill</div>
+  <div class="job"><img src="../art/icons/woodcutter.png"><b>1</b>Wood</div><div class="job"><img src="../art/icons/hauler.png"><b>1</b>Carry</div>
+  <div class="job"><img src="../art/icons/villagers.png"><b>1</b>Heal</div><div class="job"><img src="../art/icons/child.png"><b>1</b>Child</div>
+  <div class="job warn" style="grid-column:span 2"><img src="../art/icons/idle.png"><b>1</b>Nothing to do</div>
+ </div>
+</div>
+<!-- menu Build -->
+<div class="p" style="left:12px;top:76px;width:356px">
+ <div class="tabs"><span class="btn on">Buildings</span><span class="btn">Terrain</span><span style="flex:1"></span><span class="btn">Move</span></div>
+ <div class="grid">
+  <div class="b"><img src="../art/buildings/field.png">Field</div><div class="b"><img src="../art/buildings/granary.png">Granary</div>
+  <div class="b"><img src="../art/buildings/mill.png">Mill</div><div class="b"><img src="../art/buildings/foodstore.png">Food store</div>
+  <div class="b"><img src="../art/buildings/well.png">Well</div><div class="b"><img src="../art/buildings/woodcutter.png">Woodcutter</div>
+  <div class="b"><img src="../art/buildings/hut.png">Hut<br><small>6 wood · 4 straw</small></div><div class="b"><img src="../art/buildings/infirmary.png">Infirmary<br><small>8 wood · 4 straw</small></div>
+ </div>
+</div>
+<!-- tableau Villagers -->
+<div class="p" style="left:400px;top:300px;width:640px">
+ <h2>Villagers <span class="mut" style="font-size:15px">· 7 · 10 beds</span></h2>
+ <table>
+  <tr><th></th><th>Name</th><th>Health</th><th>Doing</th><th>Job</th></tr>
+  <tr><td><img src="../art/villagers/idle/juniper.png" onerror="this.style.visibility='hidden'"></td><td>Juniper</td><td><div class="bar" style="width:80px"><i style="width:100%;background:#7fb8b0"></i></div></td><td><span class="dot" style="background:#a9bd62"></span>Harvesting</td><td><select class="sel"><option>Field · Juniper</option></select></td></tr>
+  <tr><td><img src="../art/villagers/idle/marta.png" onerror="this.style.visibility='hidden'"></td><td>Marta</td><td><div class="bar" style="width:80px"><i style="width:100%;background:#7fb8b0"></i></div></td><td><span class="dot" style="background:#f8b579"></span>Waiting for grain</td><td><select class="sel"><option>Mill · Marta</option></select></td></tr>
+  <tr><td><img src="../art/villagers/idle/agatha.png" onerror="this.style.visibility='hidden'"></td><td>Agatha</td><td><div class="bar" style="width:80px"><i style="width:62%;background:#b8c43a"></i></div></td><td><span class="dot" style="background:#a9bd62"></span>At the infirmary</td><td><select class="sel"><option>Infirmary · Agatha</option></select></td></tr>
+  <tr><td><img src="../art/villagers/idle/mortimer.png" onerror="this.style.visibility='hidden'"></td><td>Mortimer</td><td><div class="bar" style="width:80px"><i style="width:100%;background:#7fb8b0"></i></div></td><td><span class="dot" style="background:#a08f77"></span>Nothing to carry</td><td><select class="sel"><option>Carrier</option></select></td></tr>
+  <tr><td><img src="../art/villagers/idle/muchu.png" onerror="this.style.visibility='hidden'"></td><td>Muchu</td><td><div class="bar" style="width:80px"><i style="width:45%;background:#b8c43a"></i></div></td><td><span class="dot" style="background:#a08f77"></span>Asleep</td><td><select class="sel"><option>Nobody knows</option></select></td></tr>
+ </table>
+</div>
+<span class="tag" style="left:400px;top:274px">Villagers : tout le monde et le menu Job au même endroit</span>
+<span class="tag" style="right:324px;top:120px">Une ligne par ressource</span>
+<span class="tag" style="right:150px;top:20px;transform:translateY(52px)">Save, Load, New, Map editor, son</span>
