@@ -64,6 +64,12 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **Déplacer** ne coûte pas de matériaux, mais le bâtiment redevient un chantier : on le remonte le soir en la moitié du temps de construction (30 s de travail pour ceux qui n'en ont pas), et il ne sert à rien d'ici là (un puits en chantier ne donne pas d'eau). Le bois des arbres abattus arrive à la fin, une seule fois.
 - **Les barils** et la marchande taupe arrivent au **printemps de l'an 2** (jour 21), après le premier hiver. Raccourci de test caché : **Maj+Y** saute au printemps de l'an 2.
 
+### Le décor peint
+
+- **Barre de droite** : une jauge par ressource (stock / place dans les entrepôts, production par jour, rouge quand ça baisse), les lits, le bois pour l'hiver, et les travailleurs par métier. Les icônes sont dans `data/icons.json` : un emoji ou le chemin d'une image, un seul fichier à changer.
+- **Carte d'inspection** : elle s'ouvre à côté de ce qu'on a cliqué et le suit ; × ou Échap la ferme.
+- **Art de Marie-Pier** dans `art/` : grenier et garde-manger (`look.sprite` dans `data/buildings.json`), sol en pré, chemins en terre ocre, taches de vieil asphalte moussu (`asphalt` dans `data/map.json`), forêt d'épinettes, et quelques arbres isolés (`decor`). Les arbres feuillus sont teintés par code à l'automne et en hiver.
+
 Les bulles au-dessus des bâtiments disent ce qui bloque : « Waiting for grain », « Full of flour: nobody is picking it up », « Nobody can reach the door ».
 
 ## Comment il est fait

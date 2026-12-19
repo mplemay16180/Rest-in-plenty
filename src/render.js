@@ -19,6 +19,42 @@ function spriteOf(src) {
   return img.complete && img.naturalWidth ? img : null;
 }
 
+// Le decor peint : textures du sol (en motif qui se repete) et arbres.
+const GROUND = { meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45] };
+const TREES = { spruce: ['art/trees/spruce.png', 60], maple: ['art/trees/maple.png', 104], birch: ['art/trees/birch.png', 66], willow: ['art/trees/willow.png', 116] };
+const patterns = new Map();
+function patternOf(ctx, key) {
+  const [src, scale] = GROUND[key];
+  const img = spriteOf(src);
+  if (!img) return null;
+  let p = patterns.get(key);
+  if (!p) { p = ctx.createPattern(img, 'repeat'); p.setTransform(new DOMMatrix().scale(scale)); patterns.set(key, p); }
+  return p;
+}
+// Une version teintee par saison, preparee une seule fois (un filtre par arbre a chaque image serait trop lent).
+const SEASON_FILTER = {
+  leafy: [null, 'saturate(0.9) sepia(0.15)', 'sepia(0.55) saturate(1.9) hue-rotate(-28deg)', 'grayscale(0.75) brightness(1.3)'],
+  evergreen: [null, null, 'saturate(0.85)', 'saturate(0.45) brightness(1.25)']
+};
+const tinted = new Map();
+function treeImage(kind, season) {
+  const img = spriteOf(TREES[kind][0]);
+  if (!img) return null;
+  const f = SEASON_FILTER[kind === 'spruce' ? 'evergreen' : 'leafy'][season];
+  if (!f || typeof document === 'undefined') return img;
+  const key = kind + season;
+  if (!tinted.has(key)) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    g.filter = f; g.drawImage(img, 0, 0);
+    tinted.set(key, c);
+  }
+  return tinted.get(key);
+}
+let scenery = { asphalt: [], decor: [] };
+export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [] }; }
+
 export function buildingBox(sim, b) {
   const d = sim.def(b);
   const [w, h] = d.size;
@@ -53,10 +89,10 @@ export function drawWorld(ctx, sim, view, ui, time) {
         ctx.fillStyle = 'rgba(160, 220, 215, 0.18)';
         ctx.fillRect(px + 6 + wave * 28, py + 8 + n * 14, 12, 2);
       } else {
-        ctx.fillStyle = n < 0.33 ? '#3e5a34' : n < 0.66 ? '#42603a' : '#3a5531';
+        const meadow = patternOf(ctx, 'meadow');
+        ctx.fillStyle = meadow || (n < 0.33 ? '#3e5a34' : n < 0.66 ? '#42603a' : '#3a5531');
         ctx.fillRect(px, py, TW, TH);
-        if (n > 0.85) { ctx.fillStyle = 'rgba(200, 220, 140, 0.25)'; ctx.fillRect(px + n * 30, py + 10, 2, 5); }
-        if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, n);
+        if (!meadow && n > 0.85) { ctx.fillStyle = 'rgba(200, 220, 140, 0.25)'; ctx.fillRect(px + n * 30, py + 10, 2, 5); }
         // berge : une bordure plus sombre du cote de l'eau
         ctx.fillStyle = 'rgba(20, 30, 20, 0.55)';
         if (x > 0 && sim.terrain(x - 1, y) === '~') ctx.fillRect(px, py, 3, TH);
@@ -64,6 +100,19 @@ export function drawWorld(ctx, sim, view, ui, time) {
       }
     }
   }
+
+  // des bouts de vieille route humaine sous la mousse, et sous les cendres du feu
+  const asphalt = patternOf(ctx, 'asphalt');
+  if (asphalt) {
+    ctx.fillStyle = asphalt;
+    const blob = (cx, cy, rx, ry) => { ctx.beginPath(); ctx.ellipse(cx * TW, cy * TH, rx * TW, ry * TH, 0, 0, Math.PI * 2); ctx.fill(); };
+    ctx.globalAlpha = 0.75;
+    for (const [cx, cy, rx, ry] of scenery.asphalt) blob(cx, cy, rx, ry);
+    for (const r of sim.s.ruins) blob(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.75, r.h * 0.75);
+    ctx.globalAlpha = 1;
+  }
+  // les chemins de terre, par-dessus
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, hash(x, y));
 
   // la saison teinte le sol : herbe seche l'ete, rousse l'automne, neige l'hiver
   const season = sim.season().index;
@@ -116,6 +165,10 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k) });
   }
+  for (const [kind, x, y] of scenery.decor) {
+    if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
+    items.push({ base: (y + 1) * TH - 2, decor: kind, at: [x, y] });
+  }
   for (const r of sim.s.residents) {
     if (r.held) continue;
     const p = ui.positions.get(r.id) || r;
@@ -124,7 +177,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
   items.sort((a, b) => a.base - b.base);
   const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   for (const it of items) {
-    if (it.tree) {
+    if (it.decor) {
+      const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);
+      ctx.globalAlpha = hidden ? 0.5 : 1;
+      drawSpriteTree(ctx, it.decor, it.at[0], it.at[1], season);
+      ctx.globalAlpha = 1;
+    } else if (it.tree) {
       const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
       ctx.globalAlpha = hidden ? 0.45 : 1;
       drawTree(ctx, it.tree[0], it.tree[1], it.up, season);
@@ -176,7 +234,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
 
 function drawPathTile(ctx, sim, x, y, n) {
   const px = x * TW, py = y * TH;
-  ctx.fillStyle = '#8a7556';
+  ctx.fillStyle = patternOf(ctx, 'ochre') || '#8a7556';
   const pad = 6;
   ctx.fillRect(px + pad, py + pad, TW - 2 * pad, TH - 2 * pad);
   // relier aux chemins voisins
@@ -308,8 +366,22 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   }
 }
 
+// Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
+function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
+  const img = treeImage(kind, season);
+  if (!img) return false;
+  const w = TREES[kind][1] * size, h = w * img.height / img.width;
+  const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 10, cy = (y + 1) * TH - 4;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.32, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(img, cx - w / 2, cy - h, w, h);
+  return true;
+}
+
 function drawTree(ctx, x, y, up, season) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
+  // la foret : des epinettes peintes, un peu plus ou moins grandes
+  if (up && drawSpriteTree(ctx, 'spruce', x, y, season, 0.85 + 0.3 * hash(y, x))) return;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3e27';

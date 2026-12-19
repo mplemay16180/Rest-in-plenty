@@ -219,5 +219,22 @@
   "kpi.winter_line": "{huts} huts burn {per} wood a night. In store: {wood} wood.",
   "kpi.cutters": "Woodcutters",
   "kpi.winter_help": "In winter nothing grows. A hut without wood is cold, and sleeping outside is worse.",
-  "debug.year2": "Test shortcut: spring of year 2."
+  "debug.year2": "Test shortcut: spring of year 2.",
+  "side.resources": "Resources",
+  "side.village": "Village",
+  "side.workers": "Workers",
+  "side.trend": "+{made} a day",
+  "side.trend_eat": "+{made} a day, {eat} eaten",
+  "side.job.farmer": "Farmers",
+  "side.job.miller": "Millers",
+  "side.job.woodcutter": "Woodcutters",
+  "side.job.hauler": "Carriers",
+  "side.job.idle": "Nothing to do",
+  "side.job.child": "Children",
+  "kpi.good_line": "About {made} made per day. In store: {n} of {cap}.",
+  "kpi.made_by": "Made by",
+  "kpi.help.grain": "Fields grow grain. The mill turns 2 grain into 1 flour.",
+  "kpi.help.wood": "The woodcutter fells trees nearby. Huts need wood to be built, and to stay warm in winter.",
+  "kpi.help.straw": "Straw comes with the grain harvest. Huts need it for their roofs.",
+  "kpi.help.barrel": "The mole trader brings barrels. Each one sprays a field for a night."
 }

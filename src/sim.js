@@ -31,7 +31,7 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false, flourMark: 0, flourYesterday: null,
+      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null,
       entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
@@ -85,7 +85,8 @@ export class Sim {
         if (r.task && (gone.has(r.task.src) || gone.has(r.task.dst))) { r.task = null; r.route = null; }
       }
     }
-    if (s.flourMark == null) s.flourMark = s.stats.flour || 0; // sauvegarde d'avant les indicateurs
+    if (s.dayMark == null) s.dayMark = { ...s.stats }; // sauvegarde d'avant les indicateurs
+    delete s.flourMark; delete s.flourYesterday;
     const sim = new Sim(defs, s);
     for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
     return sim;
@@ -695,18 +696,20 @@ export class Sim {
 
   // ---------- les indicateurs : des tendances, pas seulement des stocks ----------
 
-  // Farine faite par jour : la journee en cours projetee, ou hier tant que la journee vient de commencer.
-  flourPerDay() {
-    const s = this.s, made = (s.stats.flour || 0) - (s.flourMark || 0);
+  // Production par jour : la journee en cours projetee, ou hier tant que la journee vient de commencer.
+  madePerDay(g) {
+    const s = this.s, made = (s.stats[g] || 0) - (s.dayMark[g] || 0);
     const part = s.dayTick / this.dayTicks();
-    if (part < 0.25 && s.flourYesterday != null) return s.flourYesterday;
+    if (part < 0.25 && s.madeYesterday) return s.madeYesterday[g] || 0;
     return part > 0 ? Math.round(made / part) : 0;
   }
+  // La place totale dans les entrepots pour une marchandise.
+  storeCapacity(g) { return this.stores().reduce((n, b) => n + this.capacity(b, g), 0); }
 
   kpis() {
     const s = this.s, R = this.rules;
     const eat = s.residents.length;
-    const flour = { stock: this.stock(R.needs.food), made: this.flourPerDay(), eat };
+    const flour = { stock: this.stock(R.needs.food), made: this.madePerDay(R.needs.food), eat };
     // l'hiver : a l'automne, combien de nuits le bois tiendra ; en hiver, ce qu'il reste a tenir
     let winter = null;
     const sea = this.season();
@@ -857,8 +860,10 @@ export class Sim {
     s.stats.eaten = (s.stats.eaten || 0) + rep.ate;
     for (const d of rep.deaths) this.bury(s.residents.find(r => r.id === d.id));
     if (!s.residents.length) { s.over = true; s.report = rep; return rep; }
-    s.flourYesterday = (s.stats.flour || 0) - (s.flourMark || 0);
-    s.flourMark = s.stats.flour || 0;
+    // ce qui a ete produit aujourd'hui, pour les tendances du lendemain matin
+    s.madeYesterday = {};
+    for (const g of Object.keys(this.defs.goods)) s.madeYesterday[g] = (s.stats[g] || 0) - (s.dayMark[g] || 0);
+    s.dayMark = { ...s.stats };
     s.day++;
     s.dayTick = 0;
     s.trader = this.barrelsOpen() && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;

@@ -601,8 +601,10 @@ test('les indicateurs : farine par jour, bois pour l hiver, lits, sans travail',
   assert.equal(sim.kpis().flour.made, Math.round(made / 0.5), 'la journee projetee');
   find(sim, 'foodstore').inv.flour = 30;
   sim.endDay(); sim.s.report = null;
-  assert.equal(sim.s.flourYesterday, sim.s.stats.flour || 0);
-  assert.equal(sim.kpis().flour.made, sim.s.flourYesterday, 'au matin, on montre hier');
+  assert.equal(sim.s.madeYesterday.flour, sim.s.stats.flour || 0);
+  assert.equal(sim.kpis().flour.made, sim.s.madeYesterday.flour, 'au matin, on montre hier');
+  assert.equal(sim.madePerDay('grain'), sim.s.madeYesterday.grain);
+  assert.equal(sim.storeCapacity('wood'), 30, 'le grenier garde 30 bois');
   nights(sim, 9); // jour 11 : automne
   find(sim, 'granary').inv.wood = 7;
   k = sim.kpis();

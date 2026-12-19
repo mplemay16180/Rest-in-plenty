@@ -1,0 +1,16 @@
+{
+  "_help": "Une icone par ressource et par metier. Un emoji, ou le chemin d'une image (ex. art/icons/grain.png).",
+  "grain": "🌾",
+  "flour": "🍞",
+  "wood": "🪵",
+  "straw": "🌿",
+  "barrel": "🛢️",
+  "beds": "🛏️",
+  "winter": "❄️",
+  "farmer": "🧑‍🌾",
+  "miller": "⚙️",
+  "woodcutter": "🪓",
+  "hauler": "🧺",
+  "idle": "💤",
+  "child": "🧸"
+}

@@ -1,7 +1,7 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
 import { Sim, TICKS_PER_SECOND } from './sim.js';
-import { drawWorld, buildingBox, residentPoint, TW, TH } from './render.js';
+import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js';
 import { loadText, t, pick as pickText } from './text.js';
 
 const SAVE_KEY = 'after-us-save';
@@ -9,8 +9,9 @@ const MORNING_KEY = 'after-us-morning';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 
 const json = async p => (await fetch(p)).json();
-const [buildings, goods, map, rules] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), loadText('en')]);
+const [buildings, goods, map, rules, icons] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), loadText('en')]);
 const defs = { buildings, goods, rules };
+setScenery(map);
 
 let sim = Sim.newGame(defs, map);
 let morning = null; // la sauvegarde du matin, gardee en memoire meme si le navigateur refuse d'ecrire
@@ -155,32 +156,53 @@ traderBox.addEventListener('click', e => {
 
 // ---------- l'inventaire central ----------
 
-// Les indicateurs : des tendances qui voient venir les problemes. Un clic ouvre le detail.
-function renderStock() {
+// La barre de droite : une jauge par ressource, le village, les travailleurs. Un clic ouvre le detail.
+const icon = key => {
+  const v = icons[key] || '';
+  return /\.(png|webp|jpg|svg)$/.test(v) ? `<img class="ico" src="${esc(v)}" alt="">` : `<span class="ico">${esc(v)}</span>`;
+};
+
+function renderSide() {
   const k = sim.kpis();
-  const chip = (id, cls, text) => `<button class="kpi ${cls}" data-kpi="${id}">${esc(text)}</button>`;
-  const f = k.flour, short = f.made < f.eat;
-  let html = chip('flour', short ? 'low' : 'ok', t('kpi.flour', { n: f.stock, made: f.made, eat: f.eat, arrow: short ? '▼' : '▲' }));
+  const goodsShown = ['grain', 'flour', 'wood', 'straw'].concat(sim.barrelsOpen() ? ['barrel'] : []);
+  let html = `<h3>${esc(t('side.resources'))}</h3>`;
+  for (const g of goodsShown) {
+    const n = sim.stock(g), cap = Math.max(1, sim.storeCapacity(g)), made = sim.madePerDay(g);
+    const eat = g === rules.needs.food ? k.flour.eat : 0;
+    const bad = g === rules.needs.food ? made < eat : g === 'wood' && k.winter && k.winter.nights != null && k.winter.nights < k.winter.need;
+    const trend = eat ? t('side.trend_eat', { made, eat }) : t('side.trend', { made });
+    html += `<button class="gauge ${bad ? 'low' : ''}" data-kpi="${g}">${icon(g)}<span class="name">${esc(t('good.' + g))}</span>` +
+      `<span class="num">${n}<small>/${cap}</small></span>` +
+      `<span class="bar"><i style="width:${Math.min(100, 100 * n / cap)}%;background:${goods[g].color}"></i></span>` +
+      `<span class="trend">${bad ? '▼' : '▲'} ${esc(trend)}</span></button>`;
+  }
+  html += `<h3>${esc(t('side.village'))}</h3>`;
+  const B = k.beds;
+  html += `<button class="line ${B.beds < B.n ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
-    html += chip('winter', bad ? 'low' : 'ok', w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }));
+    html += `<button class="line ${bad ? 'low' : ''}" data-kpi="winter">${icon('winter')}<span>${esc(w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }))}</span></button>`;
   }
-  html += chip('beds', k.beds.beds < k.beds.n ? 'low' : 'ok', t('kpi.beds', k.beds));
-  html += chip('idle', k.idle ? 'warn' : 'ok', t('kpi.idle', { n: k.idle }));
-  // les stocks bruts, en petit, pour savoir si on peut batir
-  html += `<span class="raw">${esc(t('stock.grain', { n: sim.stock('grain') }))} · ${esc(t('stock.wood', { n: sim.stock('wood') }))} · ${esc(t('stock.straw', { n: sim.stock('straw') }))}` +
-    (sim.barrelsOpen() ? ` · ${esc(t('stock.barrel', { n: sim.stock('barrel') }))}` : '') + `</span>`;
-  const el = document.getElementById('stock');
+  html += `<h3>${esc(t('side.workers'))}</h3><div class="jobs">`;
+  const all = sim.s.residents;
+  const idle = all.filter(r => r.job === 'hauler' && r.status === 'res.idle').length;
+  const jobs = [['farmer'], ['miller'], ['woodcutter'], ['hauler', all.filter(r => r.job === 'hauler').length - idle], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
+  for (const [job, count] of jobs) {
+    const n = count != null ? count : all.filter(r => r.job === job).length;
+    html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-kpi="people" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
+  }
+  html += `</div><p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0 }))}</p>`;
+  const el = document.getElementById('side');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 
-document.getElementById('stock').addEventListener('click', e => {
+document.getElementById('side').addEventListener('click', e => {
   const chip = e.target.closest && e.target.closest('[data-kpi]');
   if (!chip) return;
   setTool('select');
   const id = chip.dataset.kpi;
-  ui.selected = id === 'beds' || id === 'idle' ? { kind: 'pop' } : { kind: 'kpi', id };
+  ui.selected = id === 'beds' || id === 'people' ? { kind: 'pop' } : { kind: 'kpi', id };
   renderPanel();
 });
 
@@ -196,6 +218,14 @@ function renderKpi(id) {
     const makers = sim.s.buildings.filter(b => sim.def(b).farm || sim.def(b).input?.grain);
     html += `<small>${esc(t('kpi.makers'))}</small><ul>${makers.map(b => li(b)).join('')}</ul>`;
     html += `<p class="muted">${esc(t('kpi.flour_help'))}</p>`;
+  } else if (goods[id]) {
+    // une ressource : combien on en fait, ou on la garde, qui la produit
+    html += `<h2>${esc(t('good.' + id))}</h2>`;
+    html += `<p>${esc(t('kpi.good_line', { made: sim.madePerDay(id), n: sim.stock(id), cap: sim.storeCapacity(id) }))}</p>`;
+    const makers = sim.s.buildings.filter(b => sim.def(b).output?.[id]);
+    if (makers.length) html += `<small>${esc(t('kpi.made_by'))}</small><ul>${makers.map(b => li(b)).join('')}</ul>`;
+    if (id === 'wood' && k.winter) html += `<p>${esc(t('kpi.winter_line', { huts: k.winter.huts, per: k.winter.per, wood: k.winter.wood }))}</p>`;
+    html += `<p class="muted">${esc(t('kpi.help.' + id))}</p>`;
   } else if (id === 'winter' && k.winter) {
     const w = k.winter;
     html += `<h2>${esc(t('kpi.winter_title'))}</h2>`;
@@ -257,7 +287,7 @@ function resize() {
 function centerCamera() {
   const mw = sim.s.width * TW, mh = sim.s.height * TH;
   // la zone libre entre la barre d'outils (gauche) et le panneau (droite)
-  const left = 190, right = 300;
+  const left = 190, right = 270;
   view.zoom = Math.max(0.6, Math.min(1.4, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
   view.camX = mw / 2 - (left + (view.cssW - left - right) / 2) / view.zoom;
   view.camY = mh / 2 - view.cssH / 2 / view.zoom - 10;
@@ -364,7 +394,8 @@ function startMove(id, tile) {
 
 function cancel() {
   if (ui.held) return dropHeld();
-  if (ui.moving || ui.tool !== 'select') setTool('select');
+  if (ui.moving || ui.tool !== 'select') return setTool('select');
+  ui.selected = null; renderPanel(); // Echap ferme la carte d'inspection
 }
 
 // ---------- la main : prendre et deposer un villageois ----------
@@ -490,6 +521,7 @@ function panKeys(dt) {
 
 const panel = document.getElementById('panel');
 panel.addEventListener('click', e => {
+  if (e.target.classList.contains('close')) { ui.selected = null; renderPanel(); return; }
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
   const who = e.target.closest && e.target.closest('[data-rid]');
   if (who) { ui.selected = { kind: 'r', id: +who.dataset.rid }; renderPanel(); return; }
@@ -541,8 +573,38 @@ function renderPeople() {
   return html;
 }
 
+// La carte d'inspection s'ouvre a cote de ce qu'on a clique, et le suit quand la vue bouge.
+// Le menu Villagers et les details de ressources s'ouvrent a cote de la barre de droite.
+function placePanel() {
+  if (panel.hidden || !ui.selected) return;
+  const sel = ui.selected, side = document.getElementById('side').getBoundingClientRect();
+  let anchor = null;
+  if (sel.kind === 'b' && sim.byId.get(sel.id)) {
+    const box = buildingBox(sim, sim.byId.get(sel.id));
+    anchor = { x: box.x, y: box.y, w: box.w };
+  } else if (sel.kind === 'r') {
+    const r = sim.s.residents.find(x => x.id === sel.id);
+    if (r) { const p = residentPoint(r, ui.positions.get(r.id)); anchor = { x: p.x - 12, y: p.y - 30, w: 24 }; }
+  } else if (sel.kind === 'ruin' && sim.s.ruins[sel.id]) {
+    const ru = sim.s.ruins[sel.id];
+    anchor = { x: ru.x * TW, y: ru.y * TH, w: ru.w * TW };
+  }
+  const pw = panel.offsetWidth, ph = panel.offsetHeight;
+  let left, top;
+  if (anchor) {
+    const sx = (anchor.x - view.camX) * view.zoom, sy = (anchor.y - view.camY) * view.zoom, sw = anchor.w * view.zoom;
+    left = sx + sw + 14;
+    if (left + pw > side.left - 10) left = sx - pw - 14; // pas de place a droite : a gauche
+    top = sy;
+  } else {
+    left = side.left - pw - 12; top = side.top;
+  }
+  left = Math.max(190, Math.min(left, side.left - pw - 10));
+  top = Math.max(60, Math.min(top, innerHeight - ph - 48));
+  panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px';
+}
+
 function renderPanel() {
-  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0 }))}</p>`;
   const sel = ui.selected;
   if (sel && sel.kind === 'r' && !sim.s.residents.some(x => x.id === sel.id)) ui.selected = null;
   const b = sel && sel.kind === 'b' ? sim.byId.get(sel.id) : null;
@@ -602,11 +664,10 @@ function renderPanel() {
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
     html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${Math.round(r.health)}</span></div>`;
     if (r.health < rules.needs.sickBelow) html += `<p class="warn">${esc(t('panel.sick'))}</p>`;
-  } else {
-    html += `<p class="muted">${esc(t('panel.hint'))}</p>`;
   }
-  html += stats;
+  if (html) html = `<button class="close" aria-label="Close">×</button>` + html;
   if (panel.innerHTML !== html) panel.innerHTML = html;
+  panel.hidden = !html;
 }
 
 // ---------- boucle ----------
@@ -649,13 +710,14 @@ function frame(now) {
   const sea = sim.season();
   document.getElementById('clock').textContent = t(sea.year > 1 ? 'clock_year' : 'clock', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
   canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
-  if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); renderStock(); renderTrader(); }
+  placePanel();
+  if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); renderSide(); renderTrader(); }
   requestAnimationFrame(frame);
 }
 
 setTool('select');
 setSpeed(1);
 saveMorning();
-renderPanel(); renderStock(); renderTrader();
+renderPanel(); renderSide(); renderTrader();
 requestAnimationFrame(frame);
 window.afterUs = { get sim() { return sim; }, ui, view }; // pour les tests dans le navigateur
