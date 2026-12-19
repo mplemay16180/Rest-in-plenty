@@ -373,7 +373,7 @@
   "editor.size": "Size",
   "editor.things": "Trees",
   "editor.tool.water": "Water",
-  "editor.tool.land": "Land",
+  "editor.tool.land": "Land (restore)",
   "editor.tool.forest": "Forest floor",
   "editor.tool.grass": "Grass",
   "editor.tool.dirt": "Dirt",
@@ -410,7 +410,7 @@
   "editor.buildings": "Buildings",
   "editor.blank_size": "Blank map",
   "editor.blank": "Start blank",
-  "editor.confirm_blank": "Click again: a blank {w} × {h} map (buildings stay, to move)",
+  "editor.confirm_blank": "Click again: a blank {w} × {h} map, no frame (buildings stay, to move)",
   "editor.blank_done": "Blank map. Paint the river, then move the red buildings (Ctrl+Z to undo).",
   "editor.waiting": "These buildings don't fit where they are (red on the map):",
   "editor.unplaced_first": "Move the red buildings to a place that fits first",
@@ -427,5 +427,6 @@
   "editor.border.dead": "Dead trees",
   "editor.autoborder_on": "Automatic frame: on",
   "editor.autoborder_off": "Automatic frame: off",
-  "editor.tool.pan": "Look around"
+  "editor.tool.pan": "Look around",
+  "editor.tool.void": "Void (cut out)"
 }

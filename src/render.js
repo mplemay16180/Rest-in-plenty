@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191456';
+import { t } from './text.js?v=202612191458';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -495,6 +495,31 @@ function drawAsphalt(ctx, sim) {
   ctx.globalAlpha = 1;
 }
 
+const VOID_COLOR = '#0b1013';
+let voidCache = null;
+function drawVoid(ctx, sim) {
+  const { width, height } = sim.s;
+  const key = sim.s.terrain.join('');
+  if (!key.includes('V')) return;
+  if (!voidCache || voidCache.key !== key) {
+    const k = 4, pad = 2; // petite image floutee, agrandie : des bords ronds
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((width + 2 * pad) * TW / k); c.height = Math.ceil((height + 2 * pad) * TH / k);
+    const g = c.getContext('2d');
+    g.filter = 'blur(3px)'; g.fillStyle = VOID_COLOR;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (sim.terrain(x, y) !== 'V') continue;
+      // au bord de la carte, le vide continue dehors (pas de liseré)
+      const ex0 = x === 0 ? -pad : x, ex1 = x === width - 1 ? width + pad : x + 1;
+      const ey0 = y === 0 ? -pad : y, ey1 = y === height - 1 ? height + pad : y + 1;
+      g.fillRect((ex0 + pad) * TW / k, (ey0 + pad) * TH / k, (ex1 - ex0) * TW / k, (ey1 - ey0) * TH / k);
+    }
+    voidCache = { key, c, pad };
+  }
+  const { c, pad } = voidCache;
+  ctx.drawImage(c, -pad * TW, -pad * TH, (width + 2 * pad) * TW, (height + 2 * pad) * TH);
+}
+
 export function drawWorld(ctx, sim, view, ui, time) {
   const { width, height } = sim.s;
   ctx.fillStyle = '#0b1013';
@@ -507,7 +532,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   // hors de la vallee : du sous-bois dans l'ombre, sous le cadre
   const forestAll = patternOf(ctx, 'forest');
   const outside = view.camX < 0 || view.camY < 0 || view.camX + view.cssW / view.zoom > width * TW || view.camY + view.cssH / view.zoom > height * TH;
-  if (forestAll && outside) {
+  if (forestAll && outside && sceneryOf(sim).autoBorder) { // sans cadre automatique : le dehors reste sombre
     ctx.fillStyle = forestAll;
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
     ctx.fillStyle = 'rgba(8, 12, 10, 0.45)';
@@ -560,6 +585,9 @@ export function drawWorld(ctx, sim, view, ui, time) {
     ctx.fillStyle = TINT[season];
     ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
   }
+
+  // le vide (pinceau Void de l'editeur) : des cases retirees de la carte, aux bords adoucis
+  drawVoid(ctx, sim);
 
   // les ruines du feu : de la cendre et des poutres noircies
   const ruinImg = spriteOf(RUIN.sprite);

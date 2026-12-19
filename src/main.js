@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191456';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191456';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191456';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191458';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191458';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191458';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191456';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191456';
+import { createMusic } from './music.js?v=202612191458';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191458';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -936,7 +936,7 @@ const prev = new Map();
 // On peint la carte de depart elle-meme ; le jeu la reconstruit a chaque changement, donc on voit le vrai resultat.
 // Le brouillon reste dans le navigateur ; Export telecharge map.json (a m'envoyer).
 const EDIT_KEY = 'after-us-editor-map';
-const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['trees', 'art/ground/forest.jpg'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg']];
+const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['trees', 'art/ground/forest.jpg'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg'], ['void', '']];
 let ed = null; // { map, tool, kind, radius, undo, back, down, dirty, built, grab, lastTile }
 document.getElementById('editorBtn').onclick = () => (ed ? closeEditor(false) : openEditor());
 const edBox = document.createElement('aside');
@@ -997,7 +997,7 @@ function edApply(first) {
 function edApplyAt(x, y, first) {
   if (x < 0 || y < 0 || x >= ed.map.width || y >= ed.map.height) return;
   const m = ed.map, tool = ed.tool;
-  if (tool === 'water' || tool === 'land' || tool === 'block') {
+  if (tool === 'water' || tool === 'land' || tool === 'block' || tool === 'void') {
     // l'eau change les chemins : un coup qui casserait un batiment (porte noyee...) est annule
     const keep = JSON.stringify(m.terrain) + '\n' + JSON.stringify(m.treeRows);
     if (edPaint(m, sim, tool, x, y, ed.radius - 1) && !edFits()) {
@@ -1103,7 +1103,7 @@ function drawBrush() {
       for (let tx = 0; tx < m.width; tx++) {
         let c = null;
         const same = tr[tx] === sr[tx] || (sr[tx] === '#' && tr[tx] === '.' && !blockedByMap(tx, ty));
-        if (!same) c = tr[tx] === '~' ? 'rgba(40, 110, 140, 0.75)' : tr[tx] === '#' ? 'rgba(170, 50, 40, 0.6)' : 'rgba(120, 130, 70, 0.75)';
+        if (!same) c = tr[tx] === '~' ? 'rgba(40, 110, 140, 0.75)' : tr[tx] === 'V' ? 'rgba(8, 12, 14, 0.95)' : tr[tx] === '#' ? 'rgba(170, 50, 40, 0.6)' : 'rgba(120, 130, 70, 0.75)';
         else if ((trees[tx] === 'T') !== (sim.s.trees[tx + ',' + ty] != null)) c = trees[tx] === 'T' ? 'rgba(20, 60, 30, 0.7)' : 'rgba(150, 120, 80, 0.5)';
         else if (gr[tx] !== ({ grass: 'g', dirt: 'd' }[sim.s.ground[tx + ',' + ty]] || 'f')) c = G[gr[tx]];
         if (c) { ctx.fillStyle = c; ctx.fillRect(tx * TW, ty * TH, TW, TH); }
@@ -1141,7 +1141,7 @@ function renderEditor() {
   h += `<button data-ed="reset" class="muted">${esc(t('editor.reset'))}</button></div>`;
   h += `<div class="blank"><small>${esc(t('editor.blank_size'))}</small><input id="edW" type="number" min="20" max="120" value="${ed.map.width}"> × <input id="edH" type="number" min="20" max="120" value="${Math.max(ed.map.height, 72)}"><button data-ed="blank">${esc(t('editor.blank'))}</button></div>`;
   h += `<div id="edWaiting"></div>`;
-  h += `<small>${esc(t('editor.brushes'))}</small><div class="grid">${ED_BRUSHES.map(([tool, img]) => btn(tool, null, { tex: img }, t('editor.tool.' + tool))).join('')}</div>`;
+  h += `<small>${esc(t('editor.brushes'))}</small><div class="grid">${ED_BRUSHES.map(([tool, img]) => btn(tool, null, img ? { tex: img } : { mark: '⬛' }, t('editor.tool.' + tool))).join('')}</div>`;
   h += `<div class="sizes"><small>${esc(t('editor.size'))}</small>${[1, 2, 3, 4, 5].map(n => `<button data-size="${n}" aria-pressed="${ed.radius === n}">${n}</button>`).join('')}</div>`;
   h += `<small>${esc(t('editor.tools'))}</small><div class="grid">`;
   h += btn('pan', null, { mark: '🧭' }, t('editor.tool.pan'));

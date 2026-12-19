@@ -2,7 +2,7 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612191456';
+import { Sim } from './sim.js?v=202612191458';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };
@@ -14,7 +14,7 @@ const LETTER = { forest: 'f', grass: 'g', dirt: 'd' };
 // Une carte toute vide (sous-bois, ni eau ni arbres) ; les batiments et les villageois restent, a replacer
 export function blankMap(m, width, height) {
   const b = JSON.parse(JSON.stringify(m));
-  Object.assign(b, { width, height, entry: [0, Math.floor(height / 2)], asphalt: [], decor: [], obstacles: [] });
+  Object.assign(b, { width, height, entry: [0, Math.floor(height / 2)], asphalt: [], decor: [], obstacles: [], borders: [], autoBorder: false });
   b.terrain = Array.from({ length: height }, () => '.'.repeat(width));
   b.groundRows = Array.from({ length: height }, () => 'f'.repeat(width));
   b.treeRows = Array.from({ length: height }, () => '.'.repeat(width));
@@ -83,6 +83,11 @@ export function paint(m, sim, tool, cx, cy, radius) {
       const c = tool === 'water' ? '~' : '.';
       if (was !== c) { setChar(m.terrain, x, y, c); changed = true; }
       if (c === '~' && m.treeRows[y][x] === 'T') setChar(m.treeRows, x, y, '.');
+    } else if (tool === 'void') {
+      // une case retiree de la carte : rien n'y pousse, rien ne s'y pose
+      if (was === 'V' || underBuilding(sim, x, y) || underObstacle(m, x, y)) continue;
+      setChar(m.terrain, x, y, 'V'); changed = true;
+      if (m.treeRows[y][x] === 'T') setChar(m.treeRows, x, y, '.');
     } else if (tool === 'block') {
       // une case ou l'on ne batit ni ne marche (comme un rocher, mais sans image)
       if (was !== '.' || underBuilding(sim, x, y) || underObstacle(m, x, y)) continue;
