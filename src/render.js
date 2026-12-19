@@ -76,7 +76,8 @@ export function residentPoint(r, pos) {
 // un seuil haut donne l'eau, un plus bas le sable autour, un encore plus bas la berge.
 // Refait seulement quand le terrain change (creuser, remblayer, charger une partie).
 const SHORE_SCALE = 4, SHORE_PAD = 2; // masques 4 fois plus petits que la carte ; 2 cases de marge
-const SHORE_LAYERS = { bank: [12, 0.04], sand: [7, 0.1], water: [3, 0.5] }; // flou en px, seuil
+// flou en px, seuil (et un 2e seuil pour une bande : l'ecume au ras de l'eau)
+const SHORE_LAYERS = { bank: [12, 0.04], sand: [7, 0.1], wet: [4, 0.3], water: [3, 0.5], deep: [8, 0.68], foam: [2, 0.45, 0.58] };
 let shore = null; // { key, masks: { bank, sand, water }, layer }
 
 function shoreMasks(sim) {
@@ -106,7 +107,7 @@ function shoreMasks(sim) {
   sg.filter = 'blur(2px)'; sg.drawImage(noise, 0, 0);
   const wob = sg.getImageData(0, 0, W, H).data;
   const masks = {};
-  for (const [name, [blur, cut]] of Object.entries(SHORE_LAYERS)) {
+  for (const [name, [blur, cut, high]] of Object.entries(SHORE_LAYERS)) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.filter = `blur(${blur}px)`;
@@ -115,8 +116,9 @@ function shoreMasks(sim) {
     const img = g.getImageData(0, 0, W, H), p = img.data;
     for (let i = 0; i < p.length; i += 4) {
       const v = p[i + 3] / 255; // bord doux de 0,06 autour du seuil
-      const jitter = name === 'water' ? 0 : (wob[i + 3] / 255 - 0.5) * cut * 3;
-      const a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.06 + 0.5));
+      const jitter = name === 'bank' || name === 'sand' || name === 'wet' ? (wob[i + 3] / 255 - 0.5) * cut * 3 : 0;
+      let a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.06 + 0.5));
+      if (high) a *= 1 - Math.max(0, Math.min(1, (v - high) / 0.08 + 0.5));
       p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
     }
     g.putImageData(img, 0, 0);
@@ -144,7 +146,7 @@ function shoreLayer(ctx, sh, mask, paint) {
 function drawShore(ctx, sim, waterAll, time) {
   const sh = shoreMasks(sim), { width, height } = sim.s;
   const all = g => g.fillRect(-SHORE_PAD * TW, -SHORE_PAD * TH, (width + 2 * SHORE_PAD) * TW, (height + 2 * SHORE_PAD) * TH);
-  if (!sh.still) { // la berge et le sable ne bougent pas : peints une fois par forme du terrain
+  if (!sh.still && patternOf(ctx, 'sand')) { // la berge et le sable ne bougent pas : peints une fois, sa texture chargee
     sh.still = document.createElement('canvas');
     sh.still.width = sh.layer.width; sh.still.height = sh.layer.height;
     const s = sh.still.getContext('2d');
@@ -153,8 +155,20 @@ function drawShore(ctx, sim, waterAll, time) {
   }
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
-  ctx.drawImage(sh.still, -SHORE_PAD * TW, -SHORE_PAD * TH);
+  if (sh.still) ctx.drawImage(sh.still, -SHORE_PAD * TW, -SHORE_PAD * TH);
   drawWater(ctx, sh, all, sim, waterAll, time, width, height);
+  if (!sh.over) { // par-dessus l'eau, fixe : le fond plus sombre au milieu et l'ecume des rives
+    sh.over = document.createElement('canvas');
+    sh.over.width = sh.layer.width; sh.over.height = sh.layer.height;
+    const o = sh.over.getContext('2d');
+    o.translate(SHORE_PAD * TW, SHORE_PAD * TH);
+    shoreLayer(o, sh, sh.masks.deep, g => { g.fillStyle = 'rgba(4, 28, 42, 0.42)'; all(g); });
+    shoreLayer(o, sh, sh.masks.foam, g => { g.fillStyle = 'rgba(232, 244, 238, 0.6)'; all(g); });
+  }
+  ctx.globalAlpha = 0.85 + 0.15 * Math.sin(time / 700); // l'ecume respire un peu
+  ctx.drawImage(sh.over, -SHORE_PAD * TW, -SHORE_PAD * TH);
+  ctx.globalAlpha = 1;
+  drawGlints(ctx, sim, time, width, height);
   drawRocks(ctx, sim, sh);
   ctx.restore();
 }
@@ -174,6 +188,26 @@ function drawStill(ctx, sh, all, width, height) {
       g.fillRect(x * TW + ((n * 53) % 1) * 40, y * TH + n * 26, 2, 2);
     }
   });
+  // le sable mouille, plus sombre, au ras de l'eau
+  shoreLayer(ctx, sh, sh.masks.wet, g => { g.fillStyle = 'rgba(62, 44, 24, 0.45)'; all(g); });
+}
+
+// Des reflets qui scintillent et descendent avec le courant, au milieu des cases d'eau seulement.
+function drawGlints(ctx, sim, time, width, height) {
+  ctx.fillStyle = 'rgba(235, 250, 245, 0.7)';
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (sim.terrain(x, y) !== '~') continue;
+    for (let i = 0; i < 2; i++) {
+      const n = hash(x * 5 + i, y * 3 - i);
+      const life = (time / (2600 + n * 1800) + n) % 1; // chaque reflet nait, brille, puis s'efface
+      const a = Math.sin(life * Math.PI);
+      if (a < 0.35) continue;
+      const px = x * TW + 10 + n * (TW - 20), py = y * TH + 6 + ((n * 7 + life * 0.6) % 1) * (TH - 12);
+      ctx.globalAlpha = (a - 0.35) * 0.9;
+      ctx.fillRect(px, py, 5 + n * 5, 1.5);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 // Des roches le long de l'eau : choisies une fois par forme du terrain, jamais sous un batiment.

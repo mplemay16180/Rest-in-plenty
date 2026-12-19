@@ -123,3 +123,11 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Hutte : chantier peint (`look.siteSprite`, avec une barre d'avancement) et ruines du feu peintes (`RUIN` dans `src/render.js`).
 - Erable, bouleau et saule : une image par saison (printemps = ete), meme recadrage pour toutes les saisons. Les souches sont pretes dans `art/trees/*_stump.png` mais pas encore utilisees (ces arbres ne se coupent pas encore).
 - Ses originaux : `02_Art\Rest_in_Plenty_Suite_Art` sur son PC (copie dans les fichiers du projet, `after-us-art/suite/`).
+
+## Maisons, herbes, infirmerie, enterrement, riviere
+
+- Maisons des personnages : une hutte de la carte a un `owner` (marta, juniper, mortimer). Elle ne bouge pas ; le feu la noircit (chantier de reparation, inhabitable) au lieu de la detruire. Son image viendra dans `look.homes` de la hutte ; les huttes ordinaires prendront une des `look.variants`. En attendant : un petit panneau au nom du proprietaire.
+- Herbes : bouton Grain / Herbs sur un champ (`setCrop`). Un champ d'herbes ne donne ni grain ni paille.
+- Infirmerie (3 x 2, poste de soigneuse) : la nuit, les plus malades y dorment, 1 herbe chacun, +30 sante (`rules.care`).
+- Enterrer : un mort attend (`s.bodies`), le village demande de l'enterrer ; tant qu'il attend, tout le monde perd 8 sante par nuit (`rules.burial`). Clic sur la ligne de la barre de droite, puis sur une case : petit chantier du soir, puis un arbre du souvenir (`memorial`). Images des arbres personnalises a venir.
+- Riviere : fond plus sombre au milieu, ecume claire au ras de l'eau, sable mouille, reflets qui scintillent.
