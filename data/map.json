@@ -1,473 +1,236 @@
 {
-  "width": 60,
-  "height": 36,
-  "start": {
-    "day": 1,
-    "hour": 6
-  },
+  "width": 72,
+  "height": 72,
+  "start": {"day":1,"hour":6},
   "terrain": [
-    "............................~~..............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    ".............................~~.............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "..............................~~............................",
-    "...............................~~...........................",
-    "...............................~~...........................",
-    "...............................~~...........................",
-    "...............................~~...........................",
-    "................................~~..........................",
-    "................................~~..........................",
-    "................................~~.........................."
+    "VVVVVVV.......................~~~.~.~~.....~~....~~~.............VVVVVVV",
+    "VVVVV..........................~~....~.....~~......................VVVVV",
+    "VVVV...........................~~~.~.......~~~......................VVVV",
+    "VVV.............................~~~.......~~~........................VVV",
+    "VV..............................~~~~.....~~...........................VV",
+    "VV..............................~.~~~....~............................VV",
+    "V...............................~.~~~..~~~.............................V",
+    "V...............................~..~~..~~..............................V",
+    "V...............................~...~.~~...............................V",
+    "................................~...~~~..~~.............................",
+    "................................~....~~.................................",
+    "................................~...~~~~................................",
+    "................................~~..~..~~.............................VV",
+    ".................................~~~~...~~.~..........................VV",
+    ".................................~~~~....~~~..........................VV",
+    "....................................~.....~~~.........................VV",
+    "..................................~~........~~~.......................VV",
+    "..................................~~.........~~~~.....................VV",
+    "..................................~~..........~~~~....................VV",
+    "..................................~~............~~~~..................VV",
+    "..................................~~...............~~~~~~.............VV",
+    "..................................~~.................~~~~~~~......~~..VV",
+    ".................................~~~......................~~~~~~.~~~~.VV",
+    "................................~.~....................~.~.~~~~~~~~~~.VV",
+    "VV.............................~~~......................~~.~~~..~~~...VV",
+    "VV.............................~...........................~~~...~~~..VV",
+    "VV.............................~............................~~~..~~~..VV",
+    "..............................~~............................~~~..~~~..VV",
+    ".............................~~...............................~~~~~~..VV",
+    ".............................~.................................~~~~~..VV",
+    ".............................~..................................~~~~..VV",
+    "..........................~~~~...................................~~~..VV",
+    ".........................~~~~~....................................~~~.VV",
+    ".........................~~~.......................................~~~..",
+    "........................~~.........................................~~~..",
+    "........................~~~........................................~~~..",
+    ".......................~~~..........................................~~~.",
+    "....................~~~~~...........................................~~~~",
+    "....................~~~~............................................~~~~",
+    "...................~~~~...............................................~~",
+    "....................~~~...............................................~~",
+    "....................~~~~................................................",
+    "V......................~................................................",
+    "V.....................~~~...............................................",
+    "V.....................~~~...............................................",
+    "V......................~~~...........................................VVV",
+    "V......................~~~...........................................VVV",
+    "........................~~~..........................................VVV",
+    "........................~~~..........................................VVV",
+    ".........................~~~.........................................VVV",
+    ".........................~~~.........................................VVV",
+    "..........................~~~........................................VVV",
+    "..........................~~~........................................VVV",
+    "..........................~~~........................................VVV",
+    "..........................~~~.........................................VV",
+    "...........................~~~~~......................................VV",
+    "............................~~~~~.....................................VV",
+    "............................~~~~~.....................................VV",
+    "............................~~~~~~..~~................................VV",
+    "............................~~~~~~~.~~~...............................VV",
+    "............................~~~~.~~~~~~...............................VV",
+    ".............................~~~..~~~~~...............................VV",
+    ".............................~~~...~~~~...............................VV",
+    "V.............................~~....~~~~................................",
+    "V.............................~~....~~~~~...............................",
+    "V.............................~~....~~~~~~..............................",
+    "VV............................~~~.~~..~~~~~.............................",
+    "VV.............................~~.~....~~~~.............................",
+    "VVV............................~~.~.....~~~.............................",
+    "VVVV...........................~~~~.....~~~~............................",
+    "VVVVV.........................~~~~~~~...~~~~............................",
+    "VVVVVVV.......................~~~..~~~...~~~..........................~~"
   ],
-  "buildings": [
-    {
-      "type": "field",
-      "x": 18,
-      "y": 12
-    },
-    {
-      "type": "granary",
-      "x": 23,
-      "y": 18
-    },
-    {
-      "type": "bridge",
-      "x": 29,
-      "y": 15
-    },
-    {
-      "type": "mill",
-      "x": 31,
-      "y": 13
-    },
-    {
-      "type": "foodstore",
-      "x": 37,
-      "y": 19,
-      "inv": {
-        "flour": 12
-      }
-    },
-    {
-      "type": "well",
-      "x": 29,
-      "y": 21
-    },
-    {
-      "type": "lumberhut",
-      "x": 17,
-      "y": 18
-    },
-    {
-      "type": "hut",
-      "x": 34,
-      "y": 23,
-      "owner": "marta"
-    },
-    {
-      "type": "hut",
-      "x": 37,
-      "y": 23,
-      "owner": "juniper"
-    },
-    {
-      "type": "hut",
-      "x": 40,
-      "y": 23,
-      "owner": "mortimer"
-    },
-    {
-      "type": "hut",
-      "x": 42,
-      "y": 20,
-      "owner": "muchu"
-    },
-    {
-      "type": "hut",
-      "x": 46,
-      "y": 23,
-      "owner": "agatha"
-    },
-    {
-      "type": "memorial",
-      "x": 33,
-      "y": 24,
-      "tree": "marta"
-    },
-    {
-      "type": "memorial",
-      "x": 37,
-      "y": 22,
-      "tree": "juniper"
-    },
-    {
-      "type": "memorial",
-      "x": 39,
-      "y": 24,
-      "tree": "mortimer"
-    },
-    {
-      "type": "memorial",
-      "x": 48,
-      "y": 24,
-      "tree": "agatha"
-    },
-    {
-      "type": "memorial",
-      "x": 16,
-      "y": 19,
-      "tree": "barnaby"
-    }
+  "buildings": [{"type":"mill","x":30,"y":29},{"type":"field","x":29,"y":37},{"type":"bridge","x":24,"y":35,"len":3},{"type":"granary","x":33,"y":33},{"type":"foodstore","x":37,"y":32,"inv":{"flour":12}},{"type":"well","x":36,"y":35},{"type":"infirmary","x":40,"y":31},{"type":"hut","x":37,"y":25,"owner":"mortimer"},{"type":"hut","x":41,"y":27,"owner":"agatha"},{"type":"hut","x":37,"y":38,"owner":"juniper"},{"type":"hut","x":45,"y":35,"owner":"muchu"},{"type":"lumberhut","x":50,"y":37},{"type":"memorial","x":34,"y":25,"tree":"marta"},{"type":"memorial","x":38,"y":24,"tree":"mortimer"},{"type":"memorial","x":42,"y":26,"tree":"agatha"},{"type":"memorial","x":38,"y":37,"tree":"juniper"},{"type":"memorial","x":39,"y":39,"tree":"barnaby"},{"type":"hut","x":34,"y":27,"owner":"marta"}],
+  "residents": [{"name":"Juniper","job":"farmer","work":1,"x":31,"y":40},{"name":"Marta","job":"miller","work":0,"x":32,"y":32},{"name":"Mortimer","job":"hauler","x":36,"y":28},{"name":"Agatha","job":"healer","x":40,"y":30,"work":6},{"name":"Barnaby","job":"woodcutter","x":49,"y":40,"work":11},{"name":"Muchu","job":"sleeper","x":46,"y":38},{"name":"Pip","job":"child","child":true,"x":38,"y":41}],
+  "entry": [0,36],
+  "asphalt": [],
+  "decor": [["birch",48,12],["birch",49,14],["birch",45,11],["birch",60,14],["birch",52,6],["birch",51,54],["birch",21,62],["birch",13,59],["birch",13,45],["birch",7,32],["birch",5,25],["birch",4,17],["birch",11,10],["birch",5,17],["birch",6,44],["birch",7,64],["birch",4,57],["birch",3,41],["birch",4,9],["birch",64,66],["birch",60,58],["birch",65,45],["birch",54,31],["birch",48,61],["birch",53,66],["birch",28,19],["birch",52,4],["birch",24,3],["birch",13,3],["birch",11,31],["birch",35,45],["birch",9,25],["birch",7,34],["maple",5,19],["maple",11,9],["maple",18,5],["maple",29,20],["maple",9,1],["maple",35,47],["maple",49,37],["maple",16,49],["maple",46,51],["maple",42,56],["maple",60,51],["maple",66,18],["maple",59,12],["maple",62,3],["maple",45,8],["maple",7,65],["maple",9,48],["maple",15,3],["maple",14,11],["maple",7,4],["maple",25,4],["maple",16,44],["maple",51,37],["maple",60,57],["maple",61,62],["willow",33,9],["willow",30,6],["willow",33,16],["willow",43,19],["willow",25,52],["willow",17,42],["reeds_1",21,36],["reeds_3",29,26],["reeds_4",57,25],["reeds_2",26,44],["reeds_1",32,62],["reeds_3",65,32],["rapids_2",38,10],["rapids_1",25,48],["gravel_bar_3",60,22],["gravel_bar_1",30,58],["driftwood_1",25,53],["driftwood_2",35,15],["culvert",22,47],["maple",32,27],["birch",44,29],["birch",43,39],["maple",47,33]],
+  "obstacles": [["rocks",39,17,2],["rocks",29,54,2],["rocks",4,29,2],["rocks",57,7,2],["rocks",4,6,2],["boulder",7,49,1],["boulder",13,54,1],["boulder",59,54,1],["boulder",62,49,1],["boulder",61,43,1],["boulder",3,12,1],["boulder",54,6,1],["boulder",48,4,1],["boulder",60,8,1],["boulder",4,54,1],["boulder",2,27,1],["boulder",20,21,1],["boulder",16,11,1],["boulder",48,35,1],["mound",6,19,2],["mound",9,11,2],["mound",16,55,2],["mound",51,13,2],["mound",49,10,2],["log",49,5,3],["log",53,56,3],["log",5,50,3],["log",1,23,3],["log",6,1,3],["log",5,37,3],["brambles",4,51,2],["tyres",4,37,2],["tyres",2,14,2],["tyres",61,65,2],["car",48,68,2],["car",2,35,2],["car",4,12,2],["pylon",15,58,2],["pylon",10,35,2],["pylon",4,20,2],["slab",11,65,1],["brambles",63,5,2],["brambles",68,7,2],["slab",69,10,1],["pylon",67,10,2],["brambles",20,2,2],["tyres",19,1,2],["boulder",22,1,1],["boulder",26,2,1],["rocks",24,1,2],["rocks",24,2,2],["pylon",17,51,2],["log",10,64,3],["log",7,48,3],["sinkhole",3,25,1],["brambles",3,24,2],["rocks",7,18,2]],
+  "groundRows": [
+    "fffaaaafffffffffffgooooooooggsooosssfffsssfffssssfffffffffffffffffffffff",
+    "ffaaaffffffffffffgooooooooooggsooossoofofffssssfssssffffffffffffffffffff",
+    "ffaafffffffffffffoooooooooooggsooossoooofsssffsfffssffffffffffffffffffff",
+    "ffafffffffffffffgomoooooooooogssooooosssssfffssfffffffffffffffffffffffff",
+    "aafffffffffffffgmmooooooommoomgssoooosssoooffsgfffffffffffffffffffffffff",
+    "aaffffffffffgfgoooooooomggmoooogssooossooosfsfffffgfffffffffffffffffffff",
+    "afffffffffggogooooooomommgmoooomssooossooossffffffffgfffffffffffffffffff",
+    "affffffffffgoooooooommmmmmmmoooogssooooofsfffffffffffffffffgffffffffffff",
+    "affffffffffgoooooooommmmmmmmooooogssooossssfffgfffffffffffggffffffffffff",
+    "fffffffffffgooooooommmmmmooomoooogssooosfffffffgffffffffffffffffffffffff",
+    "fffffffffffmgoooommmmmmmooommoooosssoooooofssfgogfffffffffgfffffffffffff",
+    "fffffffffffmgggmoommmmmoooommoooosssoooooomssfoffffffffffgffffffffffffff",
+    "ffffffffffomggggooommmmooommgooosgggooooosssgooofffffffffggfffffffffffff",
+    "fffffffffmmmgggmmooommmooooooooosgooofoooosssggggfgoffffffggffffffffffff",
+    "ffffffffffgggmmmmmooommmmmoooooosgmmofssoooosssmmgggffffffgogfffffffffff",
+    "fffffffffmggmmommmmooommggoooooogsssoosssoooossssmggffffffgoofffffffffgf",
+    "fffffffffggmmmoommmmooomggooooosssooosssssssooosssoofffffffgooffffffffgg",
+    "ffffffffffgmoooommmmooomggooooosssooosssggggsoooosmofffffffffgggggfffffg",
+    "ffffffffffofoggfmmmmmmmmgoooooosssooossgssgsgsoooossofffffffgggggggfffff",
+    "fffffffffffffffffmmmmmmmoooooosgssooosggoossssssoooosssssffmmmmmggfffffg",
+    "ffffffffffffffffffmmmggooooooosggsooosggooooossssssoooooosssmmmmoossffff",
+    "fffffffffffffffffmmmgooooooooosggsooossgoooooogsssossooooooossssssffsfff",
+    "fffffffffffffffffomooooooooooosgsooossgoooooooooosomgsssoooooooosfffffff",
+    "ffgggfffffffffffffooooooooooogssooossgoooooooooogssssssmffsoooooooffffff",
+    "ffgogfffffffffffffooogmoooosssgsggossggoooooooooggsgsmsffffooossooosffff",
+    "fffggfffffffffffgooooommoossmssggggsggggooooooogggssggsfffsooosssoooffff",
+    "fffgffffffgfggggooooooomssomsmsggggsggggoggdoooggggmfffssfssooossoooffff",
+    "ffffffffffgggggoooooooomsomsssooggsmgggoggggggogggmffffffffsooossoooffff",
+    "ffffffffffggggooooooooosogssooosssmggoooggggggggggffffffffffsfoooooosfff",
+    "ffffgffffffggoooooooooosmsssoosssmgggooodggdggggggfffffffffffffooooofsff",
+    "fffffgffffffgogmmooooosoosssoossmooooodddddoogggggffffffffffffssoooossff",
+    "fffffffffffgoooooooooosmssosossmooooodddddoogggggfffffffffffffgmsooosfff",
+    "fffffffffffofoooooooossssoosssgoooooddddddooggggggffffffffffffomosooosff",
+    "ffffffffffffffoffooggsmmsoosssgoooddddddddmmggggggofoffffffffffofosooosf",
+    "fffffffffffffffffffggsmsooossgoooodddddddddgmggdgggoogffffffffffffsooosm",
+    "fffffffffffffffffffsssssooossgooooddddddddddgggggggooggfffffffffffsoooss",
+    "ffffffffffffffffffsssssooossgoooooddddddddddggggdddmogffffffffffffmsooos",
+    "ffffffffffffffffffssfsmooossgooooodddddddddddggddddmmogfffffffoofmmsoooo",
+    "fffffffffffffffffssssomooossgoooooooggggdggdddddddddmofffffffffoommsoooo",
+    "fffffffffffffffffssfsmmooossgoooooooggggdgggogggddddmoofffffffooooggssoo",
+    "fffffffffffffffffssfsgmooossgooooooodggddgggggggddddoooffffffgoooooggsoo",
+    "fffffffffffffffffosssggooossgoooommmddddgggggggggggoooogfffffgooooooggss",
+    "ffffffffffffffffffsssssooossgaaaommmgggggggggoooooooooogffffgooooooooggg",
+    "ffffffffffffffffffssgsooosssoaaammmmgggggggggooooooooogfffffggoooooooogg",
+    "fffffffffffffffffoasssooosssoaaammmmaaoggggggoaaaoooogagffffffggoooooooo",
+    "ffffffffffffffffooaosssooossmooommmmaaoogggggoaaaooogfgfffgfffffgooaaaaa",
+    "fffffffffffffffffoaogssooossmooogmmoaaaoggggoaaaaoogfffffffffffffgoaaaaa",
+    "ffffffffffffffffffaoosgsooossoooaaaaaaaaoooooaaooooogfffffffffffgooaaaaa",
+    "ffffffffffffffffffaaogssooossogoaaaaaaaaaoooooommgmoogfffgfffffgoooooooo",
+    "fffffffffffffffffoaaoosmsooossooaaaaaaaaaaaommmmmmmooogffffffffgoooooooo",
+    "ffffffffffffffffooaaaaaasooossmooooooooooooommmmmooooogfffffffffgooooooo",
+    "fffffffffffffafoaaaaaaaassooossmoooooooooogmmmmmoooooogffffffffffgoooooo",
+    "ffffffffffffaaaaaaaaaaaaasooosssoooooooommmggmmoooooofffffffffffgogooooo",
+    "fffffffffffffaaaaaaaaaaassooossssooooooooommgmmoooooffffffffffffggfgoooo",
+    "ffffffffffgfffaaaaaaaaomosooosssssoooooooooooooooomgffffffffffffffffgooo",
+    "fffffffffffffffgaammmaoomosooooosgsooooooogooooogoogfffffffffffffgfggooo",
+    "fffffffffffffffgaagmmaooomosooooosgsooooogfggoggfgogffffffffffffffggfgoo",
+    "ffffffffffffffffgaaaaaooommsooooosssssoogffffgffffgfffffffffffffffffffgo",
+    "ffffffffffffffffaaaaaaooogmsfooooossgosogfffffffffggfffffffffffffffffgoo",
+    "ffffffffffffffffoooaaaooommsooooooosgggsfffffffffffgffffffffffffffffgooo",
+    "fffffffffffffffffoooooooommsffoooooooomsffffffffffggffffffffffffffffffoo",
+    "ffffffffffffffffffgoooooooggsffooooomoosfffffffgfffffffffffffffffffffffg",
+    "fffffffffffffffffgggooooooggsfffooooooossfffffffffffffffffffffffffffffgg",
+    "ffffffffffffffffgggggoooooogssffoooooooosfffffffffffffffffffffffffffffgg",
+    "ffffffffffffffffggggooooooogssfffoooooooosfffffffffffffffffffffffffffffg",
+    "fffffffffffffffffgooooaoooogssffffoooooooosgggfffffffffffffffffffffffffg",
+    "ffffffffffffffffffaaaaaoooogssffoffossooooosggggfffffffffffffffffffffffg",
+    "ffffffffffffgfffffgaaaaooooogssffffssssoooosggoogfffffffffffffffffffffff",
+    "ffffffffffffgfffffgaaaaaoooogssffffssgssooosggogffffffffffffffffffffffff",
+    "fffffffffffffffffffgaaaaoooogssffffsssssoooosggfffffffffffffffffffffffff",
+    "ffffffffffffffffffffgaaaooogssoffofffsssoooosgfffffffffffffffffffffffffs",
+    "fffffffffffffffffffgaaaaooogssoffssfffsgsooosggfffffffffffffffffffffffoo"
   ],
-  "residents": [
-    {
-      "name": "Juniper",
-      "job": "farmer",
-      "work": 0,
-      "x": 20,
-      "y": 16
-    },
-    {
-      "name": "Marta",
-      "job": "miller",
-      "work": 3,
-      "x": 33,
-      "y": 17
-    },
-    {
-      "name": "Mortimer",
-      "job": "hauler",
-      "x": 25,
-      "y": 21
-    },
-    {
-      "name": "Agatha",
-      "job": "hauler",
-      "x": 26,
-      "y": 21
-    },
-    {
-      "name": "Barnaby",
-      "job": "woodcutter",
-      "x": 27,
-      "y": 22,
-      "work": 6
-    },
-    {
-      "name": "Muchu",
-      "job": "sleeper",
-      "x": 42,
-      "y": 22
-    },
-    {
-      "name": "Pip",
-      "job": "child",
-      "child": true,
-      "x": 21,
-      "y": 17
-    }
+  "treeRows": [
+    "........TTTT.TTTT...................................TTTTTTTTTTTT........",
+    ".....T....TT.TT.....................................T.T....T.T..T.T.....",
+    "....TTT..TTTTT.................................TTT..TTT.TTTT..TTTT.T....",
+    "...TTTTT.T....T.................................TTT..........T....T.....",
+    "..TTTTT...TT.T.............................TT....T.T.TTT......TTT.......",
+    "..TTTTTTTT.................................T...TT....TTTTTT.TTT....T....",
+    ".TTT..TTT......................................T.T......TTT.TT...T....T.",
+    ".TTTTTTTTT................................TTTT.T.TTT.T.TT.....T....T....",
+    ".TTTTT.TTT.................................TT....TTT.........TTTT.T.TT..",
+    "TTTT.TTTTT.................................TTT...TTTTTTTTT..TTTTTTT....T",
+    "TTTTTT..............................................TTTTT......TTTT...TT",
+    "TTTTTT..T........................................T..TTT....TTT.T.TT..TT.",
+    "TTT...T..............................................T.T......TTTTTT.T..",
+    "TTTTTTT...............................................TTT....TTTT.TT.T..",
+    "TT..T..T..............................................TTT.....TTTTTT....",
+    ".TTTT.T...............................................TTT.........TTT...",
+    "TTTT..T...............................................T..T.........TT...",
+    ".TTT..TT..............................................T...T.........TT..",
+    "TTTT.TT.................................................T............T..",
+    "TTTT....T...........................................................TT..",
+    "TTTT..TT...T...T....................................................TT..",
+    "TTTT.TTT.TTTTT.......................................................T..",
+    "TT...T..TTTTTTT......................................................T..",
+    "T.....TTTTTTTTTT.....................................................T..",
+    "......TTT....TTT..........................................T.........TT..",
+    "......TTT..T........................................................TT..",
+    ".....TTTT................................................T..........TT..",
+    "TT...TTTT.............................................TTTTT.........TT..",
+    "TTT..TTTT...........................................TTTTTTTT.T.......T..",
+    "TTT...TTTT..........................................TT.T..TTTTT.....T...",
+    "TTT....T..T.........................................T...TT..............",
+    "TTT.T..............................................T...T.T...........T..",
+    "TTTTTT................................................TTTT..............",
+    "TTTTTTT.T................................................T.TT...........",
+    "TTTTTTT.....T.............................................TTT...........",
+    "TT...TTTTT..T..TT..........................................TTT..T.......",
+    "TTTT..TTT.TTT...T.......................................TTT.T...........",
+    "TTTT....TTTTT.TTT........................................TTT............",
+    "TTTTTTTTTTT.TTT.T........................................TT.T...........",
+    "TTTTTTTTTT..TTTTT.........................................TT............",
+    "TTTTT..T.TT.TTT....T.....................................TTT............",
+    "TTT.TTTT.................................................T.T............",
+    ".TTTTTTT.TTTTT.T..........................................T.............",
+    ".TTTTTTTTTTTT..T........................................T...............",
+    ".TTTTT...TTTT.T..........................................T.T............",
+    ".TTTTTT.TTTT............................................T....T..........",
+    ".TTTTTTTTTT..........................................T...T.TTT.T........",
+    "TTTTTTTTTTT...TT.......................................TT..TTT..........",
+    "TTTTTTT.......TT.......................................T...TTT..........",
+    "TTTTTT....................................................T.T...........",
+    "TTTTT......TT...........................................TTTTTTT.........",
+    "TTTT..T...TTT...........................................TTTT..TT........",
+    "TTTTT.T.T..T...........................................T.TTTTT..........",
+    "TTTTT.TT...............................................T..TTT.T.........",
+    "TTTT.TTT....T........................................T..T.T.TTTT..T.....",
+    "TTTTTTTTTT.T.T.......................................T...TTTTTTT........",
+    "TTTTTTTTTT.TTT...........................................TTTTTT.........",
+    "TTTT...TTT.TTTT...........................T.....T...T.TTTTTT.TTTTT..T...",
+    "TTTTT..TTT.TTT............................T.T.T.T.....TTTTTT.TTTTTT.....",
+    "TTTTTT.....TT............................TTTTTTTTT.......TTTTTTTTT......",
+    "TTTTTTTTTTT.T............................TT.T.T.T......T.TTTTTTTTTTT....",
+    "TTTTTTTTT.TTTTTT..........................TT.....T..T.T..TTTTTTTTTTTT...",
+    "TTTTTTTTT..TTT.............................T.T..TTT.....TTTTT.TTTTTT....",
+    ".TTTTTT..T.TTT.............................TTTTTTTTTTT.TTTTTTTTTTTTT....",
+    ".TTTTTT..T...T................................TTTTTTTTTTTTTTTTTTTTTTT...",
+    ".TTTTTT.T....T..................................TTTTTTTTTTTTT..TTTTTT...",
+    "..TTTTTTT.T........................................TT.TTTTTTTTTT.TTTT...",
+    "..TTTTTTT.T...TTT.................................TTTTTTTTTTTTTTTTTTT...",
+    "...TTTTTTTT...TTT.................................TTTTTTTTTTTTTTTTTTTTT.",
+    "....TTTTTTTT..TTT...............................TTTTTTTTTTTTTTTTTTTTTTT.",
+    ".....TTTTTT..TTTT.T............................TTTTTTTTTTTTTTTTTTTTTTTT.",
+    ".......TTTT..TTTT...............................TTTTTTTTTTTTTTTTTTTTTT.."
   ],
-  "forest": [
-    [
-      15,
-      21,
-      8,
-      6
-    ],
-    [
-      38,
-      9,
-      7,
-      5
-    ],
-    [
-      0,
-      0,
-      11,
-      13
-    ],
-    [
-      0,
-      20,
-      9,
-      16
-    ],
-    [
-      9,
-      29,
-      12,
-      7
-    ],
-    [
-      12,
-      0,
-      9,
-      5
-    ],
-    [
-      47,
-      0,
-      13,
-      9
-    ],
-    [
-      50,
-      9,
-      10,
-      10
-    ],
-    [
-      46,
-      26,
-      14,
-      10
-    ],
-    [
-      36,
-      31,
-      10,
-      5
-    ]
-  ],
-  "entry": [
-    0,
-    16
-  ],
-  "asphalt": [
-    [
-      34.5,
-      20.5,
-      3.2,
-      1.6
-    ],
-    [
-      24,
-      15.5,
-      2.6,
-      1.5
-    ],
-    [
-      40,
-      12,
-      2.2,
-      1.2
-    ],
-    [
-      20.5,
-      24,
-      2,
-      1.1
-    ],
-    [
-      26.5,
-      25,
-      1.8,
-      1
-    ],
-    [
-      40,
-      28,
-      3,
-      1.5
-    ],
-    [
-      12,
-      25,
-      2.5,
-      1.3
-    ],
-    [
-      44,
-      5,
-      2.4,
-      1.2
-    ]
-  ],
-  "decor": [
-    [
-      "maple",
-      26,
-      11
-    ],
-    [
-      "birch",
-      36,
-      16
-    ],
-    [
-      "willow",
-      34,
-      10
-    ],
-    [
-      "birch",
-      43,
-      18
-    ],
-    [
-      "willow",
-      33,
-      30
-    ],
-    [
-      "maple",
-      22,
-      30
-    ],
-    [
-      "birch",
-      47,
-      19
-    ],
-    [
-      "maple",
-      13,
-      15
-    ]
-  ],
-  "obstacles": [
-    [
-      "boulder",
-      12,
-      9,
-      1
-    ],
-    [
-      "rocks",
-      23,
-      6,
-      2
-    ],
-    [
-      "mound",
-      10,
-      18,
-      2
-    ],
-    [
-      "car",
-      45,
-      30,
-      2
-    ],
-    [
-      "slab",
-      25,
-      30,
-      1
-    ],
-    [
-      "pylon",
-      43,
-      15,
-      2
-    ],
-    [
-      "brambles",
-      17,
-      27,
-      2
-    ],
-    [
-      "sinkhole",
-      44,
-      9,
-      1
-    ],
-    [
-      "log",
-      20,
-      34,
-      3
-    ],
-    [
-      "tyres",
-      41,
-      30,
-      2
-    ],
-    [
-      "boulder",
-      35,
-      6,
-      1
-    ],
-    [
-      "rocks",
-      52,
-      22,
-      2
-    ],
-    [
-      "car",
-      7,
-      14,
-      2
-    ],
-    [
-      "brambles",
-      46,
-      12,
-      2
-    ],
-    [
-      "mound",
-      37,
-      33,
-      2
-    ],
-    [
-      "tyres",
-      14,
-      31,
-      2
-    ]
-  ],
-  "ground": [
-    [
-      "grass",
-      30,
-      18,
-      20,
-      12.5
-    ],
-    [
-      "grass",
-      20,
-      13,
-      7,
-      5
-    ],
-    [
-      "grass",
-      40,
-      22,
-      8,
-      5
-    ]
-  ]
+  "autoBorder": false,
+  "borders": [["dead",63.5,3],["spruce",56.5,1],["spruce",62.5,2],["north",49.5,1],["north",8.5,2],["north",11.5,72],["spruce",14.5,1],["spruce",7.5,3],["spruce",1.5,10],["north",2.5,12],["spruce",5.5,38],["north",2.5,36],["spruce",67.5,72],["dead",69.5,70],["spruce",61.5,72],["north",66.5,70],["overpass",70.5,68],["overpass",5.5,53],["overpass",18.5,53],["cars",9.5,55],["spruce",2.5,51],["dead",51.5,72],["dead",60.5,3],["cars",64.5,5],["cars",64.5,4],["cars",66.5,5],["landfill",68.5,7],["overpass",69.5,7],["north",52.5,1],["north",49.5,4],["north",51.5,2],["spruce",64.5,2],["spruce",54.5,2],["spruce",62.5,4],["north",25.5,2],["north",22.5,1],["north",23.5,2],["spruce",7.5,2],["spruce",7.5,8],["spruce",5.5,5],["spruce",4.5,6],["spruce",3.5,9],["spruce",67.5,4],["spruce",64.5,1],["spruce",66.5,3],["spruce",11.5,2],["spruce",15.5,2],["spruce",1.5,19],["spruce",2.5,17],["spruce",2.5,12],["spruce",3.5,35],["spruce",3.5,37],["spruce",4.5,46],["spruce",2.5,55],["spruce",3.5,57],["spruce",10.5,58],["cars",3.5,52],["cars",5.5,55],["cars",8.5,52],["dead",16.5,72],["dead",10.5,58],["north",70.5,67],["north",23.5,71],["north",22.5,72],["north",26.5,72],["north",11.5,71],["north",5.5,70],["north",4.5,67],["north",3.5,68],["spruce",3.5,69],["spruce",2.5,66],["spruce",2.5,63],["spruce",6.5,72],["landfill",12.5,21],["landfill",15.5,23],["spruce",65.5,72],["spruce",70.5,72],["spruce",1.5,65],["spruce",2.5,31]],
+  "paths": [[36,36],[34,35],[35,35],[35,36],[38,34],[38,35],[38,36],[37,36],[38,40],[37,40],[36,40],[36,39],[36,38],[36,37],[40,33],[40,34],[39,34],[30,39],[31,39],[32,39],[33,39],[34,39],[35,39],[27,35],[28,35],[29,35],[30,35],[31,35],[32,35],[33,35],[30,31],[30,32],[30,33],[30,34],[38,27],[38,28],[38,29],[38,30],[38,31],[39,31],[39,32],[39,33],[46,37],[45,37],[44,37],[44,36],[43,36],[42,36],[41,36],[40,36],[39,36],[33,27],[34,27],[35,27],[42,29],[42,30],[41,30],[40,30],[39,30],[23,35],[50,39],[49,39],[49,38],[49,37],[48,37],[47,37],[34,29],[35,29],[36,29],[37,29],[41,33],[29,40],[31,31],[32,31],[31,32],[31,33],[31,34],[27,18]]
 }

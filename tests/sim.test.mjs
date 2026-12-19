@@ -773,15 +773,17 @@ test('les barils sont un moment du scenario : l aube de l annee 2', () => {
   assert.ok(sim.s.register.some(e => e.key === 'story.margin_barrels'));
 });
 
-test('la grande carte (60 x 36) est valide : obstacles, sol de depart, et la farine sort', () => {
+test('la carte de depart (sa map 16, 72 x 72) est valide : obstacles, sol de depart, et la farine sort', () => {
   const big = read('data/map.json');
   const sim = Sim.newGame(defs, big);
-  assert.equal(sim.s.width, 60); assert.equal(sim.s.height, 36);
+  assert.equal(sim.s.width, 72); assert.equal(sim.s.height, 72);
+  assert.equal(sim.unplaced?.length || 0, 0, 'tous les batiments sont bien places');
   for (const [kind, x, y, w] of big.obstacles) for (let i = 0; i < w; i++) assert.equal(sim.terrain(x + i, y), '#', `${kind} en ${x + i},${y}`);
   const [kind, x, y] = big.obstacles[0];
   assert.equal(sim.canPlace('granary', x, y).reason, 'place.needs_land', `on ne bat pas sur ${kind}`);
   assert.equal(sim.cost(x, y), Infinity, 'on ne marche pas dessus');
-  assert.equal(sim.groundAt(30, 18), 'grass'); assert.equal(sim.groundAt(0, 0), 'forest');
+  assert.equal(sim.groundAt(36, 35), 'dirt', 'la place du puits');
+  for (const r of big.residents) if (r.work != null) assert.ok(sim.s.residents.find(x => x.name === r.name).work, `${r.name} a son poste`);
   run(sim, 10 * 60 * 5);
   assert.ok((sim.s.stats.flour || 0) > 2, 'le moulin produit de la farine');
 });
