@@ -5,13 +5,15 @@ import { drawWorld, buildingBox, residentPoint, TW, TH } from './render.js';
 import { loadText, t, pick as pickText } from './text.js';
 
 const SAVE_KEY = 'after-us-save';
+const MORNING_KEY = 'after-us-morning';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 
 const json = async p => (await fetch(p)).json();
-const [buildings, goods, map] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), loadText('en')]);
-const defs = { buildings, goods };
+const [buildings, goods, map, rules] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), loadText('en')]);
+const defs = { buildings, goods, rules };
 
 let sim = Sim.newGame(defs, map);
+let morning = null; // la sauvegarde du matin, gardee en memoire meme si le navigateur refuse d'ecrire
 const canvas = document.getElementById('world');
 const ctx = canvas.getContext('2d');
 const view = { camX: 0, camY: 0, zoom: 1, cssW: 0, cssH: 0, dpr: 1 };
@@ -49,6 +51,7 @@ document.getElementById('load').onclick = () => {
   try { data = localStorage.getItem(SAVE_KEY); } catch { return toast(t('menu.no_storage')); }
   if (!data) return toast(t('menu.no_save'));
   try { sim = Sim.load(defs, data); } catch (err) { return toast(t(err.message)); }
+  reportBox.hidden = true; reportShown = false;
   resetView(); toast(t('menu.loaded'));
 };
 // Nouvelle partie : un deuxieme clic dans les 3 secondes confirme (pas de fenetre confirm)
@@ -56,8 +59,103 @@ let newArmed = 0;
 document.getElementById('new').onclick = () => {
   if (performance.now() - newArmed > 3000) { newArmed = performance.now(); return toast(t('menu.confirm_new')); }
   newArmed = 0;
-  sim = Sim.newGame(defs, map); resetView();
+  newVillage();
 };
+
+function newVillage() {
+  sim = Sim.newGame(defs, map); resetView(); saveMorning();
+}
+
+// ---------- la nuit : Call It a Night, le bilan, la sauvegarde du matin ----------
+
+function saveMorning() {
+  morning = sim.save();
+  try { localStorage.setItem(MORNING_KEY, morning); } catch { /* en memoire seulement */ }
+}
+
+document.getElementById('night').onclick = () => {
+  if (sim.s.report || sim.s.over) return;
+  if (ui.held) dropHeld();
+  sim.endDay();
+};
+
+const reportBox = document.getElementById('report');
+let reportShown = false;
+function showReport() {
+  const r = sim.s.report;
+  const card = reportBox.firstElementChild;
+  if (sim.s.over) {
+    card.innerHTML = `<h2 id="reportTitle">${esc(t('over.title'))}</h2><p>${esc(t('over.text'))}</p>` +
+      (r ? `<ul>${r.deaths.map(d => `<li class="dead">${esc(t('night.death.' + d.cause, { name: d.name }))}</li>`).join('')}</ul>` : '') +
+      `<div class="buttons"><button data-act="new">${esc(t('over.new'))}</button><button data-act="reload">${esc(t('over.reload'))}</button></div>`;
+  } else {
+    const lines = [];
+    if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
+    if (r.water == null) lines.push(['bad', t('night.no_well')]);
+    else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
+    else lines.push(['', t('night.water_clean')]);
+    if (r.sick) lines.push(['bad', t('night.sick', { n: r.sick })]);
+    if (r.sprayed) lines.push(['', t('night.sprayed', { n: r.sprayed })]);
+    if (r.stopped.length) lines.push(['bad', t('night.stopped')]);
+    for (const d of r.deaths) lines.push(['dead', t('night.death.' + d.cause, { name: d.name })]);
+    if (sim.s.trader) lines.push(['', t('night.trader')]);
+    const margin = pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
+    card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
+      `<ul>${lines.map(([c, s]) => `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
+      `<p class="margin">${esc(margin)}<br>· M.</p>` +
+      `<div class="buttons"><button data-act="wake">${esc(t('night.wake'))}</button></div>`;
+  }
+  reportBox.hidden = false;
+  reportShown = true;
+  const btn = card.querySelector('button:last-child');
+  if (btn) btn.focus();
+}
+reportBox.addEventListener('click', e => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (!act) return;
+  if (act === 'wake') { sim.s.report = null; saveMorning(); toast(t('night.saved')); }
+  if (act === 'new') newVillage();
+  if (act === 'reload') {
+    let data = morning;
+    try { data = localStorage.getItem(MORNING_KEY) || morning; } catch { /* la copie en memoire suffit */ }
+    if (!data) return toast(t('over.no_morning'));
+    sim = Sim.load(defs, data); resetView();
+  }
+  reportBox.hidden = true; reportShown = false;
+});
+
+// ---------- la marchande taupe ----------
+
+const traderBox = document.getElementById('trader');
+function renderTrader() {
+  const show = !!sim.s.trader && !sim.s.over;
+  if (traderBox.hidden === !show && (!show || traderBox.dataset.day === String(sim.s.trader.day))) return;
+  traderBox.hidden = !show;
+  if (!show) return;
+  traderBox.dataset.day = String(sim.s.trader.day);
+  traderBox.innerHTML = `<h3>${esc(t('trader.title'))}</h3>` +
+    `<p>${esc(t('trader.offer', { get: rules.trader.get.barrel, give: rules.trader.give.flour }))}</p>` +
+    `<div class="buttons"><button data-act="trade">${esc(t('trader.accept'))}</button><button data-act="refuse">${esc(t('trader.refuse'))}</button></div>`;
+}
+traderBox.addEventListener('click', e => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (act === 'trade') { const res = sim.trade(); toast(t(res.ok ? 'trade.done' : res.reason)); }
+  if (act === 'refuse') sim.refuseTrade();
+  renderTrader();
+});
+
+// ---------- l'inventaire central ----------
+
+function renderStock() {
+  const flour = sim.stock('flour'), n = sim.s.residents.length;
+  const days = n ? Math.floor(10 * flour / n) / 10 : 0;
+  const html = `<span>${esc(t('stock.grain', { n: sim.stock('grain') }))}</span>` +
+    `<span>${esc(t('stock.flour', { n: flour }))}</span>` +
+    `<span>${esc(t('stock.barrel', { n: sim.stock('barrel') }))}</span>` +
+    `<b class="${days < 1 ? 'low' : ''}">${esc(flour ? t('stock.days', { n: days }) : t('stock.days_none'))}</b>`;
+  const el = document.getElementById('stock');
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
 
 function resetView() {
   ui.selected = null; ui.moving = null; ui.ghost = null; ui.positions.clear();
@@ -330,6 +428,11 @@ function panKeys(dt) {
 const panel = document.getElementById('panel');
 panel.addEventListener('click', e => {
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
+  if (e.target.id === 'sprayBtn' && ui.selected) {
+    const b = sim.byId.get(ui.selected.id);
+    if (b) sim.setSpray(b.id, !b.spray);
+    renderPanel();
+  }
 });
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -342,8 +445,9 @@ function statusColor(key, alert) {
 }
 
 function renderPanel() {
-  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0 }))}</p>`;
+  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0 }))}</p>`;
   const sel = ui.selected;
+  if (sel && sel.kind === 'r' && !sim.s.residents.some(x => x.id === sel.id)) ui.selected = null;
   const b = sel && sel.kind === 'b' ? sim.byId.get(sel.id) : null;
   const r = sel && sel.kind === 'r' ? sim.s.residents.find(x => x.id === sel.id) : null;
   let html = '';
@@ -364,6 +468,16 @@ function renderPanel() {
         if (coming) html += `<div class="muted" style="margin:-4px 0 4px 72px">${esc(t('panel.incoming', { qty: coming }))}</div>`;
       }
     }
+    if (d.farm) {
+      html += `<div class="row"><span>${esc(t('panel.fertility'))}</span><span class="bar"><i style="width:${b.fert}%;background:${b.fert < 40 ? '#b39a6a' : '#7d8f3a'}"></i></span><span>${b.fert}%</span></div>`;
+      html += `<p class="muted">${esc(t('panel.yield', { n: Math.round(100 * sim.yieldOf(b)) }))}</p>`;
+      html += `<button id="sprayBtn" class="spray" aria-pressed="${b.spray}">${esc(t(b.spray ? 'panel.spray_on' : 'panel.spray_off'))}</button>`;
+      html += `<p class="muted">${esc(t('panel.spray_help', { bonus: Math.round(100 * rules.field.sprayBonus * Math.pow(rules.field.resistance, b.doses)) }))}</p>`;
+    }
+    if (d.well) {
+      const w = Math.round(sim.waterOf(b));
+      html += `<p class="${w > rules.needs.dirtyFrom ? 'warn' : ''}">${esc(w > rules.needs.dirtyFrom ? t('panel.water', { n: w }) : t('panel.water_clean'))}</p>`;
+    }
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`;
@@ -371,6 +485,8 @@ function renderPanel() {
     html += `<h2>${esc(r.name)}</h2><small>${esc(t('job.' + r.job))}</small>`;
     html += `<div class="status"><span class="dot" style="background:${statusColor(r.status)}"></span><span>${esc(t(r.status, r.vars))}</span></div>`;
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
+    html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${r.health}</span></div>`;
+    if (r.health < rules.needs.sickBelow) html += `<p class="warn">${esc(t('panel.sick'))}</p>`;
   } else {
     html += `<p class="muted">${esc(t('panel.hint'))}</p>`;
   }
@@ -388,6 +504,7 @@ function frame(now) {
   panKeys(dt);
   acc += dt * 1000 * ui.speed;
   let steps = 0;
+  if (sim.s.report || sim.s.over) acc = 0; // la nuit : on attend que le joueur se reveille
   while (acc >= STEP_MS && steps < 40) {
     for (const r of sim.s.residents) prev.set(r.id, [r.x, r.y]);
     sim.tick();
@@ -405,14 +522,22 @@ function frame(now) {
   ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
   drawWorld(ctx, sim, view, ui, now);
   const c = sim.clock();
+  // le soir tombe : un voile qui fonce a partir de 17 h
+  const dusk = Math.max(0, Math.min(1, (c.hour + c.minute / 60 - 17) / 3));
+  if (dusk > 0 || sim.s.report) {
+    ctx.fillStyle = `rgba(12, 14, 40, ${sim.s.report || sim.s.over ? 0.55 : dusk * 0.45})`;
+    ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
+  }
+  if ((sim.s.report || sim.s.over) && !reportShown) showReport();
   document.getElementById('clock').textContent = t('clock', { day: c.day, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
   canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
-  if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); }
+  if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); renderStock(); renderTrader(); }
   requestAnimationFrame(frame);
 }
 
 setTool('select');
 setSpeed(1);
-renderPanel();
+saveMorning();
+renderPanel(); renderStock(); renderTrader();
 requestAnimationFrame(frame);
 window.afterUs = { get sim() { return sim; }, ui, view }; // pour les tests dans le navigateur

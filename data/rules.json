@@ -1,0 +1,40 @@
+{
+  "day": {
+    "startHour": 6,
+    "endHour": 20,
+    "realSeconds": 240
+  },
+  "needs": {
+    "food": "flour",
+    "healthMax": 100,
+    "hunger": 25,
+    "thirst": 35,
+    "dirtyFrom": 5,
+    "dirtyFactor": 0.4,
+    "recover": 10,
+    "sickBelow": 50,
+    "sickSpeed": 0.6
+  },
+  "field": {
+    "fertility": 70,
+    "recover": 1,
+    "sprayBonus": 0.25,
+    "sprayFertilityLoss": 2,
+    "resistance": 0.85,
+    "runoffPerDay": 3000
+  },
+  "river": {
+    "flow": 0.2,
+    "decay": 0.01,
+    "max": 100
+  },
+  "trader": {
+    "everyDays": 3,
+    "give": {
+      "flour": 6
+    },
+    "get": {
+      "barrel": 5
+    }
+  }
+}

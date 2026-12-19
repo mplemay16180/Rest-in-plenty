@@ -1,14 +1,14 @@
 {
   "field": {
-    "size": [3, 2], "door": [1, 2], "on": "land",
+    "size": [3, 2], "door": [1, 2], "on": "land", "farm": true,
     "worker": "farmer",
     "output": { "grain": 6 },
-    "recipe": { "in": {}, "out": { "grain": 1 }, "seconds": 8 },
+    "recipe": { "in": {}, "out": { "grain": 1 }, "seconds": 20 },
     "look": { "color": "#7d8f3a", "height": 6, "icon": "🌾" }
   },
   "granary": {
     "size": [2, 2], "door": [0, 2], "on": "land",
-    "storage": { "grain": 30 },
+    "storage": { "grain": 30, "barrel": 12 },
     "look": { "color": "#8c5e3c", "height": 44, "icon": "🏚" }
   },
   "mill": {
@@ -23,6 +23,10 @@
     "size": [2, 2], "door": [1, 2], "on": "land",
     "storage": { "flour": 30 },
     "look": { "color": "#6f7f86", "height": 40, "icon": "🍞" }
+  },
+  "well": {
+    "size": [1, 1], "door": [0, 1], "on": "land", "touchWater": true, "well": true,
+    "look": { "color": "#6f7d86", "height": 22, "icon": "🪣" }
   },
   "bridge": {
     "size": [2, 1], "on": "water", "walkable": true, "spansWater": true,

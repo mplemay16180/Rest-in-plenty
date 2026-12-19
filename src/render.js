@@ -37,6 +37,9 @@ export function drawWorld(ctx, sim, view, ui, time) {
       if (sim.terrain(x, y) === '~') {
         ctx.fillStyle = n < 0.5 ? '#1f4b57' : '#22515d';
         ctx.fillRect(px, py, TW, TH);
+        // l'eau polluee vire au vert jaunatre
+        const dirt = Math.min(1, sim.pollutionAt(x, y) / 40);
+        if (dirt > 0.02) { ctx.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; ctx.fillRect(px, py, TW, TH); }
         const wave = (time / 900 + n * 6 + y * 0.35) % 1;
         ctx.fillStyle = 'rgba(160, 220, 215, 0.18)';
         ctx.fillRect(px + 6 + wave * 28, py + 8 + n * 14, 12, 2);
@@ -51,6 +54,17 @@ export function drawWorld(ctx, sim, view, ui, time) {
         if (x < width - 1 && sim.terrain(x + 1, y) === '~') ctx.fillRect(px + TW - 3, py, 3, TH);
       }
     }
+  }
+
+  // les tombes
+  for (const g of sim.s.graves) {
+    const gx = (g.x + 0.5) * TW, gy = (g.y + 0.5) * TH;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(gx - 9, gy + 2, 18, 4);
+    ctx.fillStyle = '#8b8f8a';
+    roundRect(ctx, gx - 6, gy - 12, 12, 15, 5); ctx.fill();
+    ctx.fillStyle = '#5f635e';
+    ctx.fillRect(gx - 1, gy - 9, 2, 8); ctx.fillRect(gx - 3.5, gy - 7, 7, 2);
   }
 
   // portes : un petit seuil devant chaque batiment
@@ -141,15 +155,26 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const color = tint || d.look.color;
 
   if (b.type === 'field') {
-    ctx.fillStyle = shade(color, -0.25);
+    // une terre fatiguee devient grise et seche
+    const tired = b.fert == null ? 0 : Math.max(0, 1 - b.fert / 70);
+    const soil = tint || mix(color, '#8a8172', tired);
+    ctx.fillStyle = shade(soil, -0.25);
     ctx.fillRect(x, top, W, D);
     const ripe = Math.min(1, ((b.inv.grain || 0) + 1) / 6);
     for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = shade(color, -0.05 + 0.25 * ripe);
+      ctx.fillStyle = shade(soil, -0.05 + 0.25 * ripe);
       ctx.fillRect(x + 4, top + 4 + i * (D - 8) / 6, W - 8, (D - 8) / 6 - 3);
     }
     ctx.strokeStyle = '#5b4a33'; ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, top + 1, W - 2, D - 2);
+    if (b.spray) {
+      // un nuage de pesticide qui flotte au-dessus des rangs
+      for (let i = 0; i < 5; i++) {
+        const k = (time / 1800 + i / 5) % 1;
+        ctx.fillStyle = `rgba(216, 224, 90, ${0.28 * (1 - k)})`;
+        ctx.beginPath(); ctx.ellipse(x + W * (0.15 + 0.7 * ((i * 0.37) % 1)), top + D * 0.6 - k * 14, 10 + k * 8, 4 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     return;
   }
   if (b.type === 'bridge') {
@@ -214,7 +239,7 @@ function drawResident(ctx, sim, r, p, ui, time) {
   const c = JOB_COLOR[r.job] || '#ccc';
   ctx.fillStyle = shade(c, -0.25);
   roundRect(ctx, x - 6, y - 16 - bob, 12, 18, 4); ctx.fill();
-  ctx.fillStyle = '#e8d6b8';
+  ctx.fillStyle = r.health < sim.rules.needs.sickBelow ? '#c3c98f' : '#e8d6b8'; // un malade a le teint verdatre
   ctx.beginPath(); ctx.arc(x, y - 21 - bob, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = c; // un chapeau, couleur du metier
   ctx.fillRect(x - 7, y - 27 - bob, 14, 3);
@@ -318,6 +343,12 @@ function roundRect(ctx, x, y, w, h, r) {
 function hash(x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+function mix(a, b, k) {
+  const p = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const [x, y] = [p(a), p(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('');
 }
 
 function shade(hex, amt) {

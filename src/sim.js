@@ -1,10 +1,10 @@
-// Simulation du village : grille, batiments, residents, livraisons.
+// Simulation du village : grille, batiments, residents, livraisons, journees, besoins, pollution.
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
 import { findPath } from './path.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
@@ -15,7 +15,8 @@ const ALERT_TICKS = 30;
 
 export class Sim {
   constructor(defs, state) {
-    this.defs = defs; // { buildings, goods }
+    this.defs = defs; // { buildings, goods, rules }
+    this.rules = defs.rules;
     this.s = state;
     this.rebuild();
   }
@@ -27,12 +28,14 @@ export class Sim {
       version: SAVE_VERSION, tick: 0, nextId: 1,
       width: map.width, height: map.height, terrain: map.terrain.slice(),
       start: map.start, paths: {}, buildings: [], residents: [],
-      stats: {}
+      stats: {}, day: map.start.day, dayTick: 0,
+      pollution: {}, graves: [], trader: null, report: null, over: false
     };
     const sim = new Sim(defs, s);
     const ids = map.buildings.map(b => {
       const r = sim.place(b.type, b.x, b.y);
       if (!r.ok) throw new Error(`Carte invalide : ${b.type} en ${b.x},${b.y} (${r.reason})`);
+      if (b.inv) Object.assign(sim.byId.get(r.id).inv, b.inv); // provisions de depart
       return r.id;
     });
     for (const r of map.residents) sim.addResident(r.name, r.job, r.work != null ? ids[r.work] : null, r.x, r.y);
@@ -43,7 +46,8 @@ export class Sim {
     const r = {
       id: this.s.nextId++, name, job, work, x, y,
       route: null, goal: null, task: null, carry: null,
-      atWork: false, held: false, wait: 0, status: 'res.idle', vars: {}
+      atWork: false, held: false, wait: 0, status: 'res.idle', vars: {},
+      health: this.rules.needs.healthMax
     };
     this.s.residents.push(r);
     return r;
@@ -53,6 +57,7 @@ export class Sim {
 
   static load(defs, json) {
     const s = JSON.parse(json);
+    if (s.version === 1) migrateV1(s, defs);
     if (s.version !== SAVE_VERSION) throw new Error('save.bad_version');
     // un type de batiment retire des donnees : on l'enleve et on libere ce qui y etait lie
     const gone = new Set(s.buildings.filter(b => !defs.buildings[b.type]).map(b => b.id));
@@ -172,6 +177,7 @@ export class Sim {
     const check = this.canPlace(type, x, y);
     if (!check.ok) return check;
     const b = { id: this.s.nextId++, type, x, y, inv: {}, resIn: {}, resOut: {}, prog: 0, status: '', vars: {}, alert: null };
+    if (this.defs.buildings[type].farm) { b.fert = this.rules.field.fertility; b.spray = false; b.doses = 0; }
     this.s.buildings.push(b);
     this.clearPaths(b);
     this.changed();
@@ -297,7 +303,9 @@ export class Sim {
   // ---------- le temps ----------
 
   tick() {
+    if (this.s.over) return;
     this.s.tick++;
+    this.s.dayTick++;
     for (const b of this.s.buildings) this.produce(b);
     for (const r of this.s.residents) {
       if (r.held) continue;
@@ -305,11 +313,18 @@ export class Sim {
       if (r.task || r.job === 'hauler') this.haul(r); else this.work(r);
       this.walk(r);
     }
+    if (this.s.tick % TICKS_PER_SECOND === 0) this.flow();
+    if (this.s.dayTick >= this.dayTicks()) this.endDay();
   }
 
+  // Une journee de travail (6 h a 20 h) dure quelques minutes reelles ; la nuit passe d'un coup.
+  dayTicks() { return Math.round(this.rules.day.realSeconds * TICKS_PER_SECOND); }
+
   clock() {
-    const minutes = this.s.start.hour * 60 + Math.floor(this.s.tick / TICKS_PER_SECOND);
-    return { day: this.s.start.day + Math.floor(minutes / 1440), hour: Math.floor(minutes / 60) % 24, minute: minutes % 60 };
+    const d = this.rules.day;
+    const span = (d.endHour - d.startHour) * 60;
+    const minutes = d.startHour * 60 + Math.floor(Math.min(this.s.dayTick, this.dayTicks()) * span / this.dayTicks());
+    return { day: this.s.day, hour: Math.floor(minutes / 60), minute: minutes % 60 };
   }
 
   produce(b) {
@@ -326,8 +341,9 @@ export class Sim {
       if ((b.inv[g] || 0) + n > d.output[g]) return setStatus(b, 'status.output_full', { good: g });
     }
     setStatus(b, 'status.working', {});
-    b.prog++;
-    if (b.prog >= Math.round(d.recipe.seconds * TICKS_PER_SECOND)) {
+    // la progression compte en centiemes de tick : un champ fatigue avance moins vite
+    b.prog += d.farm ? Math.round(100 * this.yieldOf(b)) : 100;
+    if (b.prog >= Math.round(d.recipe.seconds * TICKS_PER_SECOND) * 100) {
       b.prog = 0;
       for (const [g, n] of Object.entries(d.recipe.in)) b.inv[g] -= n;
       for (const [g, n] of Object.entries(d.recipe.out)) {
@@ -359,7 +375,8 @@ export class Sim {
     const [tx, ty] = r.route[0];
     const c = this.cost(tx, ty);
     if (c === Infinity) { r.route = null; return; }
-    const step = DT / c;
+    const sick = r.health < this.rules.needs.sickBelow;
+    const step = DT / c * (sick ? this.rules.needs.sickSpeed : 1);
     const dx = tx - r.x, dy = ty - r.y;
     const dist = Math.hypot(dx, dy);
     if (dist <= step) { r.x = tx; r.y = ty; r.route.shift(); }
@@ -443,6 +460,174 @@ export class Sim {
     return best;
   }
 
+  // ---------- l'inventaire central : la somme des entrepots ----------
+
+  stores() { return this.s.buildings.filter(b => this.def(b).storage).sort((a, b) => a.id - b.id); }
+  stock(g) { return this.stores().reduce((n, b) => n + Math.max(0, this.available(b, g)), 0); }
+  storeSpace(g) { return this.stores().reduce((n, b) => n + Math.max(0, this.space(b, g)), 0); }
+
+  // Retire n unites des entrepots (sans toucher a ce que les porteurs ont reserve). Retourne ce qui a ete pris.
+  take(g, n) {
+    let got = 0;
+    for (const b of this.stores()) {
+      const k = Math.min(n - got, Math.max(0, this.available(b, g)));
+      if (k > 0) { b.inv[g] -= k; got += k; }
+      if (got === n) break;
+    }
+    return got;
+  }
+
+  put(g, n) {
+    let left = n;
+    for (const b of this.stores()) {
+      const k = Math.min(left, Math.max(0, this.space(b, g)));
+      if (k > 0) { b.inv[g] = (b.inv[g] || 0) + k; left -= k; }
+    }
+    return n - left;
+  }
+
+  // ---------- champs, pesticide, riviere ----------
+
+  // Rendement d'un champ : sa fertilite, plus un bonus de pesticide qui s'use a chaque dose.
+  yieldOf(b) {
+    const f = this.rules.field;
+    const bonus = b.spray ? f.sprayBonus * Math.pow(f.resistance, b.doses) : 0;
+    return (b.fert / 100) * (1 + bonus);
+  }
+
+  setSpray(id, on) {
+    const b = this.byId.get(id);
+    if (!b || !this.def(b).farm) return false;
+    b.spray = !!on;
+    return true;
+  }
+
+  // La case de riviere ou ruisselle un champ : l'eau la plus proche de son centre.
+  runoffTile(b) {
+    const [w, h] = this.def(b).size;
+    const cx = b.x + (w - 1) / 2, cy = b.y + (h - 1) / 2;
+    let best = null, bestD = Infinity;
+    for (let y = 0; y < this.s.height; y++) for (let x = 0; x < this.s.width; x++) {
+      if (this.terrain(x, y) !== '~') continue;
+      const d = Math.abs(x - cx) + Math.abs(y - cy);
+      if (d < bestD) { bestD = d; best = [x, y]; }
+    }
+    return best;
+  }
+
+  pollutionAt(x, y) { return this.s.pollution[x + ',' + y] || 0; }
+
+  // L'eau d'un puits : la pire case de riviere qui le touche.
+  waterOf(well) {
+    let worst = 0;
+    this.forFootprint(well.type, well.x, well.y, (cx, cy) => {
+      for (const [ax, ay] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+        if (this.inBounds(ax, ay) && this.terrain(ax, ay) === '~') worst = Math.max(worst, this.pollutionAt(ax, ay));
+      }
+    });
+    return worst;
+  }
+
+  // Une fois par seconde : les champs traites ruissellent, et la pollution descend le courant (vers le bas de la carte).
+  flow() {
+    const R = this.rules, P = this.s.pollution;
+    for (const b of this.s.buildings) {
+      if (!b.spray) continue;
+      const tile = this.runoffTile(b);
+      if (!tile) continue;
+      const k = tile[0] + ',' + tile[1];
+      P[k] = Math.min(R.river.max, (P[k] || 0) + R.field.runoffPerDay / R.day.realSeconds);
+    }
+    const next = {};
+    for (const k of Object.keys(P).sort()) {
+      const [x, y] = k.split(',').map(Number);
+      const p = P[k];
+      const down = [];
+      for (let dx = -1; dx <= 1; dx++) if (this.inBounds(x + dx, y + 1) && this.terrain(x + dx, y + 1) === '~') down.push((x + dx) + ',' + (y + 1));
+      const moving = p * R.river.flow;
+      next[k] = (next[k] || 0) + (p - moving) * (1 - R.river.decay);
+      for (const d of down) next[d] = (next[d] || 0) + moving / down.length;
+    }
+    this.s.pollution = {};
+    for (const k of Object.keys(next).sort()) {
+      const v = Math.min(R.river.max, next[k]);
+      if (v >= 0.05) this.s.pollution[k] = Math.round(v * 1000) / 1000;
+    }
+  }
+
+  // ---------- la nuit : le bilan ----------
+
+  // Fin de journee : pesticide paye, repas, eau, sante, morts, marchande. Retourne le bilan (aussi dans s.report).
+  endDay() {
+    const R = this.rules, s = this.s;
+    const rep = { day: s.day, sprayed: 0, stopped: [], ate: 0, hungry: 0, water: null, sick: 0, deaths: [] };
+    for (const b of s.buildings) {
+      if (!this.def(b).farm) continue;
+      if (b.spray) {
+        if (this.take('barrel', 1) === 1) {
+          b.doses++; rep.sprayed++;
+          b.fert = Math.max(0, b.fert - R.field.sprayFertilityLoss);
+        } else { b.spray = false; rep.stopped.push(b.id); }
+      } else if (b.fert < R.field.fertility) {
+        b.fert = Math.min(R.field.fertility, b.fert + R.field.recover);
+      }
+    }
+    const wells = s.buildings.filter(b => this.def(b).well);
+    const water = wells.length ? Math.min(...wells.map(w => this.waterOf(w))) : null;
+    rep.water = water == null ? null : Math.round(water);
+    const N = R.needs;
+    for (const r of s.residents.slice().sort((a, b) => a.id - b.id)) {
+      const ate = this.take(N.food, 1) === 1;
+      let delta = 0;
+      if (ate) rep.ate++; else { rep.hungry++; delta -= N.hunger; }
+      if (water == null) delta -= N.thirst;
+      else if (water > N.dirtyFrom) delta -= Math.round(water * N.dirtyFactor);
+      if (ate && water != null && water <= N.dirtyFrom) delta += N.recover;
+      r.health = Math.max(0, Math.min(N.healthMax, r.health + delta));
+      if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause: !ate ? 'hunger' : water == null ? 'thirst' : 'water' });
+      else if (r.health < N.sickBelow) rep.sick++;
+    }
+    s.stats.eaten = (s.stats.eaten || 0) + rep.ate;
+    for (const d of rep.deaths) this.bury(s.residents.find(r => r.id === d.id));
+    if (!s.residents.length) { s.over = true; s.report = rep; return rep; }
+    s.day++;
+    s.dayTick = 0;
+    s.trader = s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
+    s.report = rep;
+    return rep;
+  }
+
+  // Un villageois meurt : ce qu'il portait finit sa route, sa tache est liberee, une tombe reste.
+  bury(r) {
+    if (!r) return;
+    const t = r.task;
+    if (t && t.phase === 'pickup') this.release(t);
+    if (t && t.phase === 'deliver') {
+      const dst = t.dst != null ? this.byId.get(t.dst) : null;
+      if (dst) { dst.inv[t.good] = (dst.inv[t.good] || 0) + t.qty; dst.resIn[t.good] -= t.qty; }
+      else this.s.stats.lost = (this.s.stats.lost || 0) + t.qty;
+    }
+    const [x, y] = tileOf(r);
+    this.s.graves.push({ name: r.name, x, y, day: this.s.day });
+    this.s.residents = this.s.residents.filter(o => o !== r);
+  }
+
+  // ---------- la marchande taupe ----------
+
+  // Une seule offre : de la farine contre des barils. Refusee s'il manque de farine ou de place.
+  trade() {
+    const T = this.rules.trader;
+    if (!this.s.trader) return { ok: false, reason: 'trade.gone' };
+    for (const [g, n] of Object.entries(T.give)) if (this.stock(g) < n) return { ok: false, reason: 'trade.not_enough' };
+    for (const [g, n] of Object.entries(T.get)) if (this.storeSpace(g) < n) return { ok: false, reason: 'trade.no_room' };
+    for (const [g, n] of Object.entries(T.give)) { this.take(g, n); this.s.stats['traded_' + g] = (this.s.stats['traded_' + g] || 0) + n; }
+    for (const [g, n] of Object.entries(T.get)) { this.put(g, n); this.s.stats['bought_' + g] = (this.s.stats['bought_' + g] || 0) + n; }
+    this.s.trader = null;
+    return { ok: true };
+  }
+
+  refuseTrade() { this.s.trader = null; }
+
   // Choisit la livraison la plus utile : d'abord nourrir une recette (ex. grain vers le moulin),
   // ensuite vider une production vers un entrepot (aussi urgent si la sortie est a moitie pleine). A egalite, le trajet le plus court.
   pickTask(r) {
@@ -485,5 +670,18 @@ export class Sim {
 }
 
 export function tileOf(r) { return [Math.round(r.x), Math.round(r.y)]; }
+
+// Une sauvegarde de l'etape 1 : on ajoute ce qui manque (journee, sante, fertilite).
+function migrateV1(s, defs) {
+  const R = defs.rules;
+  const minutes = s.start.hour * 60 + Math.floor(s.tick / TICKS_PER_SECOND);
+  Object.assign(s, { version: 2, day: s.start.day + Math.floor(minutes / 1440), dayTick: 0,
+    pollution: {}, graves: [], trader: null, report: null, over: false });
+  for (const r of s.residents) r.health = R.needs.healthMax;
+  for (const b of s.buildings) {
+    b.prog = (b.prog || 0) * 100;
+    if (defs.buildings[b.type] && defs.buildings[b.type].farm) { b.fert = R.field.fertility; b.spray = false; b.doses = 0; }
+  }
+}
 function setStatus(b, key, vars) { b.status = key; b.vars = vars; }
 function say(r, key, vars) { r.status = key; r.vars = vars; }

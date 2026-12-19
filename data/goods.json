@@ -1,4 +1,5 @@
 {
   "grain": { "color": "#e3c35a" },
-  "flour": { "color": "#f4efe4" }
+  "flour": { "color": "#f4efe4" },
+  "barrel": { "color": "#b8c43a" }
 }
