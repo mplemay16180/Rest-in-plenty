@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191556';
+import { t } from './text.js?v=202612191600';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -334,6 +334,7 @@ function shoreMasks(sim) {
       const jitter = fine + (lump[i + 3] / 255 - 0.5) * 0.3; // toutes les couches suivent les memes bosses
       let a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.06 + 0.5));
       if (high) a *= 1 - Math.max(0, Math.min(1, (v - high) / 0.08 + 0.5));
+      a *= Math.min(1, v * 40); // loin de l'eau, rien : le bruit faisait des taches de sable floues en pleine foret (vu par elle)
       p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
     }
     g.putImageData(img, 0, 0);
