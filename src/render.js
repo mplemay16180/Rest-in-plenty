@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191707';
+import { t } from './text.js?v=202612191713';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -125,9 +125,9 @@ function drawBorderPiece(ctx, p) {
   if (!img) return;
   // (sa demande) chaque morceau a sa teinte, sa taille (0,9 a 1,1) et parfois son miroir, tires de sa place
   const n = hash(Math.round(p.cx * 2) + 13, Math.round(p.base) + 5);
-  const tone = OBSTACLE_TONES[Math.floor(n * OBSTACLE_TONES.length)];
+  const tone = BORDER_TONES[Math.floor(n * BORDER_TONES.length)];
   const art = tone ? filtered(`art/borders/${p.kind}.png`, tone) : img;
-  const w = BORDER.width * TW * (0.9 + 0.2 * hash(Math.round(p.cx * 2), 3)), h = w * img.height / img.width;
+  const w = BORDER.width * TW * (0.9 + 0.2 * hash(Math.round(p.cx * 2), 3)), h = w * img.height / img.width * (0.85 + 0.3 * hash(Math.round(p.base) + 2, Math.round(p.cx * 2) + 7)); // aussi plus haut ou plus bas
   drawFlip(ctx, art, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h, hash(Math.round(p.cx * 2) + 1, Math.round(p.base) + 9) < 0.5);
 }
 // Une trace de la nuit : un petit objet peint, et une petite lueur qui attire l'oeil
@@ -152,8 +152,10 @@ function drawFlip(ctx, img, x, y, w, h, flip) {
 }
 // teintes des arbres de decor : tel quel, plus sombre, plus jaune, plus eteint
 const DECOR_TONES = [null, 'brightness(0.85) saturate(0.9)', 'hue-rotate(-10deg) saturate(1.05) brightness(1.04)', 'saturate(0.7) brightness(0.92)'];
+// (sa demande : moins copier-coller) des teintes bien visibles pour les bordures : rouille, bleu-gris, delave, sombre, mousse
+const BORDER_TONES = [null, 'hue-rotate(-8deg) saturate(1.05) brightness(0.95)', 'hue-rotate(28deg) saturate(0.75) brightness(0.86)', 'saturate(0.45) sepia(0.2) brightness(1.06)', 'brightness(0.74) saturate(1.1)', 'hue-rotate(30deg) saturate(0.9) brightness(0.92)'];
 // teintes des obstacles : tel quel, plus chaud, plus froid et sombre, delave et moussu
-const OBSTACLE_TONES = [null, 'sepia(0.25) saturate(1.1) brightness(1.05)', 'hue-rotate(15deg) saturate(0.8) brightness(0.82)', 'saturate(0.55) brightness(0.95) hue-rotate(-10deg)'];
+const OBSTACLE_TONES = [null, 'sepia(0.3) saturate(1.2) brightness(1.06)', 'hue-rotate(22deg) saturate(0.75) brightness(0.8)', 'saturate(0.45) brightness(0.98) hue-rotate(-14deg)', 'brightness(0.78) saturate(1.1)'];
 function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
   // (sa demande) comme les arbres : chaque obstacle a sa taille (0,8 a 1,2) et sa teinte, tirees de sa place
