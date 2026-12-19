@@ -112,6 +112,6 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 
 - Police Share Tech (libre, fichier dans `fonts/`) et texte plus gros partout. Pour passer a Syntech plus tard : mettre le fichier dans `fonts/` et changer la ligne `@font-face` en haut de `style.css`.
 - Menu Build : une image par batiment, avec son cout. Clic = choisir l'outil comme avant ; ou glisser le bouton jusqu'a la carte et relacher pour poser.
-- Outils Dig water (6) et Fill water (7) : on glisse sur la carte ; chaque case devient un petit chantier sans materiaux, fait par tout le monde le soir. On ne remblaie que l'eau creusee (pas la vieille riviere), on ne casse pas l'appui d'un pont ni la seule eau d'un moulin ou d'un puits. Erase enleve aussi un chantier pas fini.
+- Outils Water (6) et Land (7) : on glisse sur la carte ; chaque case devient un petit chantier sans materiaux, fait par tout le monde le soir. On ne remblaie que l'eau creusee (pas la vieille riviere), on ne casse pas l'appui d'un pont ni la seule eau d'un moulin ou d'un puits. Erase enleve aussi un chantier pas fini.
 - L'eau creusee vient de la nappe souterraine, contaminee elle aussi : chaque case creusee est au moins aussi sale que la moyenne de la riviere (`flow()` dans `src/sim.js`).
 - Berge et sable aux contours arrondis, dessines tout seuls autour de l'eau (masques flous dans `src/render.js`, refaits quand le terrain change).
