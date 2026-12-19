@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191807';
+import { t } from './text.js?v=202612191811';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1077,7 +1077,7 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
 const BRIDGE_CUT = [100, 168, 350];
 function drawLongBridge(ctx, img, cx, cy, len, look) {
   const k = img.width / 350, s = look.width * TW * ART / img.width; // meme hauteur qu'un pont de 2 cases
-  const sh = img.height * s, total = Math.max(look.width * TW * ART, (len + 1) * TW); // un demi-case sur chaque rive
+  const sh = img.height * s, total = Math.max(look.width * TW * ART, (len + 2.4) * TW); // (sa remarque) plus d'une case sur chaque rive : sur une riviere en biais, l'eau dessinee deborde des cases
   const [a, b, c] = BRIDGE_CUT.map(v => v * k), left = a * s, right = (img.width - b) * s, unit = (b - a) * s;
   const width = Math.max(total, left + right), x0 = cx - width / 2, y0 = cy - look.anchor[1] * sh;
   ctx.drawImage(img, 0, 0, a, img.height, x0, y0, left, sh);
