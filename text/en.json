@@ -385,6 +385,8 @@
   "editor.info.home_short": "{name}'s house",
   "editor.tool.trees": "Forest (cuttable)",
   "editor.tool.cut": "Remove trees",
+  "editor.tool.path": "Path",
+  "editor.tool.unpath": "Remove path",
   "editor.tool.move": "Move",
   "editor.tool.erase": "Erase",
   "editor.decor.maple": "Maple",

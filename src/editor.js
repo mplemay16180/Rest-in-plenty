@@ -2,7 +2,7 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612191815';
+import { Sim } from './sim.js?v=202612191826';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };
@@ -104,6 +104,14 @@ export function paint(m, sim, tool, cx, cy, radius) {
       if (m.treeRows[y][x] === 'T') setChar(m.treeRows, x, y, '.');
     } else if (LETTER[tool]) {
       if (m.groundRows[y][x] !== LETTER[tool]) { setChar(m.groundRows, x, y, LETTER[tool]); changed = true; }
+    } else if (tool === 'path' || tool === 'unpath') {
+      // (sa demande) les chemins de depart : une liste de cases [x, y]
+      m.paths = m.paths || [];
+      const i = m.paths.findIndex(p => p[0] === x && p[1] === y);
+      if (tool === 'unpath') { if (i >= 0) { m.paths.splice(i, 1); changed = true; } continue; }
+      if (i >= 0 || was !== '.' || underBuilding(sim, x, y) || underObstacle(m, x, y)) continue;
+      m.paths.push([x, y]); changed = true;
+      if (m.treeRows[y][x] === 'T') setChar(m.treeRows, x, y, '.'); // pas de chemin dans la foret
     } else if (tool === 'trees' || tool === 'cut') {
       if (tool === 'trees' && (was !== '.' || underBuilding(sim, x, y) || underObstacle(m, x, y))) continue;
       const c = tool === 'trees' ? 'T' : '.';

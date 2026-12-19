@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191815';
+import { findPath } from './path.js?v=202612191826';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -69,6 +69,10 @@ export class Sim {
     if (map.treeRows) map.treeRows.forEach((row, y) => [...row].forEach((c, x) => {
       if (c === 'T' && sim.inBounds(x, y) && sim.terrain(x, y) === '.' && !sim.buildingAt(x, y)) s.trees[x + ',' + y] = 0;
     }));
+    // les chemins traces dans l'editeur
+    for (const [x, y] of map.paths || []) {
+      if (sim.inBounds(x, y) && sim.terrain(x, y) === '.' && !sim.buildingAt(x, y) && !((x + ',' + y) in s.trees)) s.paths[x + ',' + y] = 1;
+    }
     for (const r of map.residents) {
       const x = Math.min(r.x, map.width - 1), y = Math.min(r.y, map.height - 1);
       sim.addResident(r.name, r.job, r.work != null ? ids[r.work] ?? null : null, x, y, 'villager', !!r.child);

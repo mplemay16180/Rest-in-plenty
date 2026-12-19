@@ -60,3 +60,14 @@ test('une carte vide de 60 x 72 : aucun batiment, coins arrondis, et le jeu la l
   eraseAt(m, 20, 20, defs);
   assert.equal(m.residents[0].work, null);
 });
+
+test('editeur : on trace un chemin, il existe dans la partie', () => {
+  const m = blankMap(editableMap(defs, map), 30, 20);
+  const sim0 = Sim.newGame(defs, m, true);
+  assert.ok(paint(m, sim0, 'path', 10, 10, 0));
+  assert.ok(paint(m, sim0, 'path', 11, 10, 0));
+  const sim = Sim.newGame(defs, JSON.parse(mapToJson(m)), true);
+  assert.ok(sim.hasPath(10, 10) && sim.hasPath(11, 10));
+  assert.ok(paint(m, sim0, 'unpath', 10, 10, 0));
+  assert.ok(!Sim.newGame(defs, m, true).hasPath(10, 10));
+});
