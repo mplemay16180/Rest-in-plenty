@@ -318,7 +318,8 @@
         0.598
       ],
       "width": 2.43
-    }
+    },
+    "menu": "terrain"
   },
   "dig": {
     "size": [

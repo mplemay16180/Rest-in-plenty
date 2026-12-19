@@ -55,6 +55,7 @@ for (const type of Object.keys(buildings)) {
   if (def.earthwork || def.hidden) continue; // Water, Land et l'enterrement sont des outils, pas des batiments du menu
   const b = document.createElement('button');
   b.dataset.build = type;
+  b.dataset.tab = def.menu || 'buildings';
   b.title = t('building.' + type);
   if (def.look && def.look.sprite) {
     const img = document.createElement('img');
@@ -72,12 +73,28 @@ for (const type of Object.keys(buildings)) {
   }
   buildBox.append(b);
 }
+// les outils de terrain vont dans l'onglet Terrain, avec un morceau de sol comme image
+const TERRAIN_TOOLS = [['path', '3', 'art/ground/ochre.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'], ['dig', '6', 'art/ground/water.jpg', ''], ['fill', '7', 'art/ground/meadow.jpg', '']];
+for (const [tool, key, ground, mark] of TERRAIN_TOOLS.slice().reverse()) {
+  const b = document.createElement('button');
+  b.dataset.tool = tool; b.dataset.tab = 'terrain'; b.title = t('tool.' + tool) + ' (' + key + ')';
+  b.innerHTML = `<i class="swatch" style="background-image:url('${ground}')">${mark}</i><span><kbd>${key}</kbd> ${t('tool.' + tool)}</span>`;
+  buildBox.prepend(b);
+}
+let buildTab = 'buildings';
+function showTab(tab) {
+  buildTab = tab;
+  for (const b of buildBox.children) b.hidden = b.dataset.tab !== tab;
+  for (const b of document.querySelectorAll('#buildTabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+}
+document.getElementById('buildTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+showTab('buildings');
 const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill']);
 // glisser un batiment du menu jusqu'a la carte : on le pose au relachement
 let buildDrag = null; // { sx, sy, moved }
 buildBox.addEventListener('pointerdown', e => {
   const b = e.target.closest('button');
-  if (!b || e.button !== 0) return;
+  if (!b || e.button !== 0 || !b.dataset.build) return; // un outil de terrain : un simple clic
   setTool('build', b.dataset.build);
   buildDrag = { sx: e.clientX, sy: e.clientY, moved: false };
 });
@@ -333,6 +350,7 @@ function resetView() {
 }
 
 function setTool(tool, buildType = null) {
+  if (PAINT_TOOLS.has(tool) && buildTab !== 'terrain') showTab('terrain'); // touches 3, 4, 6, 7
   ui.tool = tool; ui.buildType = buildType; ui.moving = null; ui.ghost = null;
   for (const b of document.querySelectorAll('#tools button')) {
     b.setAttribute('aria-pressed', String(b.dataset.tool === tool || (tool === 'build' && b.dataset.build === buildType)));

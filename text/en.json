@@ -320,5 +320,7 @@
   "registry.empty": "Nothing has been filed yet.",
   "registry.day": "Day {day}",
   "registry.open": "Register",
-  "registry.close": "Close"
+  "registry.close": "Close",
+  "build.tab.buildings": "Buildings",
+  "build.tab.terrain": "Terrain"
 }
