@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191531';
+import { t } from './text.js?v=202612191532';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -68,12 +68,14 @@ const SEASON_FILTER = {
   evergreen: [null, null, 'saturate(0.85)', 'saturate(0.45) brightness(1.25)']
 };
 const tinted = new Map();
-function treeImage(kind, season) {
+// (sa demande) des teintes de vert differentes dans la foret : jaune-vert, bleu fonce, gris-vert
+const TONES = [null, 'hue-rotate(-14deg) saturate(1.15) brightness(1.1)', 'hue-rotate(16deg) saturate(0.85) brightness(0.85)', 'saturate(0.6) brightness(1.04)'];
+function treeImage(kind, season, tone = 0) {
   const img = spriteOf(TREES[kind][0]);
   if (!img) return null;
-  const f = SEASON_FILTER[kind === 'spruce' ? 'evergreen' : 'leafy'][season];
+  const f = [TONES[tone], SEASON_FILTER[kind === 'spruce' ? 'evergreen' : 'leafy'][season]].filter(Boolean).join(' ');
   if (!f || typeof document === 'undefined') return img;
-  const key = kind + season;
+  const key = kind + season + ':' + tone;
   if (!tinted.has(key)) {
     const c = document.createElement('canvas');
     c.width = img.naturalWidth; c.height = img.naturalHeight;
@@ -1014,7 +1016,7 @@ function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
     ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
     return true;
   }
-  const img = treeImage(kind, season);
+  const img = treeImage(kind, season, Math.floor(hash(x * 7 + 3, y * 5 + 1) * TONES.length));
   if (!img) return false;
   const w = TREES[kind][1] * size, h = w * img.height / img.width;
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 10, cy = (y + 1) * TH - 4;
@@ -1027,7 +1029,7 @@ function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
 function drawTree(ctx, x, y, up, season) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
   // la foret : des epinettes peintes, un peu plus ou moins grandes
-  if (up && drawSpriteTree(ctx, 'spruce', x, y, season, 0.85 + 0.3 * hash(y, x))) return;
+  if (up && drawSpriteTree(ctx, 'spruce', x, y, season, 0.7 + 0.65 * hash(y, x) ** 1.5)) return; // petites, moyennes, quelques geantes
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3e27';
