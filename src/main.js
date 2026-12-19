@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192035';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192035';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192035';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192049';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192049';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192049';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192035';
-import { createMusic } from './music.js?v=202612192035';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192035';
+import { createDream } from './dream.js?v=202612192049';
+import { createMusic } from './music.js?v=202612192049';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192049';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -291,7 +291,8 @@ function showReport() {
   } else {
     const lines = [];
     if (r.fire) { lines.push(['dead', t('night.fire', { n: r.fire })]); lines.push(['bad', t('night.fire_blame')]); }
-    if (r.trace) lines.push(['', t('night.trace')]);
+    const tr = r.trace && (sim.s.traces || [])[0];
+    if (tr) lines.push(['trace', tr.place ? t('night.trace_near', { place: t(tr.place.key, tr.place) }) : t('night.trace')]);
     if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
     if (r.water == null) lines.push(['bad', t('night.no_well')]);
     else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
@@ -319,7 +320,7 @@ function showReport() {
       if (!sim.s.register.some(e => e.day === r.day)) sim.s.register.push({ day: r.day, text: margin });
     }
     card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
-      `<ul>${lines.map(([c, s]) => `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
+      `<ul>${lines.map(([c, s]) => c === 'trace' ? `<li><button class="link" data-act="trace">${esc(s)}</button></li>` : `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
       `<div class="buttons"><button data-act="wake">${esc(t('night.wake'))}</button></div>`;
   }
@@ -331,7 +332,11 @@ function showReport() {
 reportBox.addEventListener('click', e => {
   const act = e.target.dataset && e.target.dataset.act;
   if (!act) return;
-  if (act === 'wake') { sim.s.report = null; saveMorning(); toast(t('night.saved')); }
+  if (act === 'wake' || act === 'trace') { sim.s.report = null; saveMorning(); toast(t('night.saved')); }
+  if (act === 'trace') { // la camera va voir la trace
+    const tr = (sim.s.traces || [])[0];
+    if (tr) { view.camX = (tr.x + 0.5) * TW - innerWidth / view.zoom / 2; view.camY = (tr.y + 0.5) * TH - innerHeight / view.zoom / 2; }
+  }
   if (act === 'new') newVillage();
   if (act === 'reload') {
     let data = morning;
@@ -637,7 +642,7 @@ function click(wx, wy, shift) {
   if (ui.tool === 'select') {
     // une trace de la nuit : ce qu'elle raconte
     const trace = (sim.s.traces || []).find(tr => tr.x === tile[0] && tr.y === tile[1]);
-    if (trace) { toast(t('trace.' + trace.kind)); return; }
+    if (trace) { trace.found = true; toast(t('trace.' + trace.kind)); return; }
     ui.selected = pick(wx, wy); return;
   }
   if (ui.tool === 'move') {

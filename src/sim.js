@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612192035';
+import { findPath } from './path.js?v=202612192049';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -1121,28 +1121,30 @@ export class Sim {
     if (s.day < 2 || !this.s.residents.some(r => this.isSleeper(r))) return;
     const homeOf = name => s.buildings.find(b => b.owner === name.toLowerCase() && !b.site);
     const doorNear = b => b && (this.doorOf(b) || [b.x, b.y + 1]);
+    // ou chercher, sans dire quoi (sa demande : un indice plus clair)
+    const placeOf = b => b.owner ? { key: 'trace.near_home', name: b.owner[0].toUpperCase() + b.owner.slice(1) } : { key: 'trace.near_hut' };
     const options = [];
-    for (const b of s.buildings) if (b.type === 'memorial' && !b.site) options.push(['grave_flowers', [b.x, b.y + 1]]);
+    for (const b of s.buildings) if (b.type === 'memorial' && !b.site) options.push(['grave_flowers', [b.x, b.y + 1], b.name && !b.past ? { key: 'trace.near_grave', name: b.name } : { key: 'trace.near_tree' }]);
     const pip = s.residents.find(r => r.name === 'Pip');
-    if (pip) options.push(['toy_truck', [Math.round(pip.x), Math.round(pip.y)]]);
+    if (pip) options.push(['toy_truck', [Math.round(pip.x), Math.round(pip.y)], { key: 'trace.near_pip' }]);
     for (const r of s.residents) if (r.bedridden || r.health < this.rules.needs.sickBelow) {
       const home = homeOf(r.name) || s.buildings.find(b => this.def(b).beds && !b.site);
-      if (home) options.push(['blanket', doorNear(home)]);
+      if (home) options.push(['blanket', doorNear(home), placeOf(home)]);
     }
     const homes = s.buildings.filter(b => b.owner && !b.site);
     const sea = this.season().index;
     for (const [i, kind] of (sea >= 2 ? ['firewood', 'bucket', 'bench', 'teacup', 'cairn'] : ['bucket', 'bench', 'teacup', 'cairn']).entries()) {
       const home = homes[(s.day + i) % Math.max(1, homes.length)];
-      if (home) options.push([kind, doorNear(home)]);
+      if (home) options.push([kind, doorNear(home), placeOf(home)]);
     }
     if (!options.length) return;
-    const [kind, near] = options[(s.day * 7 + 3) % options.length];
+    const [kind, near, place] = options[(s.day * 7 + 3) % options.length];
     // une case libre a cote (pas sur un chemin ni devant une porte)
     const doors = s.buildings.map(b => this.doorOf(b)).filter(Boolean).map(d => d.join(','));
     for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = near[0] + dx, y = near[1] + dy;
       if (s.traces.length || !this.inBounds(x, y) || this.terrain(x, y) !== '.' || this.buildingAt(x, y) || this.hasPath(x, y) || doors.includes(x + ',' + y) || (x + ',' + y) in s.trees) continue;
-      s.traces.push({ kind, x, y, day: s.day });
+      s.traces.push({ kind, x, y, day: s.day, place });
     }
     if (s.traces.length && rep) rep.trace = kind;
   }

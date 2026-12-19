@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612192035';
+import { t } from './text.js?v=202612192049';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -146,12 +146,31 @@ function drawBorderPiece(ctx, p) {
 const TRACE = { width: 0.62, anchor: [0.5, 0.975] };
 function drawTrace(ctx, tr, time) {
   const cx = (tr.x + 0.5) * TW, cy = (tr.y + 1) * TH - 6;
+  if (!tr.found) { // tant qu'on ne l'a pas trouvee : un halo dore qui respire, visible de loin
+    const pulse = 0.5 + 0.5 * Math.sin(time / 420);
+    const g = ctx.createRadialGradient(cx, cy - 10, 2, cx, cy - 10, 34 + 10 * pulse);
+    g.addColorStop(0, `rgba(255, 236, 160, ${0.75 + 0.25 * pulse})`);
+    g.addColorStop(0.45, `rgba(255, 220, 120, ${0.35 + 0.2 * pulse})`);
+    g.addColorStop(1, 'rgba(255, 232, 150, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy - 10, 44, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255, 236, 170, ${0.7 * (1 - pulse)})`; ctx.lineWidth = 2; // un anneau qui s'elargit
+    ctx.beginPath(); ctx.ellipse(cx, cy, 14 + 22 * pulse, 6 + 9 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   const img = spriteOf(`art/traces/${tr.kind}.png`);
   if (img) {
     const w = TRACE.width * TW, h = w * img.height / img.width;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.42, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.drawImage(img, cx - TRACE.anchor[0] * w, cy - TRACE.anchor[1] * h, w, h);
+  }
+  if (!tr.found) {
+    for (let i = 0; i < 3; i++) { // trois etincelles au lieu d'une
+      const k = (time / 1300 + i / 3 + tr.x * 0.37) % 1;
+      ctx.fillStyle = `rgba(255, 240, 190, ${0.9 * Math.sin(k * Math.PI)})`;
+      ctx.beginPath(); ctx.arc(cx + 12 * Math.sin(k * 5 + i * 2), cy - 14 - k * 26, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    return;
   }
   const k = (time / 1600 + tr.x * 0.37) % 1; // une etincelle qui monte doucement
   ctx.fillStyle = `rgba(255, 236, 170, ${0.8 * Math.sin(k * Math.PI)})`;
@@ -801,7 +820,6 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k), edge: !((x + ',' + (y + 1)) in sim.s.trees), around: [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => ((x + dx) + ',' + (y + dy)) in sim.s.trees).length });
   }
-  for (const tr of sim.s.traces || []) items.push({ base: (tr.y + 1) * TH - 6, trace: tr });
   for (const o of sim.s.obstacles || []) {
     if (o[1] + o[3] < x0 - 2 || o[1] > x1 + 2 || o[2] < y0 || o[2] > y1 + 2) continue;
     items.push({ base: (o[2] + 1) * TH - 3, obstacle: o });
@@ -829,7 +847,6 @@ export function drawWorld(ctx, sim, view, ui, time) {
   if (!sc.autoBorder) { ctx.beginPath(); ctx.rect(0, -50 * TH, sim.s.width * TW, (sim.s.height + 50) * TH); ctx.clip(); } // le cadre auto, lui, est dehors expres
   for (const it of items) {
     if (it.border) drawBorderPiece(ctx, it.border);
-    else if (it.trace) drawTrace(ctx, it.trace, time);
     else if (it.obstacle) drawObstacle(ctx, it.obstacle);
     else if (it.decor && (RIVER[it.decor] || SMALL[it.decor])) drawRiverPiece(ctx, it.decor, ...it.at);
     else if (it.decor) {
@@ -859,6 +876,8 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
   }
   ctx.restore();
+  // (sa demande : indice plus clair) les traces passent devant le decor, sinon un buisson les cache
+  for (const tr of sim.s.traces || []) drawTrace(ctx, tr, time);
   if (sim.s.width >= 40) drawFrameFront(ctx, sim, view);
 
   // ---- bulles : pourquoi ca bloque ----
