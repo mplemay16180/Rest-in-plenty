@@ -251,3 +251,14 @@ table.people select { width: 170px; }
 #editor { top: 76px; }
 #panel table.people button.link { text-transform: none; letter-spacing: 0; box-shadow: none; min-height: 0; font-size: 16px; }
 #side .job small { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: normal; line-height: 1.1; text-align: center; }
+
+/* les petites fleches qui replient le menu Build et la barre de droite */
+.fold { position: fixed; top: 84px; z-index: 6; min-height: 0; width: 22px; height: 44px; padding: 0; font-size: 12px; letter-spacing: 0; color: #f8b579; border-color: #5a3c26; transition: left .2s, right .2s; }
+#foldTools { left: 386px; border-radius: 0 5px 5px 0; }
+#foldSide { right: 314px; border-radius: 5px 0 0 5px; }
+#tools, #side { transition: transform .2s; }
+body.no-tools #tools { transform: translateX(-400px); }
+body.no-tools #foldTools { left: 0; }
+body.no-side #side { transform: translateX(330px); }
+body.no-side #foldSide { right: 0; }
+body.editing .fold { display: none; }

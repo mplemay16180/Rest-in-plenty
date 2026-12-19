@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191942';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191942';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191942';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191945';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191945';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191945';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191942';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191942';
+import { createMusic } from './music.js?v=202612191945';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191945';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -26,6 +26,20 @@ const menuBtn = document.getElementById('menuBtn'), menuList = document.getEleme
 const showMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); };
 menuBtn.onclick = e => { e.stopPropagation(); showMenu(menuList.hidden); };
 document.addEventListener('click', e => { if (!menuList.hidden && e.target.id !== 'new' && e.target.id !== 'sound') showMenu(false); }); // New se clique deux fois
+// (sa demande) une petite fleche replie le menu Build ou la barre de droite, pour voir plus de carte
+const FOLD_KEY = 'after-us-folded';
+let folded = {};
+try { folded = JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch { /* pas de stockage */ }
+const showFolds = () => {
+  document.body.classList.toggle('no-tools', !!folded.tools); document.body.classList.toggle('no-side', !!folded.side);
+  document.getElementById('foldTools').textContent = folded.tools ? '▶' : '◀';
+  document.getElementById('foldSide').textContent = folded.side ? '◀' : '▶';
+};
+for (const [id, key] of [['foldTools', 'tools'], ['foldSide', 'side']]) document.getElementById(id).onclick = () => {
+  folded[key] = !folded[key]; showFolds();
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch { /* tant pis */ }
+};
+showFolds();
 const soundBtn = document.getElementById('sound');
 const showSound = () => { soundBtn.textContent = music.muted ? '🔇' : '🔊'; soundBtn.setAttribute('aria-pressed', String(!music.muted)); };
 showSound();
