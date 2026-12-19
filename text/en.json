@@ -404,7 +404,7 @@
   "editor.nothing_to_undo": "Nothing to undo",
   "editor.confirm_reset": "Click again to throw away your edits",
   "editor.reset_done": "Back to the game's map (Ctrl+Z to undo)",
-  "editor.hint": "Map editor · left-click paints or places · right-drag looks around · Ctrl+Z undoes · Map editor button closes",
+  "editor.hint": "Map editor · move around the map: Look around tool, right-drag, or WASD/arrows · Ctrl+Z undoes",
   "editor.button": "Map editor",
   "goal.first_grain_follow": "Goal: {name} is carrying the first grain to the mill. Follow the gold ring (click here to see them).",
   "editor.buildings": "Buildings",
@@ -426,5 +426,6 @@
   "editor.border.cars": "Car pile",
   "editor.border.dead": "Dead trees",
   "editor.autoborder_on": "Automatic frame: on",
-  "editor.autoborder_off": "Automatic frame: off"
+  "editor.autoborder_off": "Automatic frame: off",
+  "editor.tool.pan": "Look around"
 }

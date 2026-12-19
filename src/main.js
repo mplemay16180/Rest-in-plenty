@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191449';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191449';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191449';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191456';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191456';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191456';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191449';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191449';
+import { createMusic } from './music.js?v=202612191456';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191456';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -509,10 +509,12 @@ function pick(wx, wy) {
   return null;
 }
 
+const lastPointer = { x: 0, y: 0 };
 let drag = null; // { button, sx, sy, camX, camY, moved, lastTile }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
+  lastPointer.x = e.clientX; lastPointer.y = e.clientY;
   if (ed && e.button === 0) return edDown(e);
   // pendant l'avance rapide du soir : on peut deplacer la vue (clic droit), mais pas toucher au village
   drag = { button: ui.nightRush && e.button === 0 ? -1 : e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
@@ -525,7 +527,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const [wx, wy] = toWorld(e.clientX, e.clientY);
   ui.hoverTile = toTile(wx, wy);
-  if (ed) { ui.hover = null; if (ed.down) edMove(); return; }
+  if (ed) { ui.hover = null; if (ed.down) return edMove(); } // sinon : le clic droit (ou du milieu) deplace la vue, comme en jeu
   ui.hover = pick(wx, wy);
   updateGhost();
   if (!drag) return;
@@ -540,6 +542,7 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   if (ed && ed.down) return edUp();
   const d = drag; drag = null;
+  if (ed) return; // en editeur, relacher ne fait rien d'autre
   if (!d) return;
   if (ui.held) return dropHeld();
   if (d.button === 2 && !d.moved) return cancel();
@@ -1014,10 +1017,18 @@ function edApplyAt(x, y, first) {
 }
 function edDown() {
   edSnapshot(); ed.down = true; ed.lastTile = null;
+  if (ed.tool === 'pan') { // l'outil Look around : glisser = se promener sur la carte
+    ed.undo.pop(); ed.down = false;
+    drag = { button: 1, sx: lastPointer.x, sy: lastPointer.y, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
+    return;
+  }
   if (ed.tool === 'move') {
     const [x, y] = edTile();
     ed.grab = grabAt(ed.map, defs, x, y);
-    if (!ed.grab) { ed.undo.pop(); ed.down = false; }
+    if (!ed.grab) { // rien a attraper : la main deplace la vue
+      ed.undo.pop(); ed.down = false;
+      drag = { button: 1, sx: lastPointer.x, sy: lastPointer.y, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
+    }
     return;
   }
   edApply(true);
@@ -1106,7 +1117,7 @@ function drawBrush() {
   } else {
     if (ed.tool === 'border') ctx.strokeRect((x - 4) * TW, (y - 2) * TH, 9 * TW, 3 * TH);
     else if (ed.tool === 'building') { const [w, hh] = buildings[ed.kind].size || [1, 1]; ctx.strokeRect(x * TW, y * TH, w * TW, hh * TH); }
-    else { const w = ed.tool === 'obstacle' ? OBSTACLE_WIDTH[ed.kind] || 1 : 1; ctx.strokeRect((x - Math.floor((w - 1) / 2)) * TW, y * TH, w * TW, TH); }
+    else if (ed.tool !== 'pan') { const w = ed.tool === 'obstacle' ? OBSTACLE_WIDTH[ed.kind] || 1 : 1; ctx.strokeRect((x - Math.floor((w - 1) / 2)) * TW, y * TH, w * TW, TH); }
   }
   ctx.restore();
 }
@@ -1133,6 +1144,7 @@ function renderEditor() {
   h += `<small>${esc(t('editor.brushes'))}</small><div class="grid">${ED_BRUSHES.map(([tool, img]) => btn(tool, null, { tex: img }, t('editor.tool.' + tool))).join('')}</div>`;
   h += `<div class="sizes"><small>${esc(t('editor.size'))}</small>${[1, 2, 3, 4, 5].map(n => `<button data-size="${n}" aria-pressed="${ed.radius === n}">${n}</button>`).join('')}</div>`;
   h += `<small>${esc(t('editor.tools'))}</small><div class="grid">`;
+  h += btn('pan', null, { mark: '🧭' }, t('editor.tool.pan'));
   h += btn('move', null, { mark: '✋' }, t('editor.tool.move'));
   h += btn('erase', null, { mark: '✖' }, t('editor.tool.erase'));
   h += `</div><small>${esc(t('editor.buildings'))}</small><div class="grid">`;
