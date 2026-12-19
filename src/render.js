@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191532';
+import { t } from './text.js?v=202612191547';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -656,7 +656,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   for (const k of Object.keys(sim.s.trees)) {
     const [x, y] = k.split(',').map(Number);
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-    items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k) });
+    items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k), edge: !((x + ',' + (y + 1)) in sim.s.trees) });
   }
   for (const tr of sim.s.traces || []) items.push({ base: (tr.y + 1) * TH - 6, trace: tr });
   for (const o of sim.s.obstacles || []) {
@@ -692,7 +692,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     } else if (it.tree) {
       const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
       ctx.globalAlpha = hidden ? 0.45 : 1;
-      drawTree(ctx, it.tree[0], it.tree[1], it.up, season);
+      drawTree(ctx, it.tree[0], it.tree[1], it.up, season, it.edge);
       ctx.globalAlpha = 1;
     } else if (it.b) {
       const box = buildingBox(sim, it.b);
@@ -1026,10 +1026,57 @@ function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
   return true;
 }
 
-function drawTree(ctx, x, y, up, season) {
+// (son echantillon, 2026-12-19) la foret alterne deux motifs par zones : A aere, B dense.
+// Surtout des epinettes ; quelques feuillus aux verts eteints, des arbres morts, des buissons en lisiere.
+const FADED = { leafy: 'saturate(0.65) brightness(0.82)', dead: 'grayscale(0.75) brightness(0.75)', bush: 'saturate(0.7) brightness(0.75)' };
+function filtered(src, f, crop = 1) {
+  const img = spriteOf(src);
+  if (!img || typeof document === 'undefined') return img;
+  const key = src + f + crop;
+  if (!tinted.has(key)) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = Math.round(img.naturalHeight * crop);
+    const g = c.getContext('2d');
+    g.filter = f; g.drawImage(img, 0, 0);
+    tinted.set(key, c);
+  }
+  return tinted.get(key);
+}
+function forestKind(x, y) {
+  const dense = hash(Math.floor(x / 6) + 40, Math.floor(y / 6) + 70) < 0.5; // motif B
+  const r = hash(x * 13 + 5, y * 17 + 3);
+  return { dense, kind: r < 0.07 ? 'dead' : r < (dense ? 0.19 : 0.17) ? 'leafy' : 'spruce', pick: hash(y * 3 + 1, x * 5 + 2) };
+}
+function drawForestTree(ctx, x, y, season, edge) {
+  const { dense, kind, pick } = forestKind(x, y);
+  const sp = pick < 0.5 ? 'maple' : 'birch';
+  const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 4;
+  const put = (img, w, ax, ay) => {
+    if (!img) return false;
+    const h = w * img.height / img.width;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.27, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
+    return true;
+  };
+  let ok;
+  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick), ...LEAFY[sp][1]);
+  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick), ...LEAFY[sp][1]);
+  else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9));
+  // un buisson devant les arbres de lisiere (plus souvent dans le motif aere)
+  if (ok && edge && hash(x * 7 + 11, y * 3 + 9) < (dense ? 0.3 : 0.6)) {
+    const b = filtered(`art/trees/maple_${LEAFY_SEASON[season]}.png`, FADED.bush, 0.55);
+    if (b) {
+      const w = 34 + 18 * hash(x + 3, y + 8), h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
+      ctx.drawImage(b, bx - w / 2, by - h * 0.95, w, h);
+    }
+  }
+  return ok;
+}
+
+function drawTree(ctx, x, y, up, season, edge = false) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
-  // la foret : des epinettes peintes, un peu plus ou moins grandes
-  if (up && drawSpriteTree(ctx, 'spruce', x, y, season, 0.7 + 0.65 * hash(y, x) ** 1.5)) return; // petites, moyennes, quelques geantes
+  if (up && drawForestTree(ctx, x, y, season, edge)) return;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3e27';
