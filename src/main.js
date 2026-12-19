@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191520';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191520';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191520';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191522';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191522';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191522';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191520';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191520';
+import { createMusic } from './music.js?v=202612191522';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191522';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -487,7 +487,7 @@ function fitWholeMap() {
   view.camY = sim.s.height * TH / 2 - view.cssH / 2 / view.zoom;
 }
 function zoomAt(sx, sy, factor) {
-  const z = Math.max(fitZoom(), Math.min(2.5, view.zoom * factor));
+  const z = Math.max(fitZoom() * 0.75, Math.min(2.5, view.zoom * factor)); // un peu plus loin que la carte entiere : on voit ses bords
   const wx = view.camX + sx / view.zoom, wy = view.camY + sy / view.zoom;
   view.zoom = z;
   view.camX = wx - sx / z; view.camY = wy - sy / z;
