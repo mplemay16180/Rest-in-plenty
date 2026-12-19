@@ -71,7 +71,8 @@
       "color": "#8c5e3c",
       "height": 25,
       "icon": "🏚",
-      "sprite": "art/buildings/granary.png"
+      "sprite": "art/buildings/granary.png",
+      "width": 2.2
     }
   },
   "mill": {
@@ -130,7 +131,8 @@
       "color": "#6f7f86",
       "height": 46,
       "icon": "🍞",
-      "sprite": "art/buildings/foodstore.png"
+      "sprite": "art/buildings/foodstore.png",
+      "width": 2.3
     }
   },
   "well": {

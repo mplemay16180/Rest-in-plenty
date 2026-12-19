@@ -583,7 +583,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
 
   // portes : un petit seuil devant chaque batiment
   for (const b of sim.s.buildings) { // (un petit ovale de terre, pas un rectangle qui ressemble a une ombre decalee)
-    const door = sim.doorOf(b);
+    const door = b.type !== 'memorial' && sim.doorOf(b); // un arbre n'a pas de seuil
     if (!door) continue;
     ctx.fillStyle = 'rgba(70, 48, 28, 0.3)';
     ctx.beginPath(); ctx.ellipse((door[0] + 0.5) * TW, door[1] * TH + 6, TW * 0.3, 6, 0, 0, Math.PI * 2); ctx.fill();
@@ -760,10 +760,10 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
       // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
-      const rx = Math.max(W, sw * 0.62) * 0.78, ry = 40;
+      const rx = Math.max(W, sw * 0.62) * 0.6, ry = 15; // discret : une vraie base peinte viendra (prompt 6)
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
       halo.addColorStop(0, 'rgba(140, 96, 54, 0.95)'); halo.addColorStop(0.55, 'rgba(140, 96, 54, 0.75)'); halo.addColorStop(1, 'rgba(140, 96, 54, 0)');
-      ctx.save(); ctx.translate(px, py + 4); ctx.scale(rx, ry);
+      ctx.save(); ctx.translate(px, py); ctx.scale(rx, ry);
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
