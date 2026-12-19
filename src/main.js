@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192123';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192123';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192123';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192128';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192128';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192128';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192123';
-import { createMusic } from './music.js?v=202612192123';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192123';
+import { createDream } from './dream.js?v=202612192128';
+import { createMusic } from './music.js?v=202612192128';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192128';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -909,7 +909,8 @@ function statusColor(key, alert) {
 function jobSelect(r) {
   const cap = x => x[0].toUpperCase() + x.slice(1);
   const posts = sim.s.buildings.filter(x => sim.def(x).worker && !x.site);
-  return `<select class="jobSel" data-for="${r.id}" aria-label="${esc(t('panel.job'))}">` +
+  const tip = sim.restJob(r) === 'sleeper' ? ` title="${esc(t('job.sleeper_tip'))}"` : ''; // (retour de jeu) Muchu : voulu, pas un bogue
+  return `<select class="jobSel" data-for="${r.id}" aria-label="${esc(t('panel.job'))}"${tip}>` +
     `<option value="rest"${r.work == null ? ' selected' : ''}>${esc(cap(t('job.' + sim.restJob(r))))}</option>` +
     posts.map(x => {
       const w = sim.s.residents.find(y => y.work === x.id);
@@ -917,12 +918,27 @@ function jobSelect(r) {
     }).join('') + `</select>`;
 }
 
+// (sa demande) une petite icone pour ce que fait chacun ; un point rouge garde l'alerte quand ca bloque
+function doingIcon(r) {
+  const st = r.status || '';
+  const good = r.vars && r.vars.good;
+  let key = st === 'res.asleep' || st === 'res.dozing' || st === 'res.going_home' || st === 'res.bedridden' ? null
+    : (st === 'res.fetching' || st === 'res.delivering' || st === 'res.stuck') && icons[good] ? good
+    : st === 'res.playing' ? 'child'
+    : st === 'res.idle' || st === 'res.no_job' ? 'idle'
+    : st === 'res.building' || st === 'res.going_to_build' ? 'woodcutter'
+    : icons[r.job] ? r.job : 'idle';
+  const sleepy = key == null ? `<span class="ico">${st === 'res.bedridden' ? '🛏️' : '💤'}</span>` : icon(key);
+  const red = statusColor(r.status) === '#e0705a' ? `<span class="dot" style="background:#e0705a"></span>` : '';
+  return sleepy + red;
+}
+
 // Le menu de population : qui fait quoi, qui n'a rien a faire.
 function renderPeople() {
   const all = sim.s.residents.slice().sort((a, b) => a.name.localeCompare(b.name));
   let html = `<h2>${esc(t('people.title', { n: all.length }))}</h2>`;
   const beds = sim.beds(), sleepers = sim.sleepers();
-  html += `<p class="${beds < sleepers ? 'warn' : 'muted'}">${esc(t('people.beds', { beds, n: sleepers }))}</p>`;
+  html += `<p class="${beds < sleepers ? 'warn' : 'muted'}">${esc(t('people.beds', { beds, n: sleepers }))} <span class="flavor">${esc(t('people.beds_flavor'))}</span></p>`;
   // un tableau : tout le monde, sa sante, ce qu'il fait, et son metier a changer sur place
   const order = r => (sim.isIdle(r) ? 0 : r.job === 'child' ? 2 : 1);
   all.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
@@ -931,12 +947,12 @@ function renderPeople() {
     all.map(r => `<tr class="${sim.isIdle(r) ? 'idle' : ''}"><td><img src="art/villagers/idle/${lookOf(r)}.png" alt=""></td>` +
       `<td><button class="link" data-rid="${r.id}">${esc(r.name)}</button></td>` +
       `<td><span class="bar health" title="${Math.round(r.health)}"><i style="width:${r.health}%;${r.health < sick ? 'background:#b8c43a' : ''}"></i></span></td>` +
-      `<td><span class="dot" style="background:${statusColor(r.status)}"></span>${esc(t(r.status, r.vars))}</td>` +
+      `<td class="doing">${doingIcon(r)}${esc(t(r.status, r.vars))}</td>` +
       `<td>${jobSelect(r)}</td></tr>`).join('') + `</table>`;
   const empty = sim.s.buildings.filter(b => sim.def(b).worker && !b.site && !all.some(r => r.work === b.id));
-  if (empty.length) html += `<p class="warn">${esc(t('people.nobody'))} : ${esc(empty.map(b => t('building.' + b.type)).join(', '))}</p>`;
+  if (empty.length) html += `<p class="warn">${esc(t('people.nobody', { posts: empty.map(b => t('building.' + b.type).toLowerCase()).join(t('people.nobody_join')) }))}</p>`;
   if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', sim.s.familyWaiting))}</p>`;
-  else if (!sim.s.familyJoined) html += `<p class="muted">${esc(t('people.family_later'))}</p>`;
+  else if (!sim.s.familyJoined) html += `<p class="muted flavor">${esc(t('people.family_later'))}</p>`;
   html += `<p class="muted">${esc(t('people.help'))}</p>`;
   return html;
 }
@@ -970,7 +986,9 @@ function placePanel() {
     left = side.left - pw - 12; top = side.top;
   }
   left = Math.max(document.getElementById('tools').getBoundingClientRect().right + 10, Math.min(left, side.left - pw - 10));
-  top = Math.max(76, Math.min(top, innerHeight - ph - 48));
+  const goal = document.getElementById('goal'); // (retour de jeu) ne jamais cacher l'objectif
+  const under = goal && !goal.hidden && goal.offsetHeight ? goal.getBoundingClientRect().bottom + 8 : 70;
+  top = Math.max(under, Math.min(top, innerHeight - ph - 48));
   panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px';
   if (sel.kind === 'r' && anchor) sel.at = [Math.round(left), Math.round(top)];
 }
