@@ -33,5 +33,27 @@
       "text": "cut.soup.2",
       "move": "out"
     }
+  ],
+  "intro": [
+    {
+      "img": "art/frame/title.jpg",
+      "text": "cut.intro.1",
+      "move": "in"
+    },
+    {
+      "img": "art/frame/title.jpg",
+      "text": "cut.intro.2",
+      "move": "left"
+    },
+    {
+      "img": "art/frame/title.jpg",
+      "text": "cut.intro.3",
+      "move": "out"
+    },
+    {
+      "img": "art/frame/title.jpg",
+      "text": "cut.intro.4",
+      "move": "in"
+    }
   ]
 }

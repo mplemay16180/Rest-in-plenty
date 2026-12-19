@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192013';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192013';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192013';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192018';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192018';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192018';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192013';
-import { createMusic } from './music.js?v=202612192013';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192013';
+import { createDream } from './dream.js?v=202612192018';
+import { createMusic } from './music.js?v=202612192018';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192018';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -168,7 +168,7 @@ document.getElementById('new').onclick = () => {
 
 function newVillage() {
   sim = Sim.newGame(defs, startMap); resetView(); saveMorning();
-  sim.s.story.act1 = 1; showAct(1); // l'histoire recommence : l'ecran de l'acte 1
+  sim.s.story.act1 = 1; startStory(); // l'histoire recommence
 }
 
 // ---------- la nuit : Call It a Night, le bilan, la sauvegarde du matin ----------
@@ -255,6 +255,10 @@ function showAct(n, done) {
   actBox.onclick = close;
   setTimeout(() => { if (!actBox.hidden && !actBox.classList.contains('out')) close(); }, 4200);
 }
+
+// le debut d'une partie : l'ouverture (la voix de Mortimer sur le panorama), puis l'ecran de l'acte 1
+function startStory() { introUp = true; playCutscene('intro', () => showAct(1, () => { introUp = false; })); }
+let introUp = false;
 
 function showReport() {
   const r = sim.s.report;
@@ -1374,7 +1378,7 @@ goalEl.onclick = () => {
 let titleUp = true;
 document.getElementById('titleBegin').onclick = () => {
   titleUp = false; document.getElementById('title').hidden = true;
-  if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; showAct(1); } // une nouvelle partie : l'ecran de l'acte 1
+  if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; startStory(); } // une nouvelle partie
 };
 
 function frame(now) {
@@ -1384,7 +1388,7 @@ function frame(now) {
   panKeys(dt);
   acc += dt * 1000 * ui.speed;
   let steps = 0;
-  if (sim.s.report || sim.s.over || ed || titleUp) acc = 0; // la nuit (ou l'editeur) : le temps ne passe pas
+  if (sim.s.report || sim.s.over || ed || titleUp || introUp) acc = 0; // la nuit (ou l'editeur) : le temps ne passe pas
   if (ed && ed.dirty && !ed.down) edRebuild(); // redessiner coute cher : a la fin du coup de pinceau (un apercu le montre en attendant)
   while (acc >= STEP_MS && steps < 40) {
     for (const r of sim.s.residents) prev.set(r.id, [r.x, r.y]);
