@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191847';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, TW, TH } from './render.js?v=202612191847';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191847';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191848';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, TW, TH } from './render.js?v=202612191848';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191848';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191847';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191847';
+import { createMusic } from './music.js?v=202612191848';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191848';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -356,8 +356,8 @@ function renderSide() {
   if (waiting.length) html += `<button class="line low" data-kpi="bury">${icon('bodies')}<span>${esc(t('side.bury', { names: waiting.map(d => d.name).join(', ') }))}</span></button>`;
   html += `<h3>${esc(t('side.workers'))}</h3><div class="jobs">`;
   const all = sim.s.residents;
-  const idle = all.filter(r => r.job === 'hauler' && r.status === 'res.idle').length;
-  const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler').length - idle], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
+  const idle = all.filter(r => sim.isIdle(r)).length;
+  const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler' && !sim.isIdle(r)).length], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
   for (const [job, count] of jobs) {
     const n = count != null ? count : all.filter(r => r.job === job).length;
     html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-kpi="people" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
@@ -812,7 +812,7 @@ function renderPeople() {
   }
   const groups = [
     ['people.carriers', all.filter(r => r.job === 'hauler' && r.status !== 'res.idle')],
-    ['people.idle', all.filter(r => r.job === 'hauler' && r.status === 'res.idle')],
+    ['people.idle', all.filter(r => sim.isIdle(r))],
     ['people.children', all.filter(r => r.job === 'child')]
   ];
   // tous les autres (ceux qui dorment, qui n'ont pas de poste...) : pour que le total tombe juste

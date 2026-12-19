@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191847';
+import { findPath } from './path.js?v=202612191848';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -912,7 +912,7 @@ export class Sim {
         ? { in: left, nights: per ? Math.floor(wood / per) : null, need: R.seasons.days, wood, per, huts }
         : { in: 0, nights: per ? Math.floor(wood / per) : null, need: left, wood, per, huts };
     }
-    const idle = s.residents.filter(r => r.job === 'hauler' && r.status === 'res.idle');
+    const idle = s.residents.filter(r => this.isIdle(r));
     return { flour, winter, beds: { beds: this.beds(), n: this.sleepers() }, idle: idle.length };
   }
 
@@ -1180,6 +1180,8 @@ export class Sim {
   // ---------- le scenario (data/story.json) ----------
 
   isCast(r) { return this.story.cast.includes(r.name); }
+  // sans rien a faire : un porteur desoeuvre, ou Muchu (sa demande : elle compte comme les autres, pas a part)
+  isIdle(r) { return (r.job === 'hauler' && r.status === 'res.idle') || r.job === 'sleeper'; }
   isSleeper(r) { return r.name === this.story.sleeper; }
   // le metier quand on n'a pas de poste : l'enfant joue, la dormeuse dort, les autres portent
   restJob(r) { return r.child ? 'child' : this.isSleeper(r) ? 'sleeper' : 'hauler'; }
