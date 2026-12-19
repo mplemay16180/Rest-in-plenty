@@ -687,7 +687,7 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
     ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
     return;
   }
-  const key = (b.name || '').toLowerCase();
+  const key = (b.tree || b.name || '').toLowerCase();
   const generic = Object.keys(look.generic || {});
   const name = look.trees && look.trees[key] ? key : generic.length ? generic[b.id % generic.length] : null;
   const spec = name && ((look.trees || {})[name] || look.generic[name]);

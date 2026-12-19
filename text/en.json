@@ -322,5 +322,15 @@
   "registry.open": "Register",
   "registry.close": "Close",
   "build.tab.buildings": "Buildings",
-  "build.tab.terrain": "Terrain"
+  "build.tab.terrain": "Terrain",
+  "memory.marta.title": "In memory of a child of the famine winter",
+  "memory.marta.note": "Filed under: Famine winter. One child, no family on record. Fed every day by M., the miller. Note in margin: She still leaves bread here on the anniversary. She thinks no one notices.",
+  "memory.juniper.title": "In memory of Juniper's mother",
+  "memory.juniper.note": "Innkeeper before Juniper. Never once closed the inn early. Note in margin: The lantern on the branch is lit again every night. Nobody admits to it.",
+  "memory.mortimer.title": "In memory of the old clerk",
+  "memory.mortimer.note": "My predecessor. Handwriting: illegible. Accounts: impeccable. Note in margin: He taught me to write things down so I would not have to feel them. It mostly works.",
+  "memory.agatha.title": "In memory of Agatha's teacher",
+  "memory.agatha.note": "Herbalist. Taught A. every plant on the hill, and which ones never to pick. Note in margin: A. leaves dried herbs here. They are always the right ones.",
+  "memory.barnaby.title": "In memory of Barnaby's father",
+  "memory.barnaby.note": "Scavenger. Brought home keys to doors that no longer exist. Note in margin: Barnaby hangs a new one every spring. The tree is getting heavy."
 }

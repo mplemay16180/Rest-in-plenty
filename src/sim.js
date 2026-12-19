@@ -41,6 +41,7 @@ export class Sim {
       if (!r.ok) throw new Error(`Carte invalide : ${b.type} en ${b.x},${b.y} (${r.reason})`);
       if (b.inv) Object.assign(sim.byId.get(r.id).inv, b.inv); // provisions de depart
       if (b.owner) sim.byId.get(r.id).owner = b.owner; // la maison d'un personnage
+      if (b.tree) Object.assign(sim.byId.get(r.id), { tree: b.tree, past: true }); // l'arbre d'un proche mort avant l'histoire
       return r.id;
     });
     sim.plantForest(map.forest || []);

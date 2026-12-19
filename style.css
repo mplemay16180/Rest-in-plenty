@@ -59,6 +59,7 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #side .job.warn { border-color: #8a6a2e; background: #2a2214; }
 #side .muted { color: #7d8c88; font-size: 14px; margin: 8px 0 0; }
 #panel h2 { font: normal 24px 'Share Tech', system-ui, sans-serif; margin: 0 0 2px; }
+#panel .memory { font-style: italic; color: #e9dcc0; line-height: 1.35; margin: 6px 0 4px; max-width: 300px; }
 #panel .status { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 12px; }
 #panel .dot { width: 9px; height: 9px; border-radius: 9px; flex: none; transform: translateY(1px); }
 #panel .row { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; align-items: center; margin: 5px 0; font-size: 16px; }

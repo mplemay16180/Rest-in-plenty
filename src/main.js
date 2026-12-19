@@ -757,8 +757,9 @@ function renderPanel() {
     const d = sim.def(b);
     const key = b.alert ? b.alert.key : b.status;
     const owner = b.owner ? b.owner[0].toUpperCase() + b.owner.slice(1) : null;
-    const title = b.type === 'memorial' ? t('panel.memorial', { name: b.name || '?' }) : owner ? t('panel.home', { name: owner }) : t('building.' + b.type);
+    const title = b.past ? t(`memory.${b.tree}.title`) : b.type === 'memorial' ? t('panel.memorial', { name: b.name || '?' }) : owner ? t('panel.home', { name: owner }) : t('building.' + b.type);
     html += `<h2>${esc(title)}</h2>`;
+    if (b.past) html += `<p class="memory">${esc(t(`memory.${b.tree}.note`))}</p>`; // la note de Mortimer
     if (b.site) html += `<small>${esc(t(b.burnt ? 'panel.site_burnt' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
     const goodsList = b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
