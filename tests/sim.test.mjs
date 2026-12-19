@@ -136,7 +136,7 @@ test('deposer un porteur sur le moulin en fait le meunier ; l ancien devient por
   const sim = Sim.newGame(defs, map);
   run(sim, 200);
   const mill = find(sim, 'mill');
-  const tove = sim.s.residents.find(x => x.name === 'Tove'), oda = sim.s.residents.find(x => x.name === 'Oda');
+  const tove = sim.s.residents.find(x => x.name === 'Agatha'), oda = sim.s.residents.find(x => x.name === 'Marta');
   sim.liftResident(tove.id);
   const res = sim.assignResident(tove.id, mill.id);
   sim.dropResident(tove.id, ...sim.doorOf(mill));
@@ -151,10 +151,10 @@ test('deposer un porteur sur le moulin en fait le meunier ; l ancien devient por
 test('une sauvegarde faite pendant qu un resident est souleve le repose au chargement', () => {
   const sim = Sim.newGame(defs, map);
   run(sim, 100);
-  const isa = sim.s.residents.find(x => x.name === 'Isa');
+  const isa = sim.s.residents.find(x => x.name === 'Mortimer');
   sim.liftResident(isa.id);
   const loaded = Sim.load(defs, sim.save());
-  assert.equal(loaded.s.residents.find(x => x.name === 'Isa').held, false);
+  assert.equal(loaded.s.residents.find(x => x.name === 'Mortimer').held, false);
 });
 
 // ---------- etape 2 : journees, besoins, pesticide, riviere, marchande ----------
@@ -527,7 +527,7 @@ test('la famille d opossums attend 3 lits ; le petit joue, ou travaille a moitie
   const field = find(sim, 'field');
   assert.ok(sim.assignResident(pea.id, field.id).ok);
   assert.equal(pea.job, 'farmer');
-  assert.ok(sim.s.residents.some(r => r.name === 'Bram' && r.job === 'hauler'), 'Bram redevient porteur');
+  assert.ok(sim.s.residents.some(r => r.name === 'Juniper' && r.job === 'hauler'), 'Juniper redevient porteuse');
   run(sim, 300);
   assert.ok(pea.workedYoung > 0, 'on garde la trace du travail des enfants');
   const p0 = field.prog; sim.tick();

@@ -82,33 +82,33 @@
   ],
   "residents": [
     {
-      "name": "Bram",
+      "name": "Juniper",
       "job": "farmer",
       "work": 0,
       "x": 5,
       "y": 7
     },
     {
-      "name": "Oda",
+      "name": "Marta",
       "job": "miller",
       "work": 3,
       "x": 18,
       "y": 8
     },
     {
-      "name": "Isa",
+      "name": "Mortimer",
       "job": "hauler",
       "x": 10,
       "y": 12
     },
     {
-      "name": "Tove",
+      "name": "Agatha",
       "job": "hauler",
       "x": 11,
       "y": 12
     },
     {
-      "name": "Wren",
+      "name": "Barnaby",
       "job": "woodcutter",
       "x": 12,
       "y": 13,
