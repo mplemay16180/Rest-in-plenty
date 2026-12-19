@@ -1114,12 +1114,39 @@ const goalEl = document.getElementById('goal');
 let goalDoneAt = null;
 function updateGoal(now) {
   const g = sim.s.firstGrain;
-  if (!g) { goalDoneAt = null; goalEl.classList.remove('faded'); goalEl.textContent = t('goal.first_grain'); return; }
+  if (!g) {
+    goalDoneAt = null; goalEl.classList.remove('faded', 'done');
+    const c = grainCarrier();
+    goalEl.textContent = c ? t('goal.first_grain_follow', { name: c.name }) : t('goal.first_grain');
+    goalEl.hidden = !!ed;
+    return;
+  }
   if (goalDoneAt === null) goalDoneAt = sim.s.day === g.day ? now : -1e9; // une vieille partie : deja fait, rien a montrer
   goalEl.textContent = t('goal.first_grain_done', { name: g.name });
-  goalEl.classList.toggle('done', true);
+  goalEl.classList.add('done');
   goalEl.classList.toggle('faded', now - goalDoneAt > 20000);
 }
+// celui qui porte du grain vers le moulin (le tutoriel le montre d'un cercle)
+function grainCarrier() {
+  return sim.s.residents.find(r => r.task && r.task.good === 'grain' && sim.byId.get(r.task.dst)?.type === 'mill');
+}
+function drawGoalRing(now) {
+  if (sim.s.firstGrain || ed) return;
+  const c = grainCarrier();
+  if (!c) return;
+  const p = residentPoint(c, ui.positions.get(c.id)), k = 1 + 0.15 * Math.sin(now / 200);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 220, 120, 0.95)'; ctx.lineWidth = 2.5 / view.zoom;
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 16 * k, 8 * k, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+// cliquer l'objectif amene la vue sur le porteur
+goalEl.onclick = () => {
+  const c = grainCarrier();
+  if (!c) return;
+  const p = residentPoint(c, ui.positions.get(c.id));
+  view.camX = p.x - view.cssW / 2 / view.zoom; view.camY = p.y - view.cssH / 2 / view.zoom;
+};
 
 function frame(now) {
   updateGoal(now);
@@ -1149,6 +1176,7 @@ function frame(now) {
   ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
   drawWorld(ctx, sim, view, ui, now);
   if (ed) drawBrush();
+  drawGoalRing(now);
   const c = sim.clock();
   // le soir tombe : un voile qui fonce a partir de 17 h
   const dusk = Math.max(0, Math.min(1, (c.hour + c.minute / 60 - 17) / 3));
