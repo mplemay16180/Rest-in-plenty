@@ -34,7 +34,8 @@
         0.5,
         0.808
       ],
-      "width": 3.24
+      "width": 3.24,
+      "herbsSprite": "art/buildings/field_herbs.png"
     },
     "herbs": {
       "output": {
@@ -221,8 +222,82 @@
         0.5,
         0.956
       ],
-      "homes": {},
-      "variants": []
+      "homes": {
+        "marta": {
+          "sprite": "art/buildings/homes/home_marta.png",
+          "anchor": [
+            0.5,
+            0.939
+          ],
+          "width": 2.098
+        },
+        "juniper": {
+          "sprite": "art/buildings/homes/home_hare_inn.png",
+          "anchor": [
+            0.5,
+            0.958
+          ],
+          "width": 2.047
+        },
+        "mortimer": {
+          "sprite": "art/buildings/homes/home_mortimer.png",
+          "anchor": [
+            0.5,
+            0.958
+          ],
+          "width": 2.11
+        },
+        "agatha": {
+          "sprite": "art/buildings/homes/home_agatha.png",
+          "anchor": [
+            0.5,
+            0.945
+          ],
+          "width": 2.051
+        },
+        "muchu": {
+          "sprite": "art/buildings/homes/home_muchu.png",
+          "anchor": [
+            0.5,
+            0.927
+          ],
+          "width": 2.125
+        }
+      },
+      "variants": [
+        {
+          "sprite": "art/buildings/homes/hut_car_door.png",
+          "anchor": [
+            0.5,
+            0.9
+          ],
+          "width": 2.149
+        },
+        {
+          "sprite": "art/buildings/homes/hut_crate.png",
+          "anchor": [
+            0.5,
+            0.905
+          ],
+          "width": 2.14
+        },
+        {
+          "sprite": "art/buildings/homes/hut_thatch.png",
+          "anchor": [
+            0.5,
+            0.9
+          ],
+          "width": 2.088
+        },
+        {
+          "sprite": "art/buildings/homes/hut_billboard.png",
+          "anchor": [
+            0.5,
+            0.899
+          ],
+          "width": 2.09
+        }
+      ]
     }
   },
   "bridge": {
@@ -281,7 +356,7 @@
       2
     ],
     "door": [
-      1,
+      0,
       2
     ],
     "on": "land",
@@ -298,7 +373,13 @@
     "look": {
       "color": "#d8d2c4",
       "height": 34,
-      "icon": "✚"
+      "icon": "✚",
+      "sprite": "art/buildings/infirmary.png",
+      "anchor": [
+        0.5,
+        0.943
+      ],
+      "width": 3.088
     }
   },
   "memorial": {
@@ -314,7 +395,64 @@
     "look": {
       "color": "#5d4a33",
       "height": 46,
-      "icon": "🌳"
+      "icon": "🌳",
+      "grave": {
+        "sprite": "art/memorials/grave.png",
+        "anchor": [
+          0.502,
+          0.645
+        ],
+        "width": 0.818
+      },
+      "trees": {
+        "marta": [
+          0.472,
+          0.905,
+          1.865
+        ],
+        "barnaby": [
+          0.426,
+          0.878,
+          1.827
+        ],
+        "juniper": [
+          0.461,
+          0.857,
+          1.824
+        ],
+        "pip": [
+          0.438,
+          0.9,
+          1.263
+        ],
+        "mortimer": [
+          0.478,
+          0.91,
+          1.85
+        ],
+        "agatha": [
+          0.486,
+          0.898,
+          1.883
+        ]
+      },
+      "generic": {
+        "ribbon": [
+          0.455,
+          0.901,
+          1.55
+        ],
+        "pebbles": [
+          0.483,
+          0.903,
+          1.477
+        ],
+        "candle": [
+          0.486,
+          0.867,
+          1.587
+        ]
+      }
     }
   }
 }

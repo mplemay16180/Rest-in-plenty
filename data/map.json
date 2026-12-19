@@ -87,6 +87,12 @@
       "x": 27,
       "y": 11,
       "owner": "muchu"
+    },
+    {
+      "type": "hut",
+      "x": 27,
+      "y": 14,
+      "owner": "agatha"
     }
   ],
   "residents": [

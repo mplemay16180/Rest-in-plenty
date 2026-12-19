@@ -515,12 +515,16 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     }
   }
   // une maison de personnage a son image (quand elle existe), une hutte ordinaire prend une variante
+  // (une entree de homes ou variants est un chemin, ou { sprite, anchor, width } quand l'image a son propre cadrage)
   const own = b.owner && d.look.homes && d.look.homes[b.owner];
   const variant = !b.owner && d.look.variants && d.look.variants.length ? d.look.variants[b.id % d.look.variants.length] : null;
-  const img = !tint && !b.site && spriteOf(own || variant || d.look.sprite);
+  const herbs = b.crop === 'herbs' && d.look.herbsSprite;
+  const pick = own || variant || herbs || d.look.sprite;
+  const art = typeof pick === 'string' ? { sprite: pick } : pick;
+  const img = !tint && !b.site && spriteOf(art.sprite);
   if (img) {
-    const [ax, ay] = d.look.anchor || [0.5, 1];
-    const sw = (d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
+    const [ax, ay] = art.anchor || d.look.anchor || [0.5, 1];
+    const sw = (art.width || d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
@@ -534,7 +538,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
     ctx.restore();
     if (d.farm) drawFieldState(ctx, sim, b, x, top, W, D, time);
-    if (b.crop === 'herbs') { // en attendant l'image du champ d'herbes : des rangs verts et des fleurs mauves
+    if (b.crop === 'herbs' && !herbs) { // en attendant l'image du champ d'herbes : des rangs verts et des fleurs mauves
       ctx.fillStyle = 'rgba(70, 120, 60, 0.55)'; ctx.fillRect(x + 6, top + 6, W - 12, D - 12);
       for (let i = 0; i < 18; i++) {
         const n = hash(b.id * 7 + i, i);
@@ -665,21 +669,33 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   }
 }
 
-// L'arbre du souvenir : une tombe fraiche pendant le chantier, puis un jeune arbre (en attendant ses images).
+// L'arbre du souvenir : une tombe fraiche avec une pousse pendant le chantier, puis l'arbre de la personne
+// (un arbre a son image pour chaque personnage ; les autres prennent un des arbres generiques).
 function drawMemorial(ctx, sim, b, x, top, W, D) {
-  const cx = x + W / 2, cy = top + D - 6;
-  ctx.fillStyle = '#4a3826';
-  ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5d4630';
-  ctx.beginPath(); ctx.ellipse(cx, cy - 2, W * 0.28, 5, 0, 0, Math.PI * 2); ctx.fill();
-  if (b.site) return;
-  const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
-  if (img) {
-    const w = 84, h = w * img.height / img.width;
-    ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h);
+  const cx = x + W / 2, cy = top + D - 6, look = sim.def(b).look;
+  const put = (src, ax, ay, wTiles) => {
+    const img = spriteOf(src);
+    if (!img) return false;
+    const w = wTiles * TW, h = w * img.height / img.width;
+    ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
+    return true;
+  };
+  if (b.site) {
+    const g = look.grave;
+    if (g && put(g.sprite, g.anchor[0], g.anchor[1], g.width)) return;
+    ctx.fillStyle = '#4a3826';
+    ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
+    return;
   }
-  ctx.fillStyle = '#e8c4d8'; // des fleurs au pied
-  for (let i = 0; i < 4; i++) ctx.fillRect(cx - 12 + i * 7, cy + 1 - (i % 2) * 3, 3, 3);
+  const key = (b.name || '').toLowerCase();
+  const generic = Object.keys(look.generic || {});
+  const name = look.trees && look.trees[key] ? key : generic.length ? generic[b.id % generic.length] : null;
+  const spec = name && ((look.trees || {})[name] || look.generic[name]);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+  if (spec && put(`art/memorials/${name}.png`, spec[0], spec[1], spec[2])) return;
+  const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
+  if (img) { const w = 84, h = w * img.height / img.width; ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h); }
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.

@@ -509,6 +509,7 @@ test('un voyageur seul reste s il y a un lit libre et de quoi manger, jamais l h
   const sim = Sim.newGame(defs, map);
   sim.s.story.fire = 0;
   sim.s.familyJoined = true; // la famille ne prend pas les lits ici
+  sim.removeBuilding(sim.s.buildings.find(b => b.owner === 'agatha')); // un seul lit libre au depart
   const before = sim.s.residents.length;
   nights(sim, 2); // jour 3
   const lone = sim.s.residents.filter(r => r.kind === 'villager').length - map.residents.length;
@@ -523,6 +524,7 @@ test('la famille d opossums attend 3 lits ; le petit joue, ou travaille a moitie
   const sim = Sim.newGame(defs, map);
   sim.s.story.fire = 0;
   sim.rules = { ...defs.rules, travelers: { ...defs.rules.travelers, loneEveryDays: 1e9 } };
+  sim.removeBuilding(sim.s.buildings.find(b => b.owner === 'agatha')); // un seul lit libre au depart
   nights(sim, 5); // jour 6 : ete
   find(sim, 'foodstore').inv.flour = 30;
   let rep = sim.endDay(); sim.s.report = null;

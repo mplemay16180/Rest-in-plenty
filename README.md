@@ -140,3 +140,8 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Muchu (`sleeper`) dort chez elle ; déposée sur un poste, elle s'endort et rien ne se fait. Pip joue.
 - Chaque personnage dit sa phrase de l'acte en cours quand on le soulève ; Agatha dit « It heard me. » la première fois.
 - Le registre de Mortimer (bouton Register, touche R) garde toutes les notes en marge.
+
+## Art suite 2
+
+- Les maisons des personnages (`look.homes` de la hutte : Marta, l'auberge-wagon des lièvres pour Juniper, Mortimer, Agatha, la roulotte de Muchu) et 4 huttes génériques (`look.variants`, choisies par numéro de bâtiment). Chaque entrée peut avoir son propre cadrage `{ sprite, anchor, width }`.
+- L'infirmerie (l'ambulance, entrée à gauche), le champ d'herbes (`look.herbsSprite`), la tombe fraîche et les arbres du souvenir (`art/memorials/` : un par personnage, sinon ruban, galets ou chandelle).
