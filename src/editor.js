@@ -2,12 +2,12 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612191551';
+import { Sim } from './sim.js?v=202612191553';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };
 export const DECOR_KINDS = ['maple', 'birch', 'willow'];
-const LETTER = { forest: 'f', grass: 'g', dirt: 'd' };
+const LETTER = { forest: 'f', grass: 'g', dirt: 'd', meadow: 'm', ochre: 'o', sand: 's', asphalt: 'a' };
 
 // Une copie de la carte ou le sol et les arbres sont notes case par case (groundRows, treeRows) :
 // les taches et les rectangles de foret du depart deviennent des cases qu'on peut peindre.

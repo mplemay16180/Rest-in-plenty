@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191551';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191551';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191551';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191553';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191553';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191553';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191551';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191551';
+import { createMusic } from './music.js?v=202612191553';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191553';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -534,7 +534,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const [wx, wy] = toWorld(e.clientX, e.clientY);
   ui.hoverTile = toTile(wx, wy);
-  if (ed) { ui.hover = null; if (ed.down) return edMove(); } // sinon : le clic droit (ou du milieu) deplace la vue, comme en jeu
+  if (ed) { ui.hover = null; edShowInfo(e); if (ed.down) return edMove(); } // sinon : le clic droit (ou du milieu) deplace la vue, comme en jeu
   ui.hover = pick(wx, wy);
   updateGhost();
   if (!drag) return;
@@ -943,7 +943,7 @@ const prev = new Map();
 // On peint la carte de depart elle-meme ; le jeu la reconstruit a chaque changement, donc on voit le vrai resultat.
 // Le brouillon reste dans le navigateur ; Export telecharge map.json (a m'envoyer).
 const EDIT_KEY = 'after-us-editor-map';
-const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['trees', 'art/trees/spruce.png'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg'], ['void', '']];
+const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['meadow', 'art/ground/meadow.jpg'], ['ochre', 'art/ground/ochre.jpg'], ['sand', 'art/ground/sand.jpg'], ['asphalt', 'art/ground/asphalt.jpg'], ['trees', 'art/trees/spruce.png'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg'], ['void', '']];
 let ed = null; // { map, tool, kind, radius, undo, back, down, dirty, built, grab, lastTile }
 document.getElementById('editorBtn').onclick = () => (ed ? closeEditor(false) : openEditor());
 const edBox = document.createElement('aside');
@@ -965,7 +965,7 @@ function closeEditor(play) {
   if (play && sim.unplaced.length) return toast(t('editor.unplaced_first'));
   if (play) { startMap = ed.map; setScenery(startMap); ed = null; newVillage(); toast(t('editor.playing')); }
   else { sim = ed.back; setScenery(startMap); ed = null; resetView(); }
-  document.body.classList.remove('editing'); ui.editing = false;
+  document.body.classList.remove('editing'); ui.editing = false; edInfoEl.hidden = true;
   edBox.hidden = true; updateHelp();
 }
 // reconstruire la partie a partir de la carte ; false si la carte ne tient pas (un batiment mal place)
@@ -1020,6 +1020,8 @@ function edApplyAt(x, y, first) {
   if (tool === 'obstacle') { placeObstacle(m, ed.kind, x, y); ed.dirty = true; }
   if (tool === 'decor') { placeDecor(m, ed.kind, x, y); ed.dirty = true; }
   if (tool === 'building') { addBuilding(m, ed.kind, x, y); ed.dirty = true; }
+  if (tool === 'home') { addBuilding(m, 'hut', x, y); m.buildings[m.buildings.length - 1].owner = ed.kind; ed.dirty = true; }
+  if (tool === 'memorial') { addBuilding(m, 'memorial', x, y); m.buildings[m.buildings.length - 1].tree = ed.kind; ed.dirty = true; }
   if (tool === 'border') { placeBorder(m, ed.kind, x, y); ed.dirty = true; }
 }
 function edDown() {
@@ -1039,6 +1041,34 @@ function edDown() {
     return;
   }
   edApply(true);
+}
+// (sa demande) dans l'editeur, ce qui est sous la souris : quel batiment, a qui la maison, l'arbre de qui, qui y travaille
+const edInfoEl = document.getElementById('edInfo');
+const cap = n => n ? n[0].toUpperCase() + n.slice(1) : '';
+function edInfoLines(x, y) {
+  const m = ed.map, g = grabAt(m, defs, x, y);
+  if (!g) return null;
+  if (g.kind === 'obstacle') return [t('editor.obstacle.' + m.obstacles[g.i][0]), t('editor.info.obstacle')];
+  if (g.kind === 'decor') return [t('editor.decor.' + m.decor[g.i][0]), t('editor.info.decor')];
+  if (g.kind === 'border') return [t('editor.border.' + m.borders[g.i][0]), t('editor.info.border')];
+  const b = m.buildings[g.i];
+  if (b.type === 'memorial') return [t('building.memorial'), b.tree ? t(`memory.${b.tree}.title`) : ''].filter(Boolean);
+  const lines = [t('building.' + b.type)];
+  if (b.owner) lines.push(t('editor.info.home', { name: cap(b.owner) }));
+  if (defs.buildings[b.type]?.worker) {
+    const names = (m.residents || []).filter(r => r.work === g.i).map(r => r.name);
+    lines.push(names.length ? t('editor.info.workers', { names: names.join(', ') }) : t('editor.info.nobody'));
+  }
+  return lines;
+}
+function edShowInfo(e) {
+  const [x, y] = toTile(...toWorld(e.clientX, e.clientY));
+  const lines = ed.down && ed.tool !== 'move' ? null : edInfoLines(x, y);
+  edInfoEl.hidden = !lines;
+  if (!lines) return;
+  edInfoEl.replaceChildren();
+  lines.forEach((l, i) => { const el = document.createElement(i ? 'div' : 'b'); el.textContent = l; edInfoEl.append(el); });
+  edInfoEl.style.left = (e.clientX + 16) + 'px'; edInfoEl.style.top = (e.clientY + 16) + 'px';
 }
 function edMove() {
   if (ed.tool !== 'move') return edApply(false);
@@ -1104,7 +1134,7 @@ function drawBrush() {
   }
   // l'apercu du coup de pinceau en cours (le vrai dessin vient au relachement)
   if (ed.dirty) {
-    const m = ed.map, G = { f: 'rgba(40, 52, 20, 0.6)', g: 'rgba(130, 150, 60, 0.6)', d: 'rgba(150, 105, 60, 0.6)' };
+    const m = ed.map, G = { f: 'rgba(40, 52, 20, 0.6)', g: 'rgba(130, 150, 60, 0.6)', d: 'rgba(150, 105, 60, 0.6)', m: 'rgba(120, 160, 70, 0.6)', o: 'rgba(170, 130, 60, 0.6)', s: 'rgba(200, 180, 130, 0.6)', a: 'rgba(90, 95, 85, 0.6)' };
     for (let ty = 0; ty < m.height; ty++) {
       const tr = m.terrain[ty], sr = sim.s.terrain[ty], gr = m.groundRows[ty], trees = m.treeRows[ty];
       for (let tx = 0; tx < m.width; tx++) {
@@ -1112,7 +1142,7 @@ function drawBrush() {
         const same = tr[tx] === sr[tx] || (sr[tx] === '#' && tr[tx] === '.' && !blockedByMap(tx, ty));
         if (!same) c = tr[tx] === '~' ? 'rgba(40, 110, 140, 0.75)' : tr[tx] === 'V' ? 'rgba(8, 12, 14, 0.95)' : tr[tx] === '#' ? 'rgba(170, 50, 40, 0.6)' : 'rgba(120, 130, 70, 0.75)';
         else if ((trees[tx] === 'T') !== (sim.s.trees[tx + ',' + ty] != null)) c = trees[tx] === 'T' ? 'rgba(20, 60, 30, 0.7)' : 'rgba(150, 120, 80, 0.5)';
-        else if (gr[tx] !== ({ grass: 'g', dirt: 'd' }[sim.s.ground[tx + ',' + ty]] || 'f')) c = G[gr[tx]];
+        else if (gr[tx] !== ({ grass: 'g', dirt: 'd', meadow: 'm', ochre: 'o', sand: 's', asphalt: 'a' }[sim.s.ground[tx + ',' + ty]] || 'f')) c = G[gr[tx]];
         if (c) { ctx.fillStyle = c; ctx.fillRect(tx * TW, ty * TH, TW, TH); }
       }
     }
@@ -1123,7 +1153,7 @@ function drawBrush() {
     ctx.beginPath(); ctx.ellipse((x + 0.5) * TW, (y + 0.5) * TH, r * TW, r * TH, 0, 0, Math.PI * 2); ctx.stroke();
   } else {
     if (ed.tool === 'border') ctx.strokeRect((x - 4) * TW, (y - 2) * TH, 9 * TW, 3 * TH);
-    else if (ed.tool === 'building') { const [w, hh] = buildings[ed.kind].size || [1, 1]; ctx.strokeRect(x * TW, y * TH, w * TW, hh * TH); }
+    else if (ed.tool === 'building' || ed.tool === 'home' || ed.tool === 'memorial') { const [w, hh] = buildings[ed.tool === 'building' ? ed.kind : ed.tool === 'home' ? 'hut' : 'memorial'].size || [1, 1]; ctx.strokeRect(x * TW, y * TH, w * TW, hh * TH); }
     else if (ed.tool !== 'pan') { const w = ed.tool === 'obstacle' ? OBSTACLE_WIDTH[ed.kind] || 1 : 1; ctx.strokeRect((x - Math.floor((w - 1) / 2)) * TW, y * TH, w * TW, TH); }
   }
   ctx.restore();
@@ -1159,6 +1189,9 @@ function renderEditor() {
   h += `</div><small>${esc(t('editor.buildings'))}</small><div class="grid">`;
   h += Object.keys(buildings).filter(k => !buildings[k].earthwork && !buildings[k].hidden && buildings[k].look?.sprite)
     .map(k => btn('building', k, { img: buildings[k].look.sprite }, t('building.' + k))).join('');
+  // (sa demande : tout l'art) les maisons des personnages et les arbres de leurs proches
+  h += Object.entries(buildings.hut.look.homes || {}).map(([who, l]) => btn('home', who, { img: l.sprite }, t('editor.info.home_short', { name: cap(who) }))).join('');
+  h += Object.keys(buildings.memorial.look.trees || {}).filter(k => t(`memory.${k}.title`) !== `memory.${k}.title`).map(k => btn('memorial', k, { img: `art/memorials/${k}.png` }, t(`memory.${k}.title`))).join('');
   h += `</div><small>${esc(t('editor.things'))}</small><div class="grid">`;
   h += DECOR_KINDS.map(k => btn('decor', k, { img: `art/trees/${k}_summer.png` }, t('editor.decor.' + k))).join('');
   h += `</div><small>${esc(t('editor.borders'))}</small><div class="grid">`;

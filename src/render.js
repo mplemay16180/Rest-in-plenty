@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191551';
+import { t } from './text.js?v=202612191553';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -156,7 +156,7 @@ function drawObstacle(ctx, o) {
 // La terre battue se fait seule autour des batiments ; ce que le joueur a peint a le dernier mot.
 // Tout est peint une fois dans une grande image, refaite seulement quand le sol ou les batiments changent.
 const GROUND_SCALE = 4, GROUND_PAD = 2;
-const GROUND_LAYERS = [['grass', 9, 0.42], ['dirt', 6, 0.47]]; // sol, flou en px (masque), seuil
+const GROUND_LAYERS = [['grass', 9, 0.42], ['meadow', 9, 0.42], ['ochre', 8, 0.45], ['sand', 8, 0.45], ['asphalt', 7, 0.46], ['dirt', 6, 0.47]]; // sol, flou en px (masque), seuil
 const PATH_LAYER = [3, 0.46]; // les chemins : moins flous, pour garder leur largeur
 let groundCache = null;
 function autoDirt(sim) {
@@ -228,8 +228,8 @@ function paintMasked(g, pattern, mask) {
   g.drawImage(layer, 0, 0);
 }
 function groundImage(ctx, sim) {
-  const pats = { forest: patternOf(ctx, 'forest'), grass: patternOf(ctx, 'grass'), dirt: patternOf(ctx, 'dirt') };
-  if (!pats.forest || !pats.grass || !pats.dirt) return null;
+  const pats = Object.fromEntries(['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt'].map(k => [k, patternOf(ctx, k)]));
+  if (Object.values(pats).some(p => !p)) return null;
   const { width, height } = sim.s;
   const key = sim.look + ':' + width + 'x' + height;
   if (groundCache && groundCache.key === key && groundCache.sim === sim) return groundCache;

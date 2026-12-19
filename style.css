@@ -161,3 +161,8 @@ body.editing #tools, body.editing #side, body.editing #panel, body.editing #spee
 #editor .blank { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 #editor .blank input { width: 52px; padding: 3px; background: #1a1d1a; color: inherit; border: 1px solid var(--line); border-radius: 4px; }
 #editor #edWaiting ul { margin: 2px 0 0 16px; padding: 0; font-size: 12px; }
+
+/* editeur : les details de ce qui est sous la souris */
+#edInfo { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 7px 11px; border-radius: 6px;
+  background: rgba(16, 22, 28, 0.92); border: 1px solid #c9a24a; color: #f1e6cf; font-size: 15px; line-height: 1.35; }
+#edInfo b { color: #e8c26a; font-weight: 600; }

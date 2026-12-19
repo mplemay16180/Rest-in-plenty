@@ -3,11 +3,11 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191551';
+import { findPath } from './path.js?v=202612191553';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
-export const GROUND_LETTERS = { g: 'grass', d: 'dirt' }; // l'editeur note le sol en lettres (f = sous-bois, la valeur par defaut)
+export const GROUND_LETTERS = { g: 'grass', d: 'dirt', m: 'meadow', o: 'ochre', s: 'sand', a: 'asphalt' }; // l'editeur note le sol en lettres (f = sous-bois, la valeur par defaut)
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
