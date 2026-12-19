@@ -812,6 +812,7 @@ export class Sim {
     const s = this.s, T = this.rules.travelers;
     const sea = this.season(), before = this.seasonOf(s.day - 1);
     rep.arrived = []; rep.left = []; rep.familyWaiting = false;
+    s.familyWaiting = false;
     if (sea.index !== before.index) rep.season = sea.name;
     if (sea.index === 3) for (const k of Object.keys(s.trees)) if (s.trees[k] > s.day - 1) s.trees[k]++; // l'hiver, rien ne repousse
     // les hirondelles repartent au premier jour de l'hiver, et reviennent au printemps
@@ -830,6 +831,7 @@ export class Sim {
         for (const m of fam) this.arrive(rep, m.name, 'opossum', !!m.child);
       } else rep.familyWaiting = true;
     }
+    s.familyWaiting = rep.familyWaiting;
     if (s.day % T.loneEveryDays === 0 && this.freeBeds() >= 1 && food(1)) {
       this.arrive(rep, T.lone[s.nameIndex % T.lone.length], 'villager', false);
       s.nameIndex++;

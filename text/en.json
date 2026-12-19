@@ -198,5 +198,6 @@
   "people.carriers": "Carriers ({n})",
   "people.idle": "Nothing to do ({n})",
   "people.children": "Children ({n})",
-  "people.help": "Click a name to find them. Drag someone onto a building to give them a job."
+  "people.help": "Click a name to find them. Drag someone onto a building to give them a job.",
+  "people.family_later": "No children yet. Travellers come by in summer: keep beds free."
 }

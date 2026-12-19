@@ -492,6 +492,8 @@ function renderPeople() {
     ['people.children', all.filter(r => r.job === 'child')]
   ];
   for (const [key, list] of groups) if (list.length) html += `<small>${esc(t(key, { n: list.length }))}</small><ul>${list.map(li).join('')}</ul>`;
+  if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', { n: rules.travelers.family.members.length }))}</p>`;
+  else if (!sim.s.familyJoined) html += `<p class="muted">${esc(t('people.family_later'))}</p>`;
   html += `<p class="muted">${esc(t('people.help'))}</p>`;
   return html;
 }
