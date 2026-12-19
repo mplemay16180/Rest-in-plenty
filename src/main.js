@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191547';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191547';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191547';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191551';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191551';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191551';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191547';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191547';
+import { createMusic } from './music.js?v=202612191551';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191551';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -956,7 +956,7 @@ function openEditor() {
   stopRush();
   ed = { map: m && m.width ? m : editableMap(defs, startMap), tool: 'water', kind: null, radius: 1, undo: [], back: sim, down: false, dirty: false, built: 0, grab: null, lastTile: null };
   ui.selected = null; ui.held = null;
-  document.body.classList.add('editing');
+  document.body.classList.add('editing'); ui.editing = true;
   edRebuild(); renderEditor(); centerCamera();
   toast(t('editor.opened'));
 }
@@ -965,7 +965,7 @@ function closeEditor(play) {
   if (play && sim.unplaced.length) return toast(t('editor.unplaced_first'));
   if (play) { startMap = ed.map; setScenery(startMap); ed = null; newVillage(); toast(t('editor.playing')); }
   else { sim = ed.back; setScenery(startMap); ed = null; resetView(); }
-  document.body.classList.remove('editing');
+  document.body.classList.remove('editing'); ui.editing = false;
   edBox.hidden = true; updateHelp();
 }
 // reconstruire la partie a partir de la carte ; false si la carte ne tient pas (un batiment mal place)

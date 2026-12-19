@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191547';
+import { t } from './text.js?v=202612191551';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -673,13 +673,13 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
     items.push({ base: (y + 1) * TH - 2, decor: kind, at: [x, y] });
   }
-  for (const r of sim.s.residents) {
+  for (const r of ui.editing ? [] : sim.s.residents) { // (sa demande) pas de personnages dans l'editeur
     if (r.held) continue;
     const p = ui.positions.get(r.id) || r;
     items.push({ base: (p.y + 0.5) * TH + 0.1, r, p });
   }
   items.sort((a, b) => a.base - b.base);
-  const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
+  const residentPts = (ui.editing ? [] : sim.s.residents).map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   for (const it of items) {
     if (it.border) drawBorderPiece(ctx, it.border);
     else if (it.trace) drawTrace(ctx, it.trace, time);
@@ -719,7 +719,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
   // ceux qui dorment : des Z qui montent doucement
   ctx.font = '600 13px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center';
-  for (const r of sim.s.residents) {
+  for (const r of ui.editing ? [] : sim.s.residents) {
     if (r.held || (r.status !== 'res.asleep' && r.status !== 'res.dozing' && r.status !== 'res.bedridden')) continue;
     const p = residentPoint(r, ui.positions.get(r.id));
     for (let i = 0; i < 3; i++) {
@@ -733,7 +733,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const r of sim.s.residents) {
+  for (const r of ui.editing ? [] : sim.s.residents) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
     const p = residentPoint(r, ui.positions.get(r.id));
     bubble(ctx, p.x, p.y - 34, t(r.status, r.vars), '#e0705a', view.zoom);
