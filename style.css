@@ -16,7 +16,8 @@ small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em;
 #top > * { pointer-events: auto; }
 .brand h1 { font: normal 24px/1 Georgia, serif; margin: 0 0 3px; letter-spacing: -.02em; }
 #clock { font: 600 13px ui-monospace, Consolas, monospace; color: var(--sea); }
-#stock { margin-left: auto; font: 600 12px ui-monospace, Consolas, monospace; color: #c3d0c9; display: flex; gap: 12px; white-space: nowrap; }
+#stock { position: absolute; top: 58px; left: 16px; font: 600 12px ui-monospace, Consolas, monospace; color: #c3d0c9; display: flex; gap: 14px; white-space: nowrap; }
+#clock { margin-left: auto; }
 .brand { white-space: nowrap; }
 #clock, #night { white-space: nowrap; }
 #stock b { color: #f4e8ce; font-weight: 700; }
@@ -66,3 +67,4 @@ small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em;
 #report li.dead { color: #e0705a; }
 #report .margin { font: italic 14px Georgia, serif; color: #a9b8b2; border-left: 2px solid #4c5a5a; padding-left: 10px; margin: 14px 0; }
 #report .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+#panel button.link { width: auto; margin: 0; padding: 0; background: none; border: 0; color: #f8b579; font: inherit; text-decoration: underline; cursor: pointer; }

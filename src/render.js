@@ -7,7 +7,7 @@ import { t } from './text.js';
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
 
-const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a' };
+const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
 const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
 export function buildingBox(sim, b) {
@@ -54,6 +54,14 @@ export function drawWorld(ctx, sim, view, ui, time) {
         if (x < width - 1 && sim.terrain(x + 1, y) === '~') ctx.fillRect(px + TW - 3, py, 3, TH);
       }
     }
+  }
+
+  // la saison teinte le sol : herbe seche l'ete, rousse l'automne, neige l'hiver
+  const season = sim.season().index;
+  const TINT = [null, 'rgba(210, 190, 80, 0.10)', 'rgba(200, 110, 40, 0.16)', 'rgba(235, 240, 245, 0.55)'];
+  if (TINT[season]) {
+    ctx.fillStyle = TINT[season];
+    ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
   }
 
   // les ruines du feu : de la cendre et des poutres noircies
@@ -110,7 +118,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (it.tree) {
       const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
       ctx.globalAlpha = hidden ? 0.45 : 1;
-      drawTree(ctx, it.tree[0], it.tree[1], it.up);
+      drawTree(ctx, it.tree[0], it.tree[1], it.up, season);
       ctx.globalAlpha = 1;
     } else if (it.b) {
       const box = buildingBox(sim, it.b);
@@ -191,6 +199,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
       ctx.fillStyle = shade(soil, -0.05 + 0.25 * ripe);
       ctx.fillRect(x + 4, top + 4 + i * (D - 8) / 6, W - 8, (D - 8) / 6 - 3);
     }
+    if (!tint && sim.isWinter()) { ctx.fillStyle = 'rgba(235, 240, 245, 0.7)'; ctx.fillRect(x, top, W, D); } // champ sous la neige
     ctx.strokeStyle = '#5b4a33'; ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, top + 1, W - 2, D - 2);
     if (b.spray) {
@@ -280,30 +289,52 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   }
 }
 
-function drawTree(ctx, x, y, up) {
+function drawTree(ctx, x, y, up, season) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3e27';
   if (!up) { ctx.fillRect(cx - 4, cy - 5, 8, 6); ctx.fillStyle = '#a9865c'; ctx.fillRect(cx - 4, cy - 6, 8, 2); return; } // une souche
   ctx.fillRect(cx - 3, cy - 14, 6, 15);
-  const g = hash(y, x) < 0.5 ? '#2f4a2a' : '#34522c';
+  const autumn = season === 2 && hash(x, y) < 0.6;
+  const g = autumn ? (hash(y, x) < 0.5 ? '#8a4a24' : '#a0642a') : hash(y, x) < 0.5 ? '#2f4a2a' : '#34522c';
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(cx, cy - 50); ctx.lineTo(cx + 15, cy - 14); ctx.lineTo(cx - 15, cy - 14); ctx.closePath(); ctx.fill();
   ctx.fillStyle = shade(g, 0.12);
   ctx.beginPath(); ctx.moveTo(cx, cy - 52); ctx.lineTo(cx + 10, cy - 28); ctx.lineTo(cx - 10, cy - 28); ctx.closePath(); ctx.fill();
+  if (season === 3) { // de la neige sur la cime
+    ctx.fillStyle = '#eef2f4';
+    ctx.beginPath(); ctx.moveTo(cx, cy - 52); ctx.lineTo(cx + 6, cy - 38); ctx.lineTo(cx - 6, cy - 38); ctx.closePath(); ctx.fill();
+  }
 }
 
+const KIND = { villager: { face: '#e8d6b8' }, opossum: { face: '#d9d4cc', ears: '#2c2626' }, swallow: { face: '#f1e6dc', body: '#24324f' } };
+
 function drawResident(ctx, sim, r, p, ui, time) {
+  if (r.child) { // un enfant : plus petit
+    const { x, y } = residentPoint(r, p);
+    ctx.save(); ctx.translate(x, y); ctx.scale(0.7, 0.7); ctx.translate(-x, -y);
+    drawAdult(ctx, sim, r, p, ui, time);
+    ctx.restore();
+  } else drawAdult(ctx, sim, r, p, ui, time);
+}
+
+function drawAdult(ctx, sim, r, p, ui, time) {
   const { x, y } = residentPoint(r, p);
+  const kind = KIND[r.kind] || KIND.villager;
   const moving = r.route && r.route.length;
   const bob = moving ? Math.abs(Math.sin(time / 140 + r.id)) * 2 : 0;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.beginPath(); ctx.ellipse(x, y + 4, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill();
   const c = JOB_COLOR[r.job] || '#ccc';
-  ctx.fillStyle = shade(c, -0.25);
+  ctx.fillStyle = kind.body || shade(c, -0.25);
   roundRect(ctx, x - 6, y - 16 - bob, 12, 18, 4); ctx.fill();
-  ctx.fillStyle = r.health < sim.rules.needs.sickBelow ? '#c3c98f' : '#e8d6b8'; // un malade a le teint verdatre
+  if (r.kind === 'swallow') { // des ailes pointues
+    ctx.beginPath(); ctx.moveTo(x - 6, y - 12 - bob); ctx.lineTo(x - 13, y - 4 - bob); ctx.lineTo(x - 6, y - 6 - bob);
+    ctx.moveTo(x + 6, y - 12 - bob); ctx.lineTo(x + 13, y - 4 - bob); ctx.lineTo(x + 6, y - 6 - bob); ctx.fill();
+  }
+  if (kind.ears) { ctx.fillStyle = kind.ears; ctx.beginPath(); ctx.arc(x - 5, y - 26 - bob, 2.5, 0, Math.PI * 2); ctx.arc(x + 5, y - 26 - bob, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = r.health < sim.rules.needs.sickBelow ? '#c3c98f' : kind.face; // un malade a le teint verdatre
   ctx.beginPath(); ctx.arc(x, y - 21 - bob, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = c; // un chapeau, couleur du metier
   ctx.fillRect(x - 7, y - 27 - bob, 14, 3);

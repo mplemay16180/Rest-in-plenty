@@ -1,11 +1,11 @@
 // Simulation du village : grille, batiments, residents, livraisons, journees, besoins, pollution,
-// foret, chantiers et sommeil.
+// foret, chantiers, sommeil, saisons, voyageurs et enfants.
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
 import { findPath } from './path.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
@@ -31,7 +31,8 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false
+      trees: {}, ruins: [], fired: false,
+      entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
     const ids = map.buildings.map(b => {
@@ -45,12 +46,12 @@ export class Sim {
     return sim;
   }
 
-  addResident(name, job, work, x, y) {
+  addResident(name, job, work, x, y, kind = 'villager', child = false) {
     const r = {
-      id: this.s.nextId++, name, job, work, x, y,
+      id: this.s.nextId++, name, job: child ? 'child' : job, work, x, y,
       route: null, goal: null, task: null, carry: null,
       atWork: false, held: false, wait: 0, status: 'res.idle', vars: {},
-      health: this.rules.needs.healthMax
+      health: this.rules.needs.healthMax, kind, child, workedYoung: 0
     };
     this.s.residents.push(r);
     return r;
@@ -73,6 +74,7 @@ export class Sim {
     const s = JSON.parse(json);
     if (s.version === 1) migrateV1(s, defs);
     if (s.version === 2) migrateV2(s);
+    if (s.version === 3) migrateV3(s);
     if (s.version !== SAVE_VERSION) throw new Error('save.bad_version');
     // un type de batiment retire des donnees : on l'enleve et on libere ce qui y etait lie
     const gone = new Set(s.buildings.filter(b => !defs.buildings[b.type]).map(b => b.id));
@@ -322,9 +324,15 @@ export class Sim {
     const b = this.byId.get(buildingId);
     if (!r || !b) return { ok: false };
     const d = this.def(b);
+    // deposer un enfant sur une hutte : il retourne jouer
+    if (d.beds && r.child) {
+      if (r.task) return { ok: false };
+      r.job = 'child'; r.work = null; r.atWork = false;
+      return { ok: true, job: 'child', replaced: null };
+    }
     if (d.worker) {
       const before = this.s.residents.find(x => x.work === b.id && x !== r) || null;
-      if (before) { before.job = 'hauler'; before.work = null; before.atWork = false; }
+      if (before) { before.job = before.child ? 'child' : 'hauler'; before.work = null; before.atWork = false; }
       r.job = d.worker; r.work = b.id; r.atWork = false;
       return { ok: true, job: d.worker, replaced: before ? before.id : null };
     }
@@ -366,10 +374,13 @@ export class Sim {
     for (const r of this.s.residents) {
       if (r.held) continue;
       // le soir (ou en heures supplementaires), ceux qui n'ont rien en main vont batir
-      const site = r.task ? null : this.siteFor(r);
+      if (r.child && r.job !== 'child') r.workedYoung++;
+      const site = r.task || r.job === 'child' ? null : this.siteFor(r);
       if (site) this.construct(r, site);
       // une livraison commencee se termine, meme si le resident vient de changer de metier
-      else if (r.task || r.job === 'hauler') this.haul(r); else this.work(r);
+      else if (r.task || r.job === 'hauler') this.haul(r);
+      else if (r.job === 'child') this.play(r);
+      else this.work(r);
       this.walk(r);
     }
     if (this.s.tick % TICKS_PER_SECOND === 0) this.flow();
@@ -381,6 +392,15 @@ export class Sim {
   hourTicks() { return this.dayTicks() / (this.rules.day.endHour - this.rules.day.startHour); }
   isEvening() { return this.clock().hour >= this.rules.build.eveningHour; }
 
+  // Les saisons : quelques jours chacune ; l'annee recommence apres l'hiver.
+  seasonOf(day) {
+    const n = this.rules.seasons.days, i = Math.floor((day - 1) / n);
+    return { index: i % 4, name: this.rules.seasons.names[i % 4], dayIn: (day - 1) % n + 1, year: Math.floor(i / 4) + 1 };
+  }
+  season() { return this.seasonOf(this.s.day); }
+  isWinter(day = this.s.day) { return this.seasonOf(day).index === 3; }
+  speedOf(r) { return r.child && r.job !== 'child' ? this.rules.child.workSpeed : 1; }
+
   clock() {
     const d = this.rules.day;
     const span = (d.endHour - d.startHour) * 60;
@@ -391,14 +411,14 @@ export class Sim {
   produce(b) {
     const d = this.def(b);
     if (b.alert && b.alert.until < this.s.tick) b.alert = null;
+    if (d.farm && this.isWinter()) return setStatus(b, 'status.frozen', {});
     if (b.site) {
       const missing = Object.entries(d.cost).find(([g, n]) => (b.inv[g] || 0) < n);
       return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, 'status.site_ready', {});
     }
     if (!d.recipe) { setStatus(b, d.storage ? 'status.storing' : '', {}); return; }
-    if (d.worker && !this.s.residents.some(r => r.work === b.id && r.atWork)) {
-      return setStatus(b, 'status.no_worker', { job: d.worker });
-    }
+    const worker = d.worker ? this.s.residents.find(r => r.work === b.id && r.atWork) : null;
+    if (d.worker && !worker) return setStatus(b, 'status.no_worker', { job: d.worker });
     for (const [g, n] of Object.entries(d.recipe.in)) {
       if ((b.inv[g] || 0) < n) return setStatus(b, 'status.waiting_input', { good: g });
     }
@@ -408,7 +428,8 @@ export class Sim {
     if (d.chops && !this.nearestTree(b)) return setStatus(b, 'status.no_trees', {});
     setStatus(b, 'status.working', {});
     // la progression compte en centiemes de tick : un champ fatigue avance moins vite
-    b.prog += d.farm ? Math.round(100 * this.yieldOf(b)) : 100;
+    const pace = worker ? this.speedOf(worker) : 1; // un enfant au travail va moitie moins vite
+    b.prog += Math.round(100 * pace * (d.farm ? this.yieldOf(b) : 1));
     if (b.prog >= Math.round(d.recipe.seconds * TICKS_PER_SECOND) * 100) {
       b.prog = 0;
       for (const [g, n] of Object.entries(d.recipe.in)) b.inv[g] -= n;
@@ -467,10 +488,21 @@ export class Sim {
     if (res === 'blocked') { this.alert(b, 'alert.no_path'); return say(r, 'res.no_path', { building: b.type }); }
     if (res === 'walking') return say(r, 'res.going_to_build', { building: b.type });
     say(r, 'res.building', { building: b.type });
-    b.build++;
+    b.build += this.speedOf(r);
     // batir en plein jour, en plus de son travail, use la sante
     if (!this.isEvening()) r.health = Math.max(0, r.health - this.rules.build.overtimeHealthPerHour / this.hourTicks());
     if (b.build >= this.def(b).build * TICKS_PER_SECOND) this.finishSite(b);
+  }
+
+  // Un enfant qui ne travaille pas joue autour de l'endroit ou il est.
+  play(r) {
+    say(r, 'res.playing', {});
+    if (r.route && r.route.length) return;
+    if ((this.s.tick + r.id * 7) % 60 !== 0) return;
+    const [x, y] = tileOf(r);
+    const k = this.s.tick + r.id * 13;
+    const target = [x + (k % 3) - 1, y + (Math.floor(k / 3) % 3) - 1];
+    if (this.inBounds(...target) && this.cost(...target) !== Infinity) this.goTo(r, target);
   }
 
   finishSite(b) {
@@ -487,6 +519,8 @@ export class Sim {
   }
 
   beds() { return this.s.buildings.reduce((n, b) => n + (b.site ? 0 : this.def(b).beds || 0), 0); }
+  sleepers() { return this.s.residents.filter(r => r.kind !== 'swallow').length; } // les hirondelles nichent sous les toits
+  freeBeds() { return this.beds() - this.sleepers(); }
 
   alert(b, key) { b.alert = { key, until: this.s.tick + ALERT_TICKS }; }
 
@@ -511,7 +545,7 @@ export class Sim {
     const c = this.cost(tx, ty);
     if (c === Infinity) { r.route = null; return; }
     const sick = r.health < this.rules.needs.sickBelow;
-    const step = DT / c * (sick ? this.rules.needs.sickSpeed : 1);
+    const step = DT / c * (sick ? this.rules.needs.sickSpeed : 1) * this.speedOf(r);
     const dx = tx - r.x, dy = ty - r.y;
     const dist = Math.hypot(dx, dy);
     if (dist <= step) { r.x = tx; r.y = ty; r.route.shift(); }
@@ -723,18 +757,39 @@ export class Sim {
     const water = wells.length ? Math.min(...wells.map(w => this.waterOf(w))) : null;
     rep.water = water == null ? null : Math.round(water);
     const N = R.needs;
-    let beds = this.beds();
+    const winter = this.isWinter(), sea = this.season();
+    // le chauffage : en hiver, chaque hutte brule du bois ; sans bois, on y a froid
+    const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id);
+    const warm = new Map();
+    rep.heat = null;
+    if (winter) {
+      const need = R.winter.heatPerHutByYear[Math.min(sea.year, R.winter.heatPerHutByYear.length) - 1];
+      rep.heat = { burned: 0, cold: 0 };
+      for (const h of huts) {
+        const got = this.take('wood', need);
+        if (got < need) this.put('wood', got); // pas assez pour la nuit : on garde le bois
+        else rep.heat.burned += got;
+        warm.set(h.id, got === need);
+      }
+    }
+    const beds = [];
+    for (const h of huts) for (let i = 0; i < this.def(h).beds; i++) beds.push(h.id);
     for (const r of s.residents.slice().sort((a, b) => a.id - b.id)) {
       const ate = this.take(N.food, 1) === 1;
       const dirty = water != null && water > N.dirtyFrom;
-      const inside = beds > 0;
-      if (inside) beds--; else rep.outside.push(r.name);
+      const nest = r.kind === 'swallow';
+      const hut = nest ? null : beds.shift();
+      const inside = nest || hut != null;
+      const cold = winter && hut != null && !warm.get(hut);
+      if (!inside) rep.outside.push(r.name);
+      if (cold) rep.heat.cold++;
       let delta = 0;
       if (ate) rep.ate++; else { rep.hungry++; delta -= N.hunger; }
       if (water == null) delta -= N.thirst;
       else if (dirty) delta -= Math.round(water * N.dirtyFactor);
-      if (!inside) delta -= R.sleep.outside;
-      if (ate && water != null && !dirty && inside) delta += N.recover;
+      if (!inside) delta -= winter ? R.winter.outside : R.sleep.outside;
+      if (cold) delta -= R.winter.cold;
+      if (ate && water != null && !dirty && inside && !cold) delta += N.recover;
       r.health = Math.round(Math.max(0, Math.min(N.healthMax, r.health + delta)));
       const cause = !ate ? 'hunger' : water == null ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : 'tired';
       if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
@@ -746,12 +801,52 @@ export class Sim {
     s.day++;
     s.dayTick = 0;
     s.trader = s.fired && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
+    this.dawn(rep);
     s.report = rep;
     return rep;
   }
 
+  // ---------- l'aube : saisons, arbres, voyageurs ----------
+
+  dawn(rep) {
+    const s = this.s, T = this.rules.travelers;
+    const sea = this.season(), before = this.seasonOf(s.day - 1);
+    rep.arrived = []; rep.left = []; rep.familyWaiting = false;
+    if (sea.index !== before.index) rep.season = sea.name;
+    if (sea.index === 3) for (const k of Object.keys(s.trees)) if (s.trees[k] > s.day - 1) s.trees[k]++; // l'hiver, rien ne repousse
+    // les hirondelles repartent au premier jour de l'hiver, et reviennent au printemps
+    if (sea.index === 3 && sea.dayIn === 1) {
+      for (const r of s.residents.filter(r => r.kind === 'swallow')) { rep.left.push(r.name); this.removeResident(r, false); }
+    }
+    if (sea.index === 0 && sea.dayIn === T.swallows.arriveDay && !s.residents.some(r => r.kind === 'swallow')) {
+      for (const name of T.swallows.names) this.arrive(rep, name, 'swallow', false);
+    }
+    if (sea.index === 3) return; // personne ne voyage l'hiver
+    const food = n => this.stock(this.rules.needs.food) >= s.residents.length + n;
+    const fam = T.family.members;
+    if (!s.familyJoined && sea.index >= T.family.fromSeason) {
+      if (this.freeBeds() >= fam.length && food(fam.length)) {
+        s.familyJoined = true;
+        for (const m of fam) this.arrive(rep, m.name, 'opossum', !!m.child);
+      } else rep.familyWaiting = true;
+    }
+    if (s.day % T.loneEveryDays === 0 && this.freeBeds() >= 1 && food(1)) {
+      this.arrive(rep, T.lone[s.nameIndex % T.lone.length], 'villager', false);
+      s.nameIndex++;
+    }
+  }
+
+  arrive(rep, name, kind, child) {
+    const spot = this.nearestWalkable(this.s.entry) || this.s.entry;
+    this.addResident(name, 'hauler', null, spot[0], spot[1], kind, child);
+    rep.arrived.push(name);
+  }
+
   // Un villageois meurt : ce qu'il portait finit sa route, sa tache est liberee, une tombe reste.
-  bury(r) {
+  bury(r) { this.removeResident(r, true); }
+
+  // Un resident quitte le village (mort ou depart) : ses livraisons ne se perdent pas.
+  removeResident(r, grave) {
     if (!r) return;
     const t = r.task;
     if (t && t.phase === 'pickup') this.release(t);
@@ -761,7 +856,7 @@ export class Sim {
       else this.s.stats.lost = (this.s.stats.lost || 0) + t.qty;
     }
     const [x, y] = tileOf(r);
-    this.s.graves.push({ name: r.name, x, y, day: this.s.day });
+    if (grave) this.s.graves.push({ name: r.name, x, y, day: this.s.day });
     this.s.residents = this.s.residents.filter(o => o !== r);
   }
 
@@ -838,6 +933,11 @@ function migrateV1(s, defs) {
 // Une sauvegarde de l'etape 2 : pas encore de foret, de ruines ni de feu.
 function migrateV2(s) {
   Object.assign(s, { version: 3, trees: {}, ruins: [], fired: false });
+}
+// Une sauvegarde de l'etape 3 : pas encore d'especes, d'enfants ni de voyageurs.
+function migrateV3(s) {
+  Object.assign(s, { version: 4, entry: [0, 0], nameIndex: 0, familyJoined: false });
+  for (const r of s.residents) Object.assign(r, { kind: 'villager', child: false, workedYoung: 0 });
 }
 function setStatus(b, key, vars) { b.status = key; b.vars = vars; }
 function say(r, key, vars) { r.status = key; r.vars = vars; }

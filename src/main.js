@@ -39,6 +39,7 @@ document.getElementById('tools').addEventListener('click', e => {
   if (b.dataset.tool) setTool(b.dataset.tool);
   if (b.dataset.build) setTool('build', b.dataset.build);
 });
+document.getElementById('people').onclick = () => { setTool('select'); ui.selected = { kind: 'pop' }; renderPanel(); };
 document.getElementById('speed').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) setSpeed(+b.dataset.speed);
@@ -95,13 +96,19 @@ function showReport() {
     if (r.water == null) lines.push(['bad', t('night.no_well')]);
     else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
     else lines.push(['', t('night.water_clean')]);
+    if (r.season) lines.push(['', t('night.season.' + r.season)]);
+    if (r.heat) lines.push([r.heat.cold ? 'bad' : '', r.heat.cold ? t('night.heat_cold', { n: r.heat.cold }) : t('night.heat', { n: r.heat.burned })]);
+    for (const name of r.left || []) lines.push(['', t('night.left', { name })]);
+    if (r.arrived && r.arrived.length) lines.push(['', t('night.arrived', { names: r.arrived.join(', ') })]);
+    if (r.familyWaiting) lines.push(['', t('night.family_waiting', { n: rules.travelers.family.members.length })]);
     if (r.outside.length) lines.push(['bad', t('night.outside', { names: r.outside.join(', '), n: rules.sleep.outside })]);
     if (r.sick) lines.push(['bad', t('night.sick', { n: r.sick })]);
     if (r.sprayed) lines.push(['', t('night.sprayed', { n: r.sprayed })]);
     if (r.stopped.length) lines.push(['bad', t('night.stopped')]);
     for (const d of r.deaths) lines.push(['dead', t('night.death.' + d.cause, { name: d.name })]);
     if (sim.s.trader) lines.push(['', t('night.trader')]);
-    const margin = r.fire ? t('night.margin_fire') : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
+    const minors = sim.s.residents.filter(x => x.child && x.job !== 'child').length;
+    const margin = r.fire ? t('night.margin_fire') : minors ? t('night.margin_minors', { n: minors }) : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
     card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
       `<ul>${lines.map(([c, s]) => `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
@@ -336,7 +343,8 @@ function dropTargetAt(wx, wy) {
   const hit = pick(wx, wy);
   if (!hit || hit.kind !== 'b') return null;
   const d = sim.def(sim.byId.get(hit.id));
-  return d.worker || d.storage ? hit.id : null;
+  const r = ui.held && sim.s.residents.find(x => x.id === ui.held.id);
+  return d.worker || d.storage || (d.beds && r && r.child) ? hit.id : null;
 }
 
 function dropHeld() {
@@ -349,7 +357,7 @@ function dropHeld() {
     const res = sim.assignResident(id, target);
     sim.dropResident(id, ...sim.doorOf(b));
     if (res.ok) {
-      let msg = t('hand.assigned', { name: r.name, job: res.job });
+      let msg = res.job === 'child' ? t('hand.to_play', { name: r.name }) : t('hand.assigned', { name: r.name, job: res.job });
       const other = res.replaced != null && sim.s.residents.find(x => x.id === res.replaced);
       if (other) msg += ' ' + t('hand.replaced', { name: other.name });
       toast(msg);
@@ -422,6 +430,7 @@ addEventListener('keydown', e => {
   if (e.key === '2') setTool('move');
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
+  if (e.key === '5') document.getElementById('people').click();
   if (e.key === '+' || e.key === '=') zoomAt(view.cssW / 2, view.cssH / 2, 1.15);
   if (e.key === '-') zoomAt(view.cssW / 2, view.cssH / 2, 1 / 1.15);
 });
@@ -441,6 +450,8 @@ function panKeys(dt) {
 const panel = document.getElementById('panel');
 panel.addEventListener('click', e => {
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
+  const who = e.target.closest && e.target.closest('[data-rid]');
+  if (who) { ui.selected = { kind: 'r', id: +who.dataset.rid }; renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setOvertime(b.id, !b.overtime);
@@ -460,6 +471,29 @@ function statusColor(key, alert) {
   if (key === 'status.no_worker' || key === 'status.waiting_input') return '#e0a95a';
   if (key === 'status.working' || key.startsWith('res.')) return '#81d9cf';
   return '#7d8c88';
+}
+
+// Le menu de population : qui fait quoi, qui n'a rien a faire.
+function renderPeople() {
+  const all = sim.s.residents.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const li = r => `<li><button class="link" data-rid="${r.id}">${esc(r.name)}</button> · ${esc(t(r.status, r.vars))}</li>`;
+  let html = `<h2>${esc(t('people.title', { n: all.length }))}</h2>`;
+  const beds = sim.beds(), sleepers = sim.sleepers();
+  html += `<p class="${beds < sleepers ? 'warn' : 'muted'}">${esc(t('people.beds', { beds, n: sleepers }))}</p>`;
+  for (const b of sim.s.buildings) {
+    const d = sim.def(b);
+    if (!d.worker) continue;
+    const w = all.filter(r => r.work === b.id);
+    html += `<small>${esc(t('building.' + b.type))}</small><ul>${w.length ? w.map(li).join('') : `<li class="warn">${esc(t('people.nobody'))}</li>`}</ul>`;
+  }
+  const groups = [
+    ['people.carriers', all.filter(r => r.job === 'hauler' && r.status !== 'res.idle')],
+    ['people.idle', all.filter(r => r.job === 'hauler' && r.status === 'res.idle')],
+    ['people.children', all.filter(r => r.job === 'child')]
+  ];
+  for (const [key, list] of groups) if (list.length) html += `<small>${esc(t(key, { n: list.length }))}</small><ul>${list.map(li).join('')}</ul>`;
+  html += `<p class="muted">${esc(t('people.help'))}</p>`;
+  return html;
 }
 
 function renderPanel() {
@@ -511,10 +545,12 @@ function renderPanel() {
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`;
+  } else if (sel && sel.kind === 'pop') {
+    html += renderPeople();
   } else if (sel && sel.kind === 'ruin' && sim.s.ruins[sel.id]) {
     html += `<h2>${esc(t('ruin.title'))}</h2><p>${esc(t('ruin.text'))}</p><p class="muted">${esc(t('ruin.help'))}</p>`;
   } else if (r) {
-    html += `<h2>${esc(r.name)}</h2><small>${esc(t('job.' + r.job))}</small>`;
+    html += `<h2>${esc(r.name)}</h2><small>${esc(t('job.' + r.job))} · ${esc(t('kind.' + r.kind + (r.child ? '_child' : '')))}</small>`;
     html += `<div class="status"><span class="dot" style="background:${statusColor(r.status)}"></span><span>${esc(t(r.status, r.vars))}</span></div>`;
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
     html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${Math.round(r.health)}</span></div>`;
@@ -552,6 +588,7 @@ function frame(now) {
   }
   if (ui.selected && ui.selected.kind === 'b' && !sim.byId.get(ui.selected.id)) ui.selected = null;
   if (ui.selected && ui.selected.kind === 'ruin' && !sim.s.ruins[ui.selected.id]) ui.selected = null;
+  document.getElementById('people').setAttribute('aria-pressed', String(!!ui.selected && ui.selected.kind === 'pop'));
   ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
   drawWorld(ctx, sim, view, ui, now);
   const c = sim.clock();
@@ -562,7 +599,8 @@ function frame(now) {
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
   }
   if ((sim.s.report || sim.s.over) && !reportShown) showReport();
-  document.getElementById('clock').textContent = t('clock', { day: c.day, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
+  const sea = sim.season();
+  document.getElementById('clock').textContent = t(sea.year > 1 ? 'clock_year' : 'clock', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
   canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
   if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); renderStock(); renderTrader(); }
   requestAnimationFrame(frame);

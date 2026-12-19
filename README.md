@@ -10,6 +10,8 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 
 **Étape 3 : le feu.** La forêt, le bois et la paille, des huttes à bâtir, dormir dehors, et le feu de la nuit 3. Wren devient bûcheronne.
 
+**Étape 4 : les saisons.** Printemps, été, automne, hiver ; le chauffage au bois ; les voyageurs (un voyageur seul, une famille d'opossums, deux hirondelles) ; les enfants ; le menu de population.
+
 ## Jouer
 
 - **1 Select** : cliquer un bâtiment ou un résident pour voir ce qu'il fait et pourquoi il attend.
@@ -39,6 +41,18 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **Les chantiers** : une hutte coûte 6 bois et 4 paille. Les porteurs livrent, puis tout le monde bâtit après 17 h. **Overtime** fait bâtir aussi le jour : −5 de santé par heure pour ceux qui aident, et ils arrêtent leur propre travail. Les autres bâtiments restent gratuits pour l'instant.
 - **Le feu** : la nuit 3, une seule fois, les 2 premières huttes brûlent. Il reste des cendres (on peut cliquer dessus) ; rebâtir dessus les efface. On soupçonne Muchu.
 - **Après le feu seulement** : le bouton de pesticide et la marchande taupe (l'acte 2 commence).
+
+### Étape 4 : les saisons
+
+- **Saisons** de 5 jours (une année = 20 jours). L'horloge affiche la saison ; le sol, les arbres et les champs changent de couleur.
+- **L'hiver** : les champs gèlent (« Frozen ground ») et les arbres ne repoussent pas. Chaque hutte brûle 1 bois par nuit l'an 1, 2 l'an 2, 3 l'an 3 ; sans bois, −10 de santé pour ceux qui y dorment. Dehors en hiver : −30.
+- **Les voyageurs** arrivent à l'aube, jamais l'hiver, seulement s'il y a des lits libres et assez de farine :
+  - un voyageur seul tous les 3 jours ;
+  - la famille d'opossums (2 adultes et un petit) dès l'été, quand 3 lits sont libres (le bilan dit qu'elle attend) ;
+  - 2 hirondelles le 2e jour du printemps, sans lit (elles nichent sous les toits) ; elles repartent le premier jour de l'hiver.
+- **Les enfants** jouent. La main peut les poser sur un poste : ils y travaillent à moitié vitesse, et Mortimer le note. Posés sur une hutte, ils retournent jouer.
+- **Villagers** (touche 5) : qui travaille où, les porteurs, ceux qui n'ont rien à faire, les enfants. Cliquer un nom le sélectionne.
+- Le champ pousse plus vite (15 s au lieu de 20) et le village commence avec 12 farines, sinon on ne passe pas le premier hiver.
 
 Les bulles au-dessus des bâtiments disent ce qui bloque : « Waiting for grain », « Full of flour: nobody is picking it up », « Nobody can reach the door ».
 

@@ -3,7 +3,7 @@
     "size": [3, 2], "door": [1, 2], "on": "land", "farm": true,
     "worker": "farmer",
     "output": { "grain": 6, "straw": 6 },
-    "recipe": { "in": {}, "out": { "grain": 1 }, "extra": { "straw": 1 }, "seconds": 20 },
+    "recipe": { "in": {}, "out": { "grain": 1 }, "extra": { "straw": 1 }, "seconds": 15 },
     "look": { "color": "#7d8f3a", "height": 6, "icon": "🌾" }
   },
   "granary": {

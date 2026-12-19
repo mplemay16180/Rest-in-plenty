@@ -51,5 +51,63 @@
   "fire": {
     "night": 3,
     "huts": 2
+  },
+  "seasons": {
+    "days": 5,
+    "names": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ]
+  },
+  "winter": {
+    "heatPerHutByYear": [
+      1,
+      2,
+      3
+    ],
+    "cold": 10,
+    "outside": 30
+  },
+  "travelers": {
+    "loneEveryDays": 3,
+    "lone": [
+      "Fennel",
+      "Hob",
+      "Tansy",
+      "Sorrel",
+      "Bramble",
+      "Clover",
+      "Rook",
+      "Wick",
+      "Nettle",
+      "Moss"
+    ],
+    "family": {
+      "fromSeason": 1,
+      "members": [
+        {
+          "name": "Opal"
+        },
+        {
+          "name": "Ozzie"
+        },
+        {
+          "name": "Pea",
+          "child": true
+        }
+      ]
+    },
+    "swallows": {
+      "arriveDay": 2,
+      "names": [
+        "Tilly",
+        "Dart"
+      ]
+    }
+  },
+  "child": {
+    "workSpeed": 0.5
   }
 }
