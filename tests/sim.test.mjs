@@ -6,7 +6,8 @@ import { Sim } from '../src/sim.js';
 
 const read = p => JSON.parse(readFileSync(new URL('../' + p, import.meta.url)));
 const defs = { buildings: read('data/buildings.json'), goods: read('data/goods.json'), rules: read('data/rules.json'), story: read('data/story.json') };
-const map = read('data/map.json');
+// les tests gardent la petite carte de 30 x 18 (leurs coordonnees en dependent)
+const map = read('tests/map-small.json');
 // les memes regles, sans voyageurs : pour les tests qui comptent les villageois
 const quiet = JSON.parse(JSON.stringify(defs));
 Object.assign(quiet.rules.travelers, { loneEveryDays: 1e9 });
@@ -770,4 +771,30 @@ test('les barils sont un moment du scenario : l aube de l annee 2', () => {
   toYear2(sim);
   assert.equal(sim.barrelsOpen(), true);
   assert.ok(sim.s.register.some(e => e.key === 'story.margin_barrels'));
+});
+
+test('la grande carte (60 x 36) est valide : obstacles, sol de depart, et la farine sort', () => {
+  const big = read('data/map.json');
+  const sim = Sim.newGame(defs, big);
+  assert.equal(sim.s.width, 60); assert.equal(sim.s.height, 36);
+  for (const [kind, x, y, w] of big.obstacles) for (let i = 0; i < w; i++) assert.equal(sim.terrain(x + i, y), '#', `${kind} en ${x + i},${y}`);
+  const [kind, x, y] = big.obstacles[0];
+  assert.equal(sim.canPlace('granary', x, y).reason, 'place.needs_land', `on ne bat pas sur ${kind}`);
+  assert.equal(sim.cost(x, y), Infinity, 'on ne marche pas dessus');
+  assert.equal(sim.groundAt(30, 18), 'grass'); assert.equal(sim.groundAt(0, 0), 'forest');
+  run(sim, 10 * 60 * 5);
+  assert.ok((sim.s.stats.flour || 0) > 2, 'le moulin produit de la farine');
+});
+
+test('peindre le sol : gratuit, tout de suite, 3 x 3 cases, et garde a la sauvegarde', () => {
+  const sim = Sim.newGame(defs, map);
+  const wood = sim.totalGoods('wood');
+  assert.ok(sim.paintGround(5, 5, 'dirt'));
+  for (let y = 4; y <= 6; y++) for (let x = 4; x <= 6; x++) assert.equal(sim.groundAt(x, y), 'dirt');
+  assert.equal(sim.groundAt(7, 5), 'forest');
+  assert.ok(!sim.paintGround(5, 5, 'lava'));
+  assert.equal(sim.totalGoods('wood'), wood);
+  assert.equal(Sim.load(defs, sim.save()).groundAt(5, 5), 'dirt');
+  const old = JSON.parse(sim.save()); delete old.ground; delete old.painted; // une vieille sauvegarde : tout en herbe
+  assert.equal(Sim.load(defs, JSON.stringify(old)).groundAt(5, 5), 'grass');
 });

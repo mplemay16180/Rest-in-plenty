@@ -6,6 +6,7 @@
 import { findPath } from './path.js';
 
 export const SAVE_VERSION = 4;
+export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
@@ -20,6 +21,7 @@ export class Sim {
     this.rules = defs.rules;
     this.story = defs.story || { cast: [], beats: [] };
     this.s = state;
+    this.look = 0; // compteur de changements du sol et des batiments (pas sauvegarde)
     this.rebuild();
   }
 
@@ -33,8 +35,18 @@ export class Sim {
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
       trees: {}, ruins: [], story: {}, register: [], dayMark: {}, madeYesterday: null, dug: {}, bodies: [],
-      entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
+      entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false, ground: {}, painted: {}, obstacles: (map.obstacles || []).map(o => o.slice())
     };
+    // les obstacles (rocher, epave, gouffre...) : des cases ou on ne bat ni ne marche
+    for (const [, ox, oy, ow] of map.obstacles || []) for (let x = ox; x < ox + ow; x++) {
+      if (s.terrain[oy] && s.terrain[oy][x] === '.') s.terrain[oy] = s.terrain[oy].slice(0, x) + '#' + s.terrain[oy].slice(x + 1);
+    }
+    // le sol de depart : des taches rondes (le reste est du sous-bois)
+    for (const [kind, cx, cy, rx, ry] of map.ground || []) {
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        if (x >= 0 && y >= 0 && x < map.width && y < map.height && ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) s.ground[x + ',' + y] = kind;
+      }
+    }
     const sim = new Sim(defs, s);
     const ids = map.buildings.map(b => {
       const r = sim.place(b.type, b.x, b.y);
@@ -93,6 +105,12 @@ export class Sim {
     if (s.bodies == null) s.bodies = []; // sauvegarde d'avant l'enterrement
     if (s.story == null) { s.story = {}; if (s.fired) s.story.fire = s.day; } // sauvegarde d'avant le scenario
     if (s.register == null) s.register = [];
+    if (s.painted == null) s.painted = {};
+    if (s.obstacles == null) s.obstacles = [];
+    if (s.ground == null) { // sauvegarde d'avant la peinture du sol : tout en herbe, comme avant
+      s.ground = {};
+      for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) s.ground[x + ',' + y] = 'grass';
+    }
     delete s.fired;
     delete s.flourMark; delete s.flourYesterday;
     const sim = new Sim(defs, s);
@@ -252,6 +270,19 @@ export class Sim {
     return true;
   }
 
+  // Peindre le sol (sous-bois, herbe, terre) : gratuit et tout de suite ; un pinceau de 3 x 3 cases.
+  // Ce qui est peint a le dernier mot, meme sur la terre battue qui se fait seule autour des batiments.
+  paintGround(x, y, kind) {
+    if (!GROUNDS.includes(kind)) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (this.inBounds(x + dx, y + dy)) this.s.painted[(x + dx) + ',' + (y + dy)] = kind;
+    }
+    this.look++;
+    return true;
+  }
+  // le sol d'une case, sans la terre autour des batiments (ca, c'est l'affichage qui l'ajoute)
+  groundAt(x, y) { const k = x + ',' + y; return this.s.painted[k] || this.s.ground[k] || 'forest'; }
+
   setTerrain(x, y, t) {
     const row = this.s.terrain[y];
     this.s.terrain[y] = row.slice(0, x) + t + row.slice(x + 1);
@@ -345,6 +376,7 @@ export class Sim {
 
   // Le terrain a change : on recalcule la grille et chacun recalculera son trajet.
   changed() {
+    this.look++; // l'affichage refait ses masques du sol
     this.rebuild();
     for (const r of this.s.residents) {
       r.route = null;

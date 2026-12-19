@@ -145,3 +145,13 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 
 - Les maisons des personnages (`look.homes` de la hutte : Marta, l'auberge-wagon des lièvres pour Juniper, Mortimer, Agatha, la roulotte de Muchu) et 4 huttes génériques (`look.variants`, choisies par numéro de bâtiment). Chaque entrée peut avoir son propre cadrage `{ sprite, anchor, width }`.
 - L'infirmerie (l'ambulance, entrée à gauche), le champ d'herbes (`look.herbsSprite`), la tombe fraîche et les arbres du souvenir (`art/memorials/` : un par personnage, sinon ruban, galets ou chandelle).
+
+## La vallée (art suite 3)
+
+- La carte fait **60 × 36** (4 fois l'ancienne). Les tests gardent l'ancienne petite carte dans `tests/map-small.json`, parce que leurs coordonnées en dépendent ; un test vérifie la grande carte.
+- **Sols** : sous-bois partout, herbe usée et terre battue par-dessus, aux bords ronds (masques flous, comme l'eau). La terre se fait seule autour des bâtiments. `data/map.json` > `ground` = taches de départ `[sol, cx, cy, rx, ry]`.
+- **Peinture du sol** (onglet Terrain, touches 8, 9, 0) : gratuite et tout de suite, pinceau de 3 × 3 cases, gardée dans `s.painted` ; ce qui est peint a le dernier mot.
+- **Chemins** : même rondeur que l'eau, en terre battue avec un rebord sombre.
+- **Obstacles** : `obstacles` = `[sorte, x, y, largeur]` ; leurs cases deviennent `#` (ni bâtir ni marcher). Images dans `art/obstacles/`.
+- **Cadre** : morceaux de `art/borders/` posés tout autour, hors de la zone de jeu.
+- Un bâtiment ne devient transparent que si un villageois est vraiment caché par les pixels de son image (et jamais pour quelqu'un qui dort).

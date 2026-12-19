@@ -8,6 +8,34 @@ export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
 
 const JOB_COLOR = { healer: '#d8d2c4', farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
+// Ou chaque batiment peint a ete pose (a l'image d'avant) et la carte de transparence de ses images :
+// un batiment ne devient transparent que si un villageois est VRAIMENT cache par les pixels de l'image.
+const drawnArt = new WeakMap();
+const alphaMaps = new Map();
+function opaqueAt(art, x, y) {
+  let m = alphaMaps.get(art.img);
+  if (!m) {
+    const w = 96, h = Math.max(1, Math.round(w * art.img.height / art.img.width));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(art.img, 0, 0, w, h);
+    m = { w, h, a: g.getImageData(0, 0, w, h).data };
+    alphaMaps.set(art.img, m);
+  }
+  let u = (x - art.x) / art.w;
+  const v = (y - art.y) / art.h;
+  if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+  if (art.flip) u = 1 - u;
+  return m.a[(Math.floor(v * m.h) * m.w + Math.floor(u * m.w)) * 4 + 3] > 200;
+}
+function hides(b, box, p) {
+  if (p.y >= box.base - 4) return false; // devant le batiment : rien a cacher
+  const art = drawnArt.get(b);
+  if (!art) return p.x > box.x && p.x < box.x + box.w && p.y > box.y; // la boite simple, sans image
+  return opaqueAt(art, p.x, p.y - 10) && opaqueAt(art, p.x, p.y - 30); // le corps ET la tete
+}
+// ceux qui dorment ou sont alites ne bougent pas : un batiment devant eux ne devient pas transparent pour eux
+const RESTING = new Set(['res.asleep', 'res.bedridden', 'res.dozing']);
 const PROBLEM = new Set(['status.dozing', 'status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
 // Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
@@ -20,7 +48,7 @@ function spriteOf(src) {
 }
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
-const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
+const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
 const TREES = { spruce: ['art/trees/spruce.png', 60] };
 // les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
 const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
@@ -56,8 +84,167 @@ function treeImage(kind, season) {
   return tinted.get(key);
 }
 const RUIN = { sprite: 'art/buildings/hut_ruins.png', anchor: [0.5, 0.893], width: 2.16 }; // les huttes brulees
-let scenery = { asphalt: [], decor: [] };
-export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [] }; }
+let scenery = { asphalt: [], decor: [], width: 0 };
+export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [], width: map.width }; }
+// le decor de la carte ne va qu'avec une partie sur la meme carte (une vieille sauvegarde de la petite carte n'en a pas)
+const sceneryOf = sim => sim.s.width === scenery.width ? scenery : { asphalt: [], decor: [] };
+
+// Les obstacles peints : point de pose (au sol) et largeur en cases (Placement_vallee.json de son art)
+const OBSTACLES = {
+  boulder: [0.4997, 0.9805, 1.5536], rocks: [0.5004, 0.9466, 2.0086], mound: [0.4955, 0.8546, 2.4074],
+  car: [0.4967, 0.9727, 2.1304], slab: [0.4932, 0.8701, 1.6011], pylon: [0.5023, 0.959, 2.357],
+  brambles: [0.5006, 0.9222, 2.0556], sinkhole: [0.4986, 0.8219, 1.6642], log: [0.5003, 0.8613, 3.0852], tyres: [0.4974, 0.9414, 2.2688]
+};
+// Le cadre de la vallee : des morceaux larges poses bout a bout autour de la carte (hors de la zone de jeu)
+const BORDER = { width: 9, anchor: 0.942 }; // largeur d'un morceau en cases
+const BORDER_SIDES = {
+  north: ['north', 'spruce', 'north', 'overpass', 'spruce', 'north'],
+  south: ['landfill', 'cars', 'dead', 'landfill', 'overpass', 'cars'],
+  side: ['spruce', 'spruce', 'spruce', 'dead', 'spruce', 'north']
+};
+function borderPieces(sim) {
+  const { width, height } = sim.s, out = [];
+  const step = BORDER.width * 0.78;
+  let i = 0;
+  for (let cx = -2; cx < width + 3; cx += step, i++) {
+    out.push({ kind: BORDER_SIDES.north[i % 6], cx, base: 0.35 * TH });
+    out.push({ kind: BORDER_SIDES.south[(i * 5 + 2) % 6], cx: cx + step / 2, base: (height + 2.2) * TH });
+  }
+  i = 0;
+  for (let y = -0.5; y < height + 2; y += 1.6, i++) {
+    out.push({ kind: BORDER_SIDES.side[i % 6], cx: -3.6 - (i % 2) * 0.8, base: (y + 1) * TH });
+    out.push({ kind: BORDER_SIDES.side[(i + 3) % 6], cx: width + 3.6 + (i % 2) * 0.8, base: (y + 1) * TH });
+  }
+  return out;
+}
+function drawBorderPiece(ctx, p) {
+  const img = spriteOf(`art/borders/${p.kind}.png`);
+  if (!img) return;
+  const w = BORDER.width * TW, h = w * img.height / img.width;
+  ctx.drawImage(img, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h);
+}
+function drawObstacle(ctx, o) {
+  const [kind, x, y, w] = o, spec = OBSTACLES[kind];
+  const img = spec && spriteOf(`art/obstacles/${kind}.png`);
+  const cx = (x + w / 2) * TW, cy = (y + 1) * TH - 5;
+  if (!img) { ctx.fillStyle = '#55514a'; ctx.beginPath(); ctx.ellipse(cx, cy - 8, w * TW * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill(); return; }
+  const sw = spec[2] * TW, sh = sw * img.height / img.width;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.beginPath(); ctx.ellipse(cx, cy, sw * 0.4, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(img, cx - spec[0] * sw, cy - spec[1] * sh, sw, sh);
+}
+
+// Le sol peint : sous-bois partout, herbe et terre par-dessus, aux bords ronds (masques flous, comme la berge).
+// La terre battue se fait seule autour des batiments ; ce que le joueur a peint a le dernier mot.
+// Tout est peint une fois dans une grande image, refaite seulement quand le sol ou les batiments changent.
+const GROUND_SCALE = 4, GROUND_PAD = 2;
+const GROUND_LAYERS = [['grass', 9, 0.42], ['dirt', 6, 0.47]]; // sol, flou en px (masque), seuil
+const PATH_LAYER = [3, 0.46]; // les chemins : moins flous, pour garder leur largeur
+let groundCache = null;
+function autoDirt(sim) {
+  const near = new Set();
+  for (const b of sim.s.buildings) {
+    const d = sim.def(b);
+    if (d.walkable || d.farm || b.type === 'memorial') continue;
+    const [w, h] = d.size;
+    for (let y = b.y - 1; y <= b.y + h; y++) for (let x = b.x - 1; x <= b.x + w; x++) near.add(x + ',' + y);
+    const door = sim.doorOf(b);
+    if (door) near.add(door[0] + ',' + (door[1] + 1));
+  }
+  return near;
+}
+// un masque doux : les cases choisies en blanc, floutees, coupees a un seuil qui ondule avec le bruit
+function softMask(sim, keep, blur, cut, lump) {
+  const { width, height } = sim.s;
+  const W = Math.ceil((width + 2 * GROUND_PAD) * TW / GROUND_SCALE), H = Math.ceil((height + 2 * GROUND_PAD) * TH / GROUND_SCALE);
+  const tw = TW / GROUND_SCALE, th = TH / GROUND_SCALE;
+  const tiles = document.createElement('canvas'); tiles.width = W; tiles.height = H;
+  const t = tiles.getContext('2d');
+  t.fillStyle = '#fff';
+  let any = false;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (!keep(x, y)) continue;
+    any = true;
+    // au bord de la carte, le sol continue hors champ
+    const ex0 = x === 0 ? -GROUND_PAD : x, ex1 = x === width - 1 ? width + GROUND_PAD : x + 1;
+    const ey0 = y === 0 ? -GROUND_PAD : y, ey1 = y === height - 1 ? height + GROUND_PAD : y + 1;
+    t.fillRect((ex0 + GROUND_PAD) * tw, (ey0 + GROUND_PAD) * th, (ex1 - ex0) * tw, (ey1 - ey0) * th);
+  }
+  if (!any) return null;
+  const mask = document.createElement('canvas'); mask.width = W; mask.height = H;
+  const mg = mask.getContext('2d', { willReadFrequently: true });
+  mg.filter = `blur(${blur}px)`; mg.drawImage(tiles, 0, 0); mg.filter = 'none';
+  const data = mg.getImageData(0, 0, W, H), p = data.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const v = p[i + 3] / 255, jitter = (lump[i + 3] / 255 - 0.5) * 0.34;
+    const a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.12 + 0.5));
+    p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
+  }
+  mg.putImageData(data, 0, 0);
+  return mask;
+}
+// un bruit grossier (graine fixe), le meme pour tout le sol, pour que les bords ondulent
+let lumpCache = null;
+function lumpNoise(sim) {
+  const W = Math.ceil((sim.s.width + 2 * GROUND_PAD) * TW / GROUND_SCALE), H = Math.ceil((sim.s.height + 2 * GROUND_PAD) * TH / GROUND_SCALE);
+  if (lumpCache && lumpCache.W === W && lumpCache.H === H) return lumpCache.data;
+  const cw = Math.ceil(W / 6), ch = Math.ceil(H / 6);
+  const coarse = document.createElement('canvas'); coarse.width = cw; coarse.height = ch;
+  const cg = coarse.getContext('2d'), craw = cg.createImageData(cw, ch);
+  for (let i = 0; i < cw * ch; i++) craw.data[i * 4 + 3] = Math.floor(hash(i % cw + 17, Math.floor(i / cw) * 11 + 3) * 255);
+  cg.putImageData(craw, 0, 0);
+  const big = document.createElement('canvas'); big.width = W; big.height = H;
+  const bg = big.getContext('2d', { willReadFrequently: true });
+  bg.filter = 'blur(2px)'; bg.drawImage(coarse, 0, 0, W, H);
+  lumpCache = { W, H, data: bg.getImageData(0, 0, W, H).data };
+  return lumpCache.data;
+}
+// une texture, gardee seulement dans la forme du masque, posee sur l'image g
+function paintMasked(g, pattern, mask) {
+  const layer = document.createElement('canvas'); layer.width = g.canvas.width; layer.height = g.canvas.height;
+  const lg = layer.getContext('2d');
+  lg.fillStyle = pattern; lg.fillRect(0, 0, layer.width, layer.height);
+  lg.globalCompositeOperation = 'destination-in';
+  lg.imageSmoothingEnabled = true;
+  lg.drawImage(mask, 0, 0, layer.width, layer.height);
+  g.drawImage(layer, 0, 0);
+}
+function groundImage(ctx, sim) {
+  const pats = { forest: patternOf(ctx, 'forest'), grass: patternOf(ctx, 'grass'), dirt: patternOf(ctx, 'dirt') };
+  if (!pats.forest || !pats.grass || !pats.dirt) return null;
+  const { width, height } = sim.s;
+  const key = sim.look + ':' + width + 'x' + height;
+  if (groundCache && groundCache.key === key && groundCache.sim === sim) return groundCache;
+  const near = autoDirt(sim), lump = lumpNoise(sim);
+  const kindAt = (x, y) => {
+    const k = x + ',' + y;
+    return sim.s.painted[k] || (near.has(k) ? 'dirt' : sim.s.ground[k] || 'forest');
+  };
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = (width + 2 * GROUND_PAD) * TW; c.height = (height + 2 * GROUND_PAD) * TH;
+    return c;
+  };
+  const img = make(), g = img.getContext('2d');
+  g.fillStyle = pats.forest; g.fillRect(0, 0, img.width, img.height);
+  GROUND_LAYERS.forEach(([name, blur, cut], li) => {
+    const higher = GROUND_LAYERS.slice(li).map(l => l[0]); // la terre compte aussi dans le masque de l'herbe : pas de trou entre les deux
+    const mask = softMask(sim, (x, y) => higher.includes(kindAt(x, y)), blur, cut, lump);
+    if (mask) paintMasked(g, pats[name], mask);
+  });
+  // les chemins : meme rondeur que l'eau, dans une image a part (ils passent par-dessus l'asphalte)
+  const paths = make();
+  // un rebord sombre un peu plus large, puis la terre battue : le chemin se lit meme sur la terre
+  const onPath = (x, y) => sim.hasPath(x, y);
+  const rim = softMask(sim, onPath, PATH_LAYER[0], PATH_LAYER[1] - 0.16, lump), pmask = rim && softMask(sim, onPath, ...PATH_LAYER, lump);
+  if (pmask) {
+    const pg = paths.getContext('2d');
+    paintMasked(pg, 'rgba(58, 40, 22, 0.45)', rim);
+    paintMasked(pg, pats.dirt, pmask);
+  }
+  groundCache = { key, sim, img, paths, hasPaths: !!pmask };
+  return groundCache;
+}
 
 export function buildingBox(sim, b) {
   const d = sim.def(b);
@@ -141,19 +328,35 @@ function shoreMasks(sim) {
 }
 
 // une couche : on peint la couleur ou la texture, puis on ne garde que la forme du masque
-function shoreLayer(ctx, sh, mask, paint) {
+function shoreLayer(ctx, sh, mask, paint, r = null) {
   const L = sh.layer, g = L.getContext('2d');
+  // r : le morceau a refaire (coordonnees de la couche) ; sans r, toute la couche
+  const { x, y, w, h } = r || { x: 0, y: 0, w: L.width, h: L.height };
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
   g.globalCompositeOperation = 'source-over';
-  g.clearRect(0, 0, L.width, L.height);
+  g.clearRect(x, y, w, h);
   g.save(); g.translate(SHORE_PAD * TW, SHORE_PAD * TH); paint(g); g.restore();
   g.globalCompositeOperation = 'destination-in';
   g.imageSmoothingEnabled = true;
-  g.drawImage(mask, 0, 0, L.width, L.height);
-  g.globalCompositeOperation = 'source-over';
-  ctx.drawImage(L, -SHORE_PAD * TW, -SHORE_PAD * TH);
+  const k = mask.width / L.width;
+  g.drawImage(mask, x * k, y * k, w * k, h * k, x, y, w, h);
+  g.restore();
+  ctx.drawImage(L, x, y, w, h, x - SHORE_PAD * TW, y - SHORE_PAD * TH, w, h);
 }
 
-function drawShore(ctx, sim, waterAll, time) {
+// le morceau visible d'une image de la taille de la carte (avec sa marge), en coordonnees de l'image
+function visibleRect(img, view, padX, padY) {
+  const x = Math.max(0, Math.floor(view.camX + padX)), y = Math.max(0, Math.floor(view.camY + padY));
+  const w = Math.min(img.width - x, Math.ceil(view.cssW / view.zoom) + 2), h = Math.min(img.height - y, Math.ceil(view.cssH / view.zoom) + 2);
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+function blitVisible(ctx, img, view, padX, padY) {
+  const r = visibleRect(img, view, padX, padY);
+  if (r) ctx.drawImage(img, r.x, r.y, r.w, r.h, r.x - padX, r.y - padY, r.w, r.h);
+}
+
+function drawShore(ctx, sim, waterAll, time, view) {
   const sh = shoreMasks(sim), { width, height } = sim.s;
   const all = g => g.fillRect(-SHORE_PAD * TW, -SHORE_PAD * TH, (width + 2 * SHORE_PAD) * TW, (height + 2 * SHORE_PAD) * TH);
   if (!sh.still && patternOf(ctx, 'sand')) { // la berge et le sable ne bougent pas : peints une fois, sa texture chargee
@@ -165,8 +368,10 @@ function drawShore(ctx, sim, waterAll, time) {
   }
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
-  if (sh.still) ctx.drawImage(sh.still, -SHORE_PAD * TW, -SHORE_PAD * TH);
-  drawWater(ctx, sh, all, sim, waterAll, time, width, height);
+  const P = [SHORE_PAD * TW, SHORE_PAD * TH], vr = visibleRect(sh.layer, view, ...P);
+  if (!vr) { ctx.restore(); return; }
+  if (sh.still) blitVisible(ctx, sh.still, view, ...P);
+  drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr);
   if (!sh.over) { // par-dessus l'eau, fixe : le fond plus sombre au milieu et l'ecume des rives
     sh.over = document.createElement('canvas');
     sh.over.width = sh.layer.width; sh.over.height = sh.layer.height;
@@ -176,7 +381,7 @@ function drawShore(ctx, sim, waterAll, time) {
     shoreLayer(o, sh, sh.masks.foam, g => { g.fillStyle = 'rgba(232, 244, 238, 0.6)'; all(g); });
   }
   ctx.globalAlpha = 0.85 + 0.15 * Math.sin(time / 700); // l'ecume respire un peu
-  ctx.drawImage(sh.over, -SHORE_PAD * TW, -SHORE_PAD * TH);
+  blitVisible(ctx, sh.over, view, ...P);
   ctx.globalAlpha = 1;
   drawGlints(ctx, sim, time, width, height);
   drawRocks(ctx, sim, sh);
@@ -248,7 +453,7 @@ function drawRocks(ctx, sim, sh) {
   }
 }
 
-function drawWater(ctx, sh, all, sim, waterAll, time, width, height) {
+function drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr) {
   // l'eau qui coule, et qui vire au vert jaunatre quand elle est polluee
   shoreLayer(ctx, sh, sh.masks.water, g => {
     waterAll.setTransform(new DOMMatrix().translate(0, (time / 40) % 256).scale(0.5)); // le courant descend
@@ -259,7 +464,7 @@ function drawWater(ctx, sh, all, sim, waterAll, time, width, height) {
       if (dirt > 0.02) { g.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; g.fillRect(x * TW - 4, y * TH - 4, TW + 8, TH + 8); }
     }
     g.filter = 'none';
-  });
+  }, vr);
 }
 
 // des bouts de vieille route humaine sous la mousse, et sous les cendres du feu (sous l'eau et le sable)
@@ -269,7 +474,7 @@ function drawAsphalt(ctx, sim) {
   ctx.fillStyle = asphalt;
   const blob = (cx, cy, rx, ry) => { ctx.beginPath(); ctx.ellipse(cx * TW, cy * TH, rx * TW, ry * TH, 0, 0, Math.PI * 2); ctx.fill(); };
   ctx.globalAlpha = 0.75;
-  for (const [cx, cy, rx, ry] of scenery.asphalt) blob(cx, cy, rx, ry);
+  for (const [cx, cy, rx, ry] of sceneryOf(sim).asphalt) blob(cx, cy, rx, ry);
   for (const r of sim.s.ruins) blob(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.75, r.h * 0.75);
   ctx.globalAlpha = 1;
 }
@@ -283,13 +488,25 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const x0 = Math.max(0, Math.floor(view.camX / TW) - 1), y0 = Math.max(0, Math.floor(view.camY / TH) - 1);
   const x1 = Math.min(width - 1, Math.ceil((view.camX + view.cssW / view.zoom) / TW) + 1);
   const y1 = Math.min(height - 1, Math.ceil((view.camY + view.cssH / view.zoom) / TH) + 3);
-  // le pre et l'eau peints : remplis d'un seul coup, sinon de fines lignes apparaissent entre les cases
-  const meadowAll = patternOf(ctx, 'meadow'), waterAll = patternOf(ctx, 'water');
-  if (meadowAll && waterAll) {
-    ctx.fillStyle = meadowAll;
-    ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
+  // hors de la vallee : du sous-bois dans l'ombre, sous le cadre
+  const forestAll = patternOf(ctx, 'forest');
+  const outside = view.camX < 0 || view.camY < 0 || view.camX + view.cssW / view.zoom > width * TW || view.camY + view.cssH / view.zoom > height * TH;
+  if (forestAll && outside) {
+    ctx.fillStyle = forestAll;
+    ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
+    ctx.fillStyle = 'rgba(8, 12, 10, 0.45)';
+    ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
+  }
+  // le sol et l'eau peints : poses d'un seul coup, sinon de fines lignes apparaissent entre les cases
+  const groundAll = groundImage(ctx, sim), waterAll = patternOf(ctx, 'water');
+  const meadowAll = groundAll; // le sol peint est pret (sinon : les cases de couleur)
+  if (groundAll && waterAll) {
+    // seulement le morceau visible de la grande image (la poser en entier a chaque image est lent)
+    const vis = img => blitVisible(ctx, img, view, GROUND_PAD * TW, GROUND_PAD * TH);
+    vis(groundAll.img);
     drawAsphalt(ctx, sim);
-    drawShore(ctx, sim, waterAll, time);
+    if (groundAll.hasPaths) vis(groundAll.paths);
+    drawShore(ctx, sim, waterAll, time, view);
   }
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
@@ -318,7 +535,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
 
   // les chemins de terre, par-dessus
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, hash(x, y));
+  if (!groundAll) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, hash(x, y));
 
   // la saison teinte le sol : herbe seche l'ete, rousse l'automne, neige l'hiver
   const season = sim.season().index;
@@ -380,7 +597,14 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k) });
   }
-  for (const [kind, x, y] of scenery.decor) {
+  for (const o of sim.s.obstacles || []) {
+    if (o[1] + o[3] < x0 - 2 || o[1] > x1 + 2 || o[2] < y0 || o[2] > y1 + 2) continue;
+    items.push({ base: (o[2] + 1) * TH - 3, obstacle: o });
+  }
+  const vx0 = view.camX - BORDER.width * TW, vx1 = view.camX + view.cssW / view.zoom + BORDER.width * TW;
+  const vy0 = view.camY, vy1 = view.camY + view.cssH / view.zoom + 5 * TH;
+  for (const p of borderPieces(sim)) if (p.cx * TW > vx0 && p.cx * TW < vx1 && p.base > vy0 && p.base < vy1) items.push({ base: p.base, border: p });
+  for (const [kind, x, y] of sceneryOf(sim).decor) {
     if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
     items.push({ base: (y + 1) * TH - 2, decor: kind, at: [x, y] });
   }
@@ -392,7 +616,9 @@ export function drawWorld(ctx, sim, view, ui, time) {
   items.sort((a, b) => a.base - b.base);
   const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   for (const it of items) {
-    if (it.decor) {
+    if (it.border) drawBorderPiece(ctx, it.border);
+    else if (it.obstacle) drawObstacle(ctx, it.obstacle);
+    else if (it.decor) {
       const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);
       ctx.globalAlpha = hidden ? 0.5 : 1;
       drawSpriteTree(ctx, it.decor, it.at[0], it.at[1], season);
@@ -405,7 +631,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     } else if (it.b) {
       const box = buildingBox(sim, it.b);
       // transparence quand un resident marche derriere
-      const hidden = box.H > 10 && residentPts.some(p => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.base - 4);
+      const hidden = box.H > 10 && residentPts.some(p => !RESTING.has(p.r.status) && hides(it.b, box, p));
       const ghosted = ui.moving === it.b.id;
       ctx.globalAlpha = ghosted ? 0.25 : hidden ? 0.45 : 1;
       drawBuilding(ctx, sim, it.b, time);
@@ -460,6 +686,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
     ctx.strokeStyle = ui.tool === 'path' ? 'rgba(248, 181, 121, 0.9)' : 'rgba(224, 112, 90, 0.9)';
     ctx.lineWidth = 2 / view.zoom;
     ctx.strokeRect(hx * TW + 1, hy * TH + 1, TW - 2, TH - 2);
+  }
+  if (ui.hoverTile && ['forest', 'grass', 'dirt'].includes(ui.tool)) { // le pinceau du sol : 3 x 3 cases
+    const [hx, hy] = ui.hoverTile;
+    ctx.strokeStyle = 'rgba(240, 230, 200, 0.85)';
+    ctx.lineWidth = 2 / view.zoom;
+    ctx.beginPath(); ctx.ellipse((hx + 0.5) * TW, (hy + 0.5) * TH, 1.5 * TW, 1.5 * TH, 0, 0, Math.PI * 2); ctx.stroke();
   }
 }
 
@@ -537,6 +769,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     if (flip) ctx.scale(-1, 1);
     ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
     ctx.restore();
+    drawnArt.set(b, { img, x: px - ax * sw, y: py - ay * sh, w: sw, h: sh, flip });
     if (d.farm) drawFieldState(ctx, sim, b, x, top, W, D, time);
     if (b.crop === 'herbs' && !herbs) { // en attendant l'image du champ d'herbes : des rangs verts et des fleurs mauves
       ctx.fillStyle = 'rgba(70, 120, 60, 0.55)'; ctx.fillRect(x + 6, top + 6, W - 12, D - 12);

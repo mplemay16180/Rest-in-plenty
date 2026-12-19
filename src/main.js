@@ -1,6 +1,6 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND } from './sim.js';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js';
 import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js';
 import { loadText, t, pick as pickText, list as textList } from './text.js';
 const sayLines = name => textList('say.' + name);
@@ -74,7 +74,9 @@ for (const type of Object.keys(buildings)) {
   buildBox.append(b);
 }
 // les outils de terrain vont dans l'onglet Terrain, avec un morceau de sol comme image
-const TERRAIN_TOOLS = [['path', '3', 'art/ground/ochre.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'], ['dig', '6', 'art/ground/water.jpg', ''], ['fill', '7', 'art/ground/meadow.jpg', '']];
+// puis les sols a peindre (gratuits et tout de suite), sur les touches 8, 9, 0
+const TERRAIN_TOOLS = [['path', '3', 'art/ground/dirt.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'], ['dig', '6', 'art/ground/water.jpg', ''], ['fill', '7', 'art/ground/grass.jpg', ''],
+  ['forest', '8', 'art/ground/forest.jpg', ''], ['grass', '9', 'art/ground/grass.jpg', ''], ['dirt', '0', 'art/ground/dirt.jpg', '']];
 for (const [tool, key, ground, mark] of TERRAIN_TOOLS.slice().reverse()) {
   const b = document.createElement('button');
   b.dataset.tool = tool; b.dataset.tab = 'terrain'; b.title = t('tool.' + tool) + ' (' + key + ')';
@@ -89,7 +91,7 @@ function showTab(tab) {
 }
 document.getElementById('buildTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 showTab('buildings');
-const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill']);
+const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill', ...GROUNDS]);
 // glisser un batiment du menu jusqu'a la carte : on le pose au relachement
 let buildDrag = null; // { sx, sy, moved }
 buildBox.addEventListener('pointerdown', e => {
@@ -391,12 +393,16 @@ function resize() {
   canvas.height = Math.round(view.cssH * view.dpr);
 }
 function centerCamera() {
-  const mw = sim.s.width * TW, mh = sim.s.height * TH;
+  // on regarde le village (le milieu de ses batiments), pas toute la vallee
+  const bs = sim.s.buildings;
+  const cx = bs.length ? (Math.min(...bs.map(b => b.x)) + Math.max(...bs.map(b => b.x)) + 2) / 2 : sim.s.width / 2;
+  const cy = bs.length ? (Math.min(...bs.map(b => b.y)) + Math.max(...bs.map(b => b.y)) + 2) / 2 : sim.s.height / 2;
+  const mw = Math.min(sim.s.width, 32) * TW, mh = Math.min(sim.s.height, 20) * TH;
   // la zone libre entre la barre d'outils (gauche) et le panneau (droite)
   const left = 226, right = 310;
   view.zoom = Math.max(0.6, Math.min(1.4, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
-  view.camX = mw / 2 - (left + (view.cssW - left - right) / 2) / view.zoom;
-  view.camY = mh / 2 - view.cssH / 2 / view.zoom - 10;
+  view.camX = cx * TW - (left + (view.cssW - left - right) / 2) / view.zoom;
+  view.camY = cy * TH - view.cssH / 2 / view.zoom - 10;
 }
 function zoomAt(sx, sy, factor) {
   const z = Math.max(0.5, Math.min(2.5, view.zoom * factor));
@@ -615,6 +621,7 @@ function paint(e) {
 // une case peinte : chemin, effacement, ou petit chantier pour creuser / remblayer
 function paintTile(x, y, first) {
   if (!sim.inBounds(x, y)) return;
+  if (GROUNDS.includes(ui.tool)) return sim.paintGround(x, y, ui.tool);
   if (ui.tool === 'path') return sim.setPath(x, y, true);
   if (ui.tool === 'erase') { if (!sim.cancelEarthwork(x, y)) sim.setPath(x, y, false); return; }
   const res = sim.build(ui.tool, x, y);
@@ -637,6 +644,9 @@ addEventListener('keydown', e => {
   if (e.key === '4') setTool('erase');
   if (e.key === '6') setTool('dig');
   if (e.key === '7') setTool('fill');
+  if (e.key === '8') setTool('forest');
+  if (e.key === '9') setTool('grass');
+  if (e.key === '0') setTool('dirt');
   if (e.key === '5') document.getElementById('people').click();
   if (e.key === 'm' || e.key === 'M') soundBtn.click(); // couper la musique, meme pendant le bilan
   // raccourci de test cache : Maj+Y saute au printemps de l'an 2 (les barils)

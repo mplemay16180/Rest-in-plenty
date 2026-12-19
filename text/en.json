@@ -332,5 +332,11 @@
   "memory.agatha.title": "In memory of Agatha's teacher",
   "memory.agatha.note": "Herbalist. Taught A. every plant on the hill, and which ones never to pick. Note in margin: A. leaves dried herbs here. They are always the right ones.",
   "memory.barnaby.title": "In memory of Barnaby's father",
-  "memory.barnaby.note": "Scavenger. Brought home keys to doors that no longer exist. Note in margin: Barnaby hangs a new one every spring. The tree is getting heavy."
+  "memory.barnaby.note": "Scavenger. Brought home keys to doors that no longer exist. Note in margin: Barnaby hangs a new one every spring. The tree is getting heavy.",
+  "tool.forest": "Forest floor",
+  "tool.grass": "Grass",
+  "tool.dirt": "Dirt",
+  "tool.forest.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
+  "tool.grass.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
+  "tool.dirt.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks."
 }
