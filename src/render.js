@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191756';
+import { t } from './text.js?v=202612191759';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -156,6 +156,8 @@ const DECOR_TONES = [null, 'brightness(0.85) saturate(0.9)', 'hue-rotate(-10deg)
 const BORDER_TONES = [null, 'hue-rotate(-8deg) saturate(1.05) brightness(0.95)', 'hue-rotate(28deg) saturate(0.75) brightness(0.86)', 'saturate(0.45) sepia(0.2) brightness(1.06)', 'brightness(0.74) saturate(1.1)', 'hue-rotate(30deg) saturate(0.9) brightness(0.92)'];
 // teintes des obstacles : tel quel, plus chaud, plus froid et sombre, delave et moussu
 const OBSTACLE_TONES = [null, 'sepia(0.3) saturate(1.2) brightness(1.06)', 'hue-rotate(22deg) saturate(0.75) brightness(0.8)', 'saturate(0.45) brightness(0.98) hue-rotate(-14deg)', 'brightness(0.78) saturate(1.1)'];
+// (sa demande, 2026-12-19) les images sont 1,25 fois plus grosses qu'avant sur les memes cases ; la foret 1,1 seulement
+const ART = 1.25, FOREST = 1.1;
 function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
   // (sa demande) comme les arbres : chaque obstacle a sa taille (0,8 a 1,2) et sa teinte, tirees de sa place
@@ -164,7 +166,7 @@ function drawObstacle(ctx, o) {
   const size = 0.8 + 0.4 * hash(y * 7 + 3, x * 5 + 9);
   const cx = (x + w / 2) * TW, cy = (y + 1) * TH - 5;
   if (!img) { ctx.fillStyle = '#55514a'; ctx.beginPath(); ctx.ellipse(cx, cy - 8, w * TW * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill(); return; }
-  const sw = spec[2] * TW * size, sh = sw * img.height / img.width;
+  const sw = spec[2] * TW * size * ART, sh = sw * img.height / img.width;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.beginPath(); ctx.ellipse(cx, cy, sw * 0.4, 7, 0, 0, Math.PI * 2); ctx.fill();
   drawFlip(ctx, img, cx - spec[0] * sw, cy - spec[1] * sh, sw, sh, hash(x * 3 + 1, y * 9 + 4) < 0.5);
@@ -667,7 +669,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   for (const r of sim.s.ruins) {
     const px = r.x * TW, py = r.y * TH, W = r.w * TW, D = r.h * TH;
     if (ruinImg) { // la hutte brulee peinte, posee comme la hutte ; la fumee monte encore
-      const sw = RUIN.width * TW, sh = sw * ruinImg.height / ruinImg.width;
+      const sw = RUIN.width * TW * ART, sh = sw * ruinImg.height / ruinImg.width;
       ctx.drawImage(ruinImg, px + W / 2 - RUIN.anchor[0] * sw, py + D - RUIN.anchor[1] * sh, sw, sh);
       const k = (time / 2400 + r.x * 0.1) % 1;
       ctx.fillStyle = `rgba(150, 150, 150, ${0.25 * (1 - k)})`;
@@ -748,7 +750,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
       ctx.globalAlpha = hidden ? 0.5 : 1;
       // (sa demande) les arbres de decor varient aussi : taille et teinte tirees de leur place (le miroir est deja la)
       const [dx, dy] = it.at, tn = DECOR_TONES[Math.floor(hash(dx * 9 + 4, dy * 7 + 1) * DECOR_TONES.length)];
-      drawSpriteTree(ctx, it.decor, dx, dy, season, 0.85 + 0.3 * hash(dy * 3 + 8, dx * 11 + 2), tn);
+      drawSpriteTree(ctx, it.decor, dx, dy, season, (0.85 + 0.3 * hash(dy * 3 + 8, dx * 11 + 2)) * ART, tn);
       ctx.globalAlpha = 1;
     } else if (it.tree) {
       const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
@@ -866,7 +868,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   if (b.burnt && b.site && !tint) { // la maison brulee, noircie, avec la barre de la reparation
     const ruin = spriteOf(RUIN.sprite);
     if (ruin) {
-      const sw = RUIN.width * TW, sh = sw * ruin.height / ruin.width;
+      const sw = RUIN.width * TW * ART, sh = sw * ruin.height / ruin.width;
       ctx.drawImage(ruin, x + W / 2 - RUIN.anchor[0] * sw, top + D - RUIN.anchor[1] * sh, sw, sh);
       const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
       ctx.fillStyle = 'rgba(14, 20, 22, 0.8)'; ctx.fillRect(x + 8, top + D + 2, W - 16, 5);
@@ -884,7 +886,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const img = !tint && !b.site && spriteOf(art.sprite);
   if (img) {
     const [ax, ay] = art.anchor || d.look.anchor || [0.5, 1];
-    const sw = (art.width || d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
+    const sw = (art.width || d.look.width || 1.4 * w) * TW * ART, sh = sw * img.height / img.width;
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
       // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
@@ -952,7 +954,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const siteImg = b.site && !tint && d.look.siteSprite && spriteOf(d.look.siteSprite);
   if (siteImg) { // le chantier peint, et une barre qui montre le travail fait
     const [ax, ay] = d.look.siteAnchor || [0.5, 1];
-    const sw = (d.look.width || 1.4 * w) * TW, sh = sw * siteImg.height / siteImg.width;
+    const sw = (d.look.width || 1.4 * w) * TW * ART, sh = sw * siteImg.height / siteImg.width;
     ctx.drawImage(siteImg, x + W / 2 - ax * sw, top + D - ay * sh, sw, sh);
     const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
     ctx.fillStyle = 'rgba(14, 20, 22, 0.8)'; ctx.fillRect(x + 8, top + D + 2, W - 16, 5);
@@ -1044,7 +1046,7 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
   const put = (src, ax, ay, wTiles) => {
     const img = spriteOf(src);
     if (!img) return false;
-    const w = wTiles * TW, h = w * img.height / img.width;
+    const w = wTiles * TW * ART, h = w * img.height / img.width;
     ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
     return true;
   };
@@ -1063,7 +1065,7 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
   ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
   if (spec && put(`art/memorials/${name}.png`, spec[0], spec[1], spec[2])) return;
   const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
-  if (img) { const w = 84, h = w * img.height / img.width; ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h); }
+  if (img) { const w = 84 * ART, h = w * img.height / img.width; ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h); }
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
@@ -1124,14 +1126,14 @@ function drawForestTree(ctx, x, y, season, edge, around = 4) {
     return true;
   };
   let ok;
-  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick) * young, ...LEAFY[sp][1]);
-  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young, ...LEAFY[sp][1]);
-  else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young);
+  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick) * young * FOREST, ...LEAFY[sp][1]);
+  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young * FOREST, ...LEAFY[sp][1]);
+  else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young * FOREST);
   // un buisson devant les arbres de lisiere (plus souvent dans le motif aere)
   if (ok && edge && hash(x * 7 + 11, y * 3 + 9) < (dense ? 0.3 : 0.6)) {
     const b = filtered(`art/trees/maple_${LEAFY_SEASON[season]}.png`, FADED.bush, 0.55);
     if (b) {
-      const w = 34 + 18 * hash(x + 3, y + 8), h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
+      const w = (34 + 18 * hash(x + 3, y + 8)) * FOREST, h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
       ctx.drawImage(b, bx - w / 2, by - h * 0.95, w, h);
     }
   }
@@ -1172,7 +1174,7 @@ function drawResident(ctx, sim, r, p, ui, time) {
 // Les villageois peints : un personnage par nom connu, sinon selon l'espece.
 const CAST = new Set(['marta', 'muchu', 'barnaby', 'pip', 'mortimer', 'juniper', 'agatha', 'mole']);
 const WALK = ['walkA', 'idle', 'walkB', 'idle']; // 200 ms par pose
-const LOOK_H = 42; // hauteur de la case du personnage, en px
+const LOOK_H = Math.round(42 * 1.25); // hauteur de la case du personnage, en px
 function lookOf(r) {
   const name = (r.name || '').toLowerCase();
   if (CAST.has(name)) return name;
