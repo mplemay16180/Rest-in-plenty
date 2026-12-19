@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191858';
+import { findPath } from './path.js?v=202612191902';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -60,6 +60,7 @@ export class Sim {
       if (!r.ok) throw new Error(`Carte invalide : ${b.type} en ${b.x},${b.y} (${r.reason})`);
       if (b.inv) Object.assign(sim.byId.get(r.id).inv, b.inv); // provisions de depart
       if (b.owner) sim.byId.get(r.id).owner = b.owner; // la maison d'un personnage
+      if (b.crop === 'herbs') sim.byId.get(r.id).crop = 'herbs'; // un champ d'herbes des le depart (pour l'infirmerie)
       if (b.tree) Object.assign(sim.byId.get(r.id), { tree: b.tree, past: true }); // l'arbre d'un proche mort avant l'histoire
       return r.id;
     });

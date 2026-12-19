@@ -783,6 +783,7 @@ test('la carte de depart (sa map 16, 72 x 72) est valide : obstacles, sol de dep
   assert.equal(sim.canPlace('granary', x, y).reason, 'place.needs_land', `on ne bat pas sur ${kind}`);
   assert.equal(sim.cost(x, y), Infinity, 'on ne marche pas dessus');
   assert.equal(sim.groundAt(36, 35), 'dirt', 'la place du puits');
+  assert.ok(sim.s.buildings.some(b => b.type === 'field' && b.crop === 'herbs'), 'le champ d\'herbes de la carte');
   for (const r of big.residents) if (r.work != null) assert.ok(sim.s.residents.find(x => x.name === r.name).work, `${r.name} a son poste`);
   run(sim, 10 * 60 * 5);
   assert.ok((sim.s.stats.flour || 0) > 2, 'le moulin produit de la farine');
