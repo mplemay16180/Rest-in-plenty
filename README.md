@@ -131,3 +131,12 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Infirmerie (3 x 2, poste de soigneuse) : la nuit, les plus malades y dorment, 1 herbe chacun, +30 sante (`rules.care`).
 - Enterrer : un mort attend (`s.bodies`), le village demande de l'enterrer ; tant qu'il attend, tout le monde perd 8 sante par nuit (`rules.burial`). Clic sur la ligne de la barre de droite, puis sur une case : petit chantier du soir, puis un arbre du souvenir (`memorial`). Images des arbres personnalises a venir.
 - Riviere : fond plus sombre au milieu, ecume claire au ras de l'eau, sable mouille, reflets qui scintillent.
+
+## Le scénario (data/story.json)
+
+- Les moments de l'histoire sont dans `data/story.json` : **quand** (`night`, `year`, `lift`), **ce qu'il faut** (`needs` : des personnages en santé, sinon le moment attend) et **ce qu'ils font** (`do`, `margin`, `line`).
+- Le feu de la nuit 3 et l'arrivée des barils (l'aube de l'année 2) y sont maintenant.
+- Les personnages principaux (`cast`) ne meurent pas : ils s'alitent jusqu'à guérir. La partie est perdue quand plus personne n'est debout.
+- Muchu (`sleeper`) dort chez elle ; déposée sur un poste, elle s'endort et rien ne se fait. Pip joue.
+- Chaque personnage dit sa phrase de l'acte en cours quand on le soulève ; Agatha dit « It heard me. » la première fois.
+- Le registre de Mortimer (bouton Register, touche R) garde toutes les notes en marge.

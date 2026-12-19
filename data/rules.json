@@ -30,7 +30,6 @@
   },
   "trader": {
     "everyDays": 3,
-    "fromYear": 2,
     "give": {
       "flour": 6
     },
@@ -52,10 +51,6 @@
   "wood": {
     "radius": 8,
     "regrowDays": 5
-  },
-  "fire": {
-    "night": 3,
-    "huts": 2
   },
   "seasons": {
     "days": 5,

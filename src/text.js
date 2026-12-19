@@ -25,3 +25,8 @@ export function pick(key) {
   const list = strings[key];
   return Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : t(key);
 }
+
+// Une liste de phrases telle quelle (ex. les phrases d'un personnage, une par acte)
+export function list(key) {
+  return Array.isArray(strings[key]) ? strings[key] : null;
+}

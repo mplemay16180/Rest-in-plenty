@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Sim } from '../src/sim.js';
 
 const read = p => JSON.parse(readFileSync(new URL('../' + p, import.meta.url)));
-const defs = { buildings: read('data/buildings.json'), goods: read('data/goods.json'), rules: read('data/rules.json') };
+const defs = { buildings: read('data/buildings.json'), goods: read('data/goods.json'), rules: read('data/rules.json'), story: read('data/story.json') };
 const map = read('data/map.json');
 // les memes regles, sans voyageurs : pour les tests qui comptent les villageois
 const quiet = JSON.parse(JSON.stringify(defs));
@@ -15,7 +15,7 @@ quiet.rules.travelers.family.fromSeason = 9;
 const run = (sim, ticks) => { for (let i = 0; i < ticks; i++) sim.tick(); };
 const find = (sim, type) => sim.s.buildings.find(b => b.type === type);
 // les barils n'arrivent qu'au printemps de l'an 2 : on y saute (sans feu pendant le test)
-const toYear2 = sim => { sim.s.fired = true; sim.skipToYear(2); };
+const toYear2 = sim => { sim.s.story.fire = 0; sim.skipToYear(2); };
 // grain en circulation, en comptant la farine (1 farine = 2 grains), celle qui a ete mangee,
 // et sans compter les provisions de depart : on doit retrouver exactement le grain recolte.
 const START = map.buildings.reduce((n, b) => n + 2 * ((b.inv && b.inv.flour) || 0), 0);
@@ -183,8 +183,9 @@ test('Call It a Night termine la journee tout de suite ; chacun mange dans l inv
   assert.equal(sim.s.dayTick, 0);
 });
 
-test('sans nourriture ni eau, les villageois tombent malades puis meurent ; tout le monde mort = fin', () => {
+test('sans nourriture ni eau, les villageois meurent, les personnages s alitent ; personne debout = fin', () => {
   const sim = Sim.newGame(quiet, map);
+  sim.addResident('Fennel', 'hauler', null, 5, 5); // un voyageur : lui peut mourir
   const well = find(sim, 'well');
   sim.s.buildings = sim.s.buildings.filter(b => b !== well); sim.changed();
   find(sim, 'foodstore').inv.flour = 0;
@@ -192,10 +193,12 @@ test('sans nourriture ni eau, les villageois tombent malades puis meurent ; tout
   let rep, days = 0;
   while (!sim.s.over && days < 20) { rep = sim.endDay(); days++; sim.s.report = null; }
   assert.ok(sim.s.over, 'la partie est perdue');
-  assert.equal(sim.s.residents.length, 0);
-  assert.equal(sim.s.bodies.length, map.residents.length, 'chaque mort attend d etre enterre');
+  assert.equal(sim.s.residents.length, map.residents.length, 'les personnages principaux ne meurent pas');
+  assert.ok(sim.s.residents.every(r => r.bedridden && r.health === 1), 'ils sont tous alites');
+  assert.deepEqual(sim.s.bodies.map(b => b.name), ['Fennel'], 'le voyageur attend d etre enterre');
   assert.ok(days <= 2, 'faim et soif ensemble tuent en deux nuits (' + days + ')');
   assert.equal(rep.deaths[0].cause, 'hunger');
+  assert.equal(rep.collapsed.length, map.residents.length);
   const after = sim.s.tick; sim.tick();
   assert.equal(sim.s.tick, after, 'plus rien ne bouge apres la fin');
 });
@@ -373,8 +376,9 @@ test('sans lit, on dort dehors et on perd de la sante', () => {
   find(sim, 'foodstore').inv.flour = 30;
   for (const b of sim.s.buildings.filter(b => b.type === 'hut').slice(1)) sim.removeBuilding(b);
   assert.equal(sim.beds(), 2);
+  const n = sim.s.residents.length;
   const rep = sim.endDay();
-  assert.equal(rep.outside.length, 3);
+  assert.equal(rep.outside.length, n - 2);
   const out = sim.s.residents.filter(r => rep.outside.includes(r.name));
   assert.ok(out.every(r => r.health === defs.rules.needs.healthMax - defs.rules.sleep.outside));
   const inside = sim.s.residents.filter(r => !rep.outside.includes(r.name));
@@ -427,7 +431,7 @@ test('une sauvegarde de l etape 2 se charge encore', () => {
   for (const k of ['trees', 'ruins', 'fired']) delete old[k];
   const sim = Sim.load(defs, JSON.stringify(old));
   assert.equal(sim.s.version, 4);
-  assert.equal(sim.s.fired, false);
+  assert.equal(sim.s.story.fire, undefined, 'le feu n a pas encore eu lieu');
   run(sim, 100);
 });
 
@@ -446,7 +450,7 @@ test('les saisons durent 5 jours ; le bilan annonce la nouvelle saison', () => {
 
 test('l hiver : le champ gele, chaque hutte brule du bois, sinon on a froid ; dehors c est pire', () => {
   const sim = Sim.newGame(quiet, map);
-  sim.s.fired = true; // pas de feu pendant ce test
+  sim.s.story.fire = 0; // pas de feu pendant ce test
   nights(sim, 15);
   assert.ok(sim.isWinter());
   const field = find(sim, 'field');
@@ -455,9 +459,9 @@ test('l hiver : le champ gele, chaque hutte brule du bois, sinon on a froid ; de
   assert.equal(sim.s.stats.grain || 0, grain, 'rien ne pousse l hiver');
   assert.equal(field.status, 'status.frozen');
   for (const r of sim.s.residents) r.health = 100;
-  find(sim, 'granary').inv.wood = 3; // 3 huttes, 1 bois chacune l an 1
+  find(sim, 'granary').inv.wood = 4; // 4 huttes, 1 bois chacune l an 1
   const rep = sim.endDay(); sim.s.report = null;
-  assert.deepEqual(rep.heat, { burned: 3, cold: 0 });
+  assert.deepEqual(rep.heat, { burned: 4, cold: 0 });
   assert.ok(sim.s.residents.every(r => r.health === 100));
   // sans bois : froid dans les huttes
   find(sim, 'granary').inv.wood = 0; find(sim, 'foodstore').inv.flour = 30;
@@ -475,7 +479,7 @@ test('l hiver : le champ gele, chaque hutte brule du bois, sinon on a froid ; de
 
 test('l an 2, une hutte brule 2 bois par nuit d hiver', () => {
   const sim = Sim.newGame(quiet, map);
-  sim.s.fired = true;
+  sim.s.story.fire = 0;
   nights(sim, 35); // jour 36 : hiver de l an 2
   assert.ok(sim.isWinter() && sim.season().year === 2);
   find(sim, 'granary').inv.wood = 30; find(sim, 'foodstore').inv.flour = 30;
@@ -485,7 +489,7 @@ test('l an 2, une hutte brule 2 bois par nuit d hiver', () => {
 
 test('les hirondelles arrivent au printemps sans lit, et repartent au premier jour de l hiver', () => {
   const sim = Sim.newGame(defs, map);
-  sim.s.fired = true;
+  sim.s.story.fire = 0;
   const swallows = () => sim.s.residents.filter(r => r.kind === 'swallow').map(r => r.name);
   nights(sim, 1);
   assert.deepEqual(swallows(), defs.rules.travelers.swallows.names);
@@ -503,7 +507,7 @@ test('les hirondelles arrivent au printemps sans lit, et repartent au premier jo
 
 test('un voyageur seul reste s il y a un lit libre et de quoi manger, jamais l hiver', () => {
   const sim = Sim.newGame(defs, map);
-  sim.s.fired = true;
+  sim.s.story.fire = 0;
   sim.s.familyJoined = true; // la famille ne prend pas les lits ici
   const before = sim.s.residents.length;
   nights(sim, 2); // jour 3
@@ -517,7 +521,7 @@ test('un voyageur seul reste s il y a un lit libre et de quoi manger, jamais l h
 
 test('la famille d opossums attend 3 lits ; le petit joue, ou travaille a moitie vitesse si la main l y pose', () => {
   const sim = Sim.newGame(defs, map);
-  sim.s.fired = true;
+  sim.s.story.fire = 0;
   sim.rules = { ...defs.rules, travelers: { ...defs.rules.travelers, loneEveryDays: 1e9 } };
   nights(sim, 5); // jour 6 : ete
   find(sim, 'foodstore').inv.flour = 30;
@@ -707,4 +711,61 @@ test('herbes, infirmerie et enterrement', () => {
   assert.equal(sim.s.bodies.length, 0, 'enterre le soir');
   assert.ok(!sim.byId.get(m.id).site, 'l arbre pousse');
   assert.ok(before.length);
+});
+
+// ---------- le scenario : data/story.json ----------
+
+test('Muchu dort chez elle ; deposee sur un poste, elle s endort et rien ne se fait', () => {
+  const sim = Sim.newGame(defs, map);
+  const muchu = sim.s.residents.find(r => r.name === 'Muchu');
+  assert.equal(muchu.job, 'sleeper');
+  run(sim, 200);
+  assert.ok(['res.asleep', 'res.going_home'].includes(muchu.status));
+  assert.equal(sim.siteFor(muchu) && muchu.job === 'sleeper' ? 'bat' : 'dort', 'dort');
+  // a la place du bucheron
+  const hut = find(sim, 'lumberhut');
+  const barnaby = sim.s.residents.find(r => r.name === 'Barnaby');
+  assert.ok(sim.assignResident(muchu.id, hut.id).ok);
+  assert.equal(barnaby.job, 'hauler', 'Barnaby retourne porter');
+  muchu.x = sim.doorOf(hut)[0]; muchu.y = sim.doorOf(hut)[1];
+  const wood = sim.s.stats.wood || 0;
+  run(sim, 600);
+  assert.equal(hut.status, 'status.dozing');
+  assert.equal(sim.s.stats.wood || 0, wood, 'pas de bois');
+  // deposee sur un entrepot, elle ne porte pas : elle retourne dormir
+  assert.ok(sim.assignResident(muchu.id, find(sim, 'granary').id).ok);
+  assert.equal(muchu.job, 'sleeper');
+});
+
+test('le scenario : un moment attend que son personnage aille mieux ; la main sur Agatha', () => {
+  const story = JSON.parse(JSON.stringify(defs.story));
+  story.beats.push({ id: 'soup', when: { night: 1 }, needs: ['Marta'], margin: 'night.margin_fire' });
+  const sim = Sim.newGame({ ...defs, story }, map);
+  const marta = sim.s.residents.find(r => r.name === 'Marta');
+  marta.health = 10;
+  find(sim, 'foodstore').inv.flour = 30;
+  let rep = sim.endDay(); sim.s.report = null;
+  assert.deepEqual(rep.waiting, ['Marta']);
+  assert.equal(sim.s.story.soup, undefined);
+  marta.health = 100;
+  rep = sim.endDay(); sim.s.report = null;
+  assert.ok('soup' in sim.s.story, 'Marta va mieux : le moment arrive');
+  assert.ok(sim.s.register.some(e => e.key === 'night.margin_fire'));
+  // soulever Agatha la premiere fois
+  assert.deepEqual(sim.runStory('lift', null, { name: 'Barnaby' }), []);
+  const once = sim.runStory('lift', null, { name: 'Agatha' });
+  assert.equal(once[0].line, 'story.agatha_lifted');
+  assert.deepEqual(sim.runStory('lift', null, { name: 'Agatha' }), [], 'une seule fois');
+  // un personnage alite ne travaille pas et se releve une fois gueri
+  marta.health = 0; marta.bedridden = true; marta.health = 1;
+  run(sim, 50);
+  assert.equal(marta.status, 'res.bedridden');
+});
+
+test('les barils sont un moment du scenario : l aube de l annee 2', () => {
+  const sim = Sim.newGame(quiet, map);
+  assert.equal(sim.barrelsOpen(), false);
+  toYear2(sim);
+  assert.equal(sim.barrelsOpen(), true);
+  assert.ok(sim.s.register.some(e => e.key === 'story.margin_barrels'));
 });

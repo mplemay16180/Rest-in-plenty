@@ -16,8 +16,9 @@ const ALERT_TICKS = 30;
 
 export class Sim {
   constructor(defs, state) {
-    this.defs = defs; // { buildings, goods, rules }
+    this.defs = defs; // { buildings, goods, rules, story }
     this.rules = defs.rules;
+    this.story = defs.story || { cast: [], beats: [] };
     this.s = state;
     this.rebuild();
   }
@@ -31,7 +32,7 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null, dug: {}, bodies: [],
+      trees: {}, ruins: [], story: {}, register: [], dayMark: {}, madeYesterday: null, dug: {}, bodies: [],
       entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
@@ -43,7 +44,7 @@ export class Sim {
       return r.id;
     });
     sim.plantForest(map.forest || []);
-    for (const r of map.residents) sim.addResident(r.name, r.job, r.work != null ? ids[r.work] : null, r.x, r.y);
+    for (const r of map.residents) sim.addResident(r.name, r.job, r.work != null ? ids[r.work] : null, r.x, r.y, 'villager', !!r.child);
     return sim;
   }
 
@@ -89,6 +90,9 @@ export class Sim {
     if (s.dayMark == null) s.dayMark = { ...s.stats }; // sauvegarde d'avant les indicateurs
     if (s.dug == null) s.dug = {}; // sauvegarde d'avant les outils Dig et Fill
     if (s.bodies == null) s.bodies = []; // sauvegarde d'avant l'enterrement
+    if (s.story == null) { s.story = {}; if (s.fired) s.story.fire = s.day; } // sauvegarde d'avant le scenario
+    if (s.register == null) s.register = [];
+    delete s.fired;
     delete s.flourMark; delete s.flourYesterday;
     const sim = new Sim(defs, s);
     for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
@@ -289,7 +293,7 @@ export class Sim {
   // Enlever un batiment (le feu) : les livraisons en cours trouvent un autre endroit.
   removeBuilding(b) {
     this.dropTasks(b);
-    for (const r of this.s.residents) if (r.work === b.id) { r.work = null; r.job = 'hauler'; r.atWork = false; }
+    for (const r of this.s.residents) if (r.work === b.id) { r.work = null; r.job = this.restJob(r); r.atWork = false; }
     this.s.buildings = this.s.buildings.filter(o => o !== b);
     this.changed();
   }
@@ -404,13 +408,13 @@ export class Sim {
     }
     if (d.worker) {
       const before = this.s.residents.find(x => x.work === b.id && x !== r) || null;
-      if (before) { before.job = before.child ? 'child' : 'hauler'; before.work = null; before.atWork = false; }
+      if (before) { before.job = this.restJob(before); before.work = null; before.atWork = false; }
       r.job = d.worker; r.work = b.id; r.atWork = false;
       return { ok: true, job: d.worker, replaced: before ? before.id : null };
     }
     if (d.storage) {
-      r.job = 'hauler'; r.work = null; r.atWork = false;
-      return { ok: true, job: 'hauler', replaced: null };
+      r.job = this.restJob(r); r.work = null; r.atWork = false;
+      return { ok: true, job: r.job, replaced: null };
     }
     return { ok: false };
   }
@@ -445,13 +449,15 @@ export class Sim {
     for (const b of this.s.buildings) this.produce(b);
     for (const r of this.s.residents) {
       if (r.held) continue;
+      if (r.bedridden) { r.route = null; r.atWork = false; say(r, 'res.bedridden', {}); continue; } // alite : il attend de guerir
       // le soir (ou en heures supplementaires), ceux qui n'ont rien en main vont batir
       if (r.child && r.job !== 'child') r.workedYoung++;
-      const site = r.task || r.job === 'child' ? null : this.siteFor(r);
+      const site = r.task || r.job === 'child' || r.job === 'sleeper' ? null : this.siteFor(r);
       if (site) this.construct(r, site);
       // une livraison commencee se termine, meme si le resident vient de changer de metier
       else if (r.task || r.job === 'hauler') this.haul(r);
       else if (r.job === 'child') this.play(r);
+      else if (r.job === 'sleeper') this.doze(r);
       else this.work(r);
       this.walk(r);
     }
@@ -495,6 +501,10 @@ export class Sim {
     if (!d.recipe) { setStatus(b, d.storage ? 'status.storing' : '', {}); return; }
     const worker = d.worker ? this.s.residents.find(r => r.work === b.id && r.atWork) : null;
     if (d.worker && !worker) return setStatus(b, 'status.no_worker', { job: d.worker });
+    if (worker && this.isSleeper(worker)) { // elle s'endort au poste : rien ne se fait
+      say(worker, 'res.dozing', { building: b.type });
+      return setStatus(b, 'status.dozing', { name: worker.name });
+    }
     for (const [g, n] of Object.entries(d.recipe.in)) {
       if ((b.inv[g] || 0) < n) return setStatus(b, 'status.waiting_input', { good: g });
     }
@@ -783,13 +793,14 @@ export class Sim {
   }
 
   // Les barils de pesticide : la marchande les apporte a partir du printemps de l'annee 2.
-  barrelsOpen(day = this.s.day) { return this.seasonOf(day).year >= this.rules.trader.fromYear; }
+  barrelsOpen() { return !!this.s.story.barrels; } // un moment du scenario (data/story.json) les debloque
 
   // Raccourci de test (cache) : sauter a l'aube d'une annee, sans bilan des jours sautes.
   skipToYear(y) {
     const s = this.s;
     s.day = (y - 1) * 4 * this.rules.seasons.days + 1;
     s.dayTick = 0;
+    this.runStory('dawn', {});
     s.trader = this.barrelsOpen() && s.day % this.rules.trader.everyDays === 0 ? { day: s.day } : null;
     return s.day;
   }
@@ -903,24 +914,9 @@ export class Sim {
   // Fin de journee : pesticide paye, repas, eau, sante, morts, marchande. Retourne le bilan (aussi dans s.report).
   endDay() {
     const R = this.rules, s = this.s;
-    const rep = { day: s.day, sprayed: 0, stopped: [], ate: 0, hungry: 0, water: null, sick: 0, deaths: [], outside: [], fire: 0 };
-    // le feu de l'acte 1 : une seule fois, il brule les premieres huttes
-    if (s.day >= R.fire.night && !s.fired) {
-      s.fired = true;
-      const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id).slice(0, R.fire.huts);
-      for (const b of huts) {
-        if (b.owner) { // la maison d'un personnage ne disparait pas : noircie, a reparer le soir
-          this.dropTasks(b);
-          b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.build = 0; b.overtime = false;
-          continue;
-        }
-        const [w, h] = this.def(b).size;
-        s.ruins.push({ x: b.x, y: b.y, w, h, day: s.day });
-        this.removeBuilding(b);
-      }
-      this.changed();
-      rep.fire = huts.length;
-    }
+    const rep = { day: s.day, sprayed: 0, stopped: [], ate: 0, hungry: 0, water: null, sick: 0, deaths: [], outside: [], fire: 0, collapsed: [] };
+    rep.margins = []; rep.waiting = [];
+    this.runStory('night', rep);
     for (const b of s.buildings) {
       if (!this.def(b).farm) continue;
       if (b.spray) {
@@ -989,18 +985,21 @@ export class Sim {
       else if (ate && water != null && !dirty && inside && !cold) delta += N.recover;
       r.health = Math.round(Math.max(0, Math.min(N.healthMax, r.health + delta)));
       const cause = !ate ? 'hunger' : water == null ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : grief ? 'grief' : 'tired';
-      if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
+      if (r.health <= 0 && this.isCast(r)) { r.health = 1; r.bedridden = true; rep.collapsed.push(r.name); } // un personnage principal ne meurt pas : il s'alite
+      else if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
       else if (r.health < N.sickBelow) rep.sick++;
+      if (r.bedridden && r.health >= N.sickBelow) r.bedridden = false; // gueri : il se releve
     }
     s.stats.eaten = (s.stats.eaten || 0) + rep.ate;
     for (const d of rep.deaths) this.bury(s.residents.find(r => r.id === d.id));
-    if (!s.residents.length) { s.over = true; s.report = rep; return rep; }
+    if (!s.residents.some(r => !r.bedridden)) { s.over = true; s.report = rep; return rep; } // plus personne debout
     // ce qui a ete produit aujourd'hui, pour les tendances du lendemain matin
     s.madeYesterday = {};
     for (const g of Object.keys(this.defs.goods)) s.madeYesterday[g] = (s.stats[g] || 0) - (s.dayMark[g] || 0);
     s.dayMark = { ...s.stats };
     s.day++;
     s.dayTick = 0;
+    this.runStory('dawn', rep);
     s.trader = this.barrelsOpen() && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
     this.dawn(rep);
     s.report = rep;
@@ -1060,6 +1059,71 @@ export class Sim {
     }
     if (grave) this.s.bodies.push({ name: r.name, day: this.s.day, site: null }); // le village demande de l'enterrer
     this.s.residents = this.s.residents.filter(o => o !== r);
+  }
+
+  // ---------- le scenario (data/story.json) ----------
+
+  isCast(r) { return this.story.cast.includes(r.name); }
+  isSleeper(r) { return r.name === this.story.sleeper; }
+  // le metier quand on n'a pas de poste : l'enfant joue, la dormeuse dort, les autres portent
+  restJob(r) { return r.child ? 'child' : this.isSleeper(r) ? 'sleeper' : 'hauler'; }
+  act() { return Math.min(3, this.season().year); } // un acte = une annee
+
+  // Muchu rentre chez elle et dort.
+  doze(r) {
+    const home = this.s.buildings.find(b => b.owner === r.name.toLowerCase() && !b.site);
+    const res = home ? this.goTo(r, this.doorOf(home)) : 'arrived';
+    say(r, res === 'walking' ? 'res.going_home' : 'res.asleep', {});
+  }
+
+  // Les moments de l'histoire. `moment` : 'night' (bilan), 'dawn' (aube) ou 'lift' (la main souleve quelqu'un).
+  // Un moment arrive une seule fois. S'il a besoin d'un personnage malade ou absent, il attend.
+  // Retourne les moments joues (pour l'affichage : phrase, note du registre).
+  runStory(moment, rep, extra = {}) {
+    const s = this.s, done = [];
+    for (const beat of this.story.beats) {
+      if (beat.id in s.story || !this.storyWhen(beat.when, moment, extra)) continue;
+      const missing = (beat.needs || []).filter(name => {
+        const r = s.residents.find(x => x.name === name);
+        return !r || r.bedridden || r.health < this.rules.needs.sickBelow;
+      });
+      if (missing.length) { if (rep && rep.waiting) rep.waiting.push(...missing); continue; }
+      s.story[beat.id] = s.day;
+      const doIt = beat.do || {};
+      if (doIt.burnHuts) this.burnHuts(rep || {}, doIt.burnHuts);
+      if (beat.margin) {
+        s.register.push({ day: s.day, key: beat.margin });
+        if (rep && rep.margins) rep.margins.push(beat.margin);
+      }
+      done.push(beat);
+    }
+    return done;
+  }
+
+  storyWhen(w, moment, extra) {
+    if (!w) return false;
+    if (w.night != null) return moment === 'night' && this.s.day >= w.night;
+    if (w.year != null) return moment === 'dawn' && this.season().year >= w.year;
+    if (w.lift != null) return moment === 'lift' && extra.name === w.lift;
+    return false;
+  }
+
+  // Le feu : il brule les premieres huttes. La maison d'un personnage reste, noircie, a reparer.
+  burnHuts(rep, n) {
+    const s = this.s;
+    const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id).slice(0, n);
+    for (const b of huts) {
+      if (b.owner) {
+        this.dropTasks(b);
+        b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.build = 0; b.overtime = false;
+        continue;
+      }
+      const [w, h] = this.def(b).size;
+      s.ruins.push({ x: b.x, y: b.y, w, h, day: s.day });
+      this.removeBuilding(b);
+    }
+    this.changed();
+    rep.fire = huts.length;
   }
 
   // ---------- la marchande taupe ----------
@@ -1134,7 +1198,7 @@ function migrateV1(s, defs) {
 }
 // Une sauvegarde de l'etape 2 : pas encore de foret, de ruines ni de feu.
 function migrateV2(s) {
-  Object.assign(s, { version: 3, trees: {}, ruins: [], fired: false });
+  Object.assign(s, { version: 3, trees: {}, ruins: [], fired: false }); // fired devient s.story.fire au chargement
 }
 // Une sauvegarde de l'etape 3 : pas encore d'especes, d'enfants ni de voyageurs.
 function migrateV3(s) {

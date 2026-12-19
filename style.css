@@ -94,3 +94,14 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #report .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 #panel button.link { width: auto; margin: 0; padding: 0; background: none; border: 0; color: #f8b579; font: inherit; text-decoration: underline; cursor: pointer; }
 #side .gauge .name { text-transform: capitalize; }
+
+/* le registre de Mortimer : un vieux livre de comptes */
+#registry { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6, 8, 18, 0.72); z-index: 30; }
+#registry .card { width: min(520px, 92vw); max-height: 80vh; display: flex; flex-direction: column; padding: 22px 26px; background: #e9dfc6; color: #2b2418; border: 1px solid #8a7552; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+#registry h2 { font: normal 28px 'Share Tech', system-ui, sans-serif; margin: 0 0 10px; border-bottom: 1px solid #b9a57e; padding-bottom: 6px; }
+#registry .pages { overflow-y: auto; padding-right: 6px; }
+#registry .pages p { font: italic 17px 'Share Tech', system-ui, sans-serif; margin: 0 0 12px; line-height: 1.45; }
+#registry .pages small { font-style: normal; color: #7a6848; letter-spacing: 1px; text-transform: uppercase; }
+#registry .sign { text-align: right; font-style: italic; color: #7a6848; margin: 6px 0 0; }
+#registry .buttons { display: flex; justify-content: flex-end; margin-top: 12px; }
+#registry .muted { color: #7a6848; }

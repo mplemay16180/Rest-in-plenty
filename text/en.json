@@ -114,7 +114,7 @@
     "Filed under: Pesticides. Note in margin: We are only going to die from our own arrogance."
   ],
   "over.title": "Plenty Hill is quiet now",
-  "over.text": "Everyone is gone. The fields keep growing, for nobody.",
+  "over.text": "Nobody is left standing. The fields keep growing, for nobody.",
   "over.reload": "Reload this morning",
   "over.new": "New village",
   "over.no_morning": "No morning to go back to.",
@@ -269,5 +269,56 @@
   "place.home_fixed": "This home belongs here. It can't be moved.",
   "place.no_body": "Nobody is waiting to be buried.",
   "kpi.help.herbs": "Grown in a field set to herbs. The infirmary uses 1 per sick villager per night.",
-  "job.healer": "healer"
+  "job.healer": "healer",
+  "res.bedridden": "Bedridden. Too weak to stand",
+  "res.asleep": "Asleep",
+  "res.going_home": "Walking home to sleep",
+  "res.dozing": "Asleep at the {building}",
+  "status.dozing": "{name} fell asleep here. Nothing gets done",
+  "job.sleeper": "nobody knows",
+  "night.collapsed": "{names} collapsed. Too weak to work until they heal.",
+  "night.story_waits": "Something is waiting for {names} to get better.",
+  "story.agatha_lifted": "It heard me.",
+  "story.margin_agatha": "Agatha reports that she was lifted into the air. Note in margin: Several witnesses. I was not one of them.",
+  "story.margin_barrels": "A mole trader was seen at the edge of the valley. Note in margin: She smells of the hill.",
+  "say.Muchu": [
+    "Sorry... I fell asleep.",
+    "I wasn't asleep.",
+    "I'm awake."
+  ],
+  "say.Marta": [
+    "Back to work.",
+    "We need more.",
+    "...Eat something."
+  ],
+  "say.Pip": [
+    "I knew it!",
+    "I knew it...",
+    "I KNEW it was you!"
+  ],
+  "say.Barnaby": [
+    "That'll come in handy!",
+    "That'll... come in handy.",
+    "Leave it in the ground."
+  ],
+  "say.Mortimer": [
+    "Noted.",
+    "Noted. Unofficially.",
+    "Noted, Muchu."
+  ],
+  "say.Juniper": [
+    "Eat, eat, there's plenty!",
+    "Don't ask. Just eat.",
+    "There's nothing left to share."
+  ],
+  "say.Agatha": [
+    "The hill sees.",
+    "The hill is hungry.",
+    "The hill forgives nothing."
+  ],
+  "registry.title": "The Register of Plenty Hill",
+  "registry.empty": "Nothing has been filed yet.",
+  "registry.day": "Day {day}",
+  "registry.open": "Register",
+  "registry.close": "Close"
 }

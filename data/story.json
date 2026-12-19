@@ -1,0 +1,40 @@
+{
+  "_comment": "Les moments de l'histoire. when : night (le bilan de ce jour ou apres), year (l'aube de cette annee), lift (la main souleve ce personnage). needs : personnages qui doivent etre en sante, sinon le moment attend. margin : note de Mortimer (cle de text/en.json), gardee dans le registre. line : ce que dit le personnage.",
+  "cast": [
+    "Muchu",
+    "Pip",
+    "Marta",
+    "Juniper",
+    "Barnaby",
+    "Mortimer",
+    "Agatha"
+  ],
+  "sleeper": "Muchu",
+  "beats": [
+    {
+      "id": "fire",
+      "when": {
+        "night": 3
+      },
+      "do": {
+        "burnHuts": 2
+      },
+      "margin": "night.margin_fire"
+    },
+    {
+      "id": "barrels",
+      "when": {
+        "year": 2
+      },
+      "margin": "story.margin_barrels"
+    },
+    {
+      "id": "agatha_lifted",
+      "when": {
+        "lift": "Agatha"
+      },
+      "line": "story.agatha_lifted",
+      "margin": "story.margin_agatha"
+    }
+  ]
+}

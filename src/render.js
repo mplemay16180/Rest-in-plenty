@@ -8,7 +8,7 @@ export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
 
 const JOB_COLOR = { healer: '#d8d2c4', farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
-const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
+const PROBLEM = new Set(['status.dozing', 'status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
 // Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
 const sprites = new Map();
@@ -424,6 +424,22 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (!b.alert && !PROBLEM.has(key)) continue;
     const box = buildingBox(sim, b);
     bubble(ctx, box.x + box.w / 2, box.y - 6, t(key, b.vars), b.alert || key === 'status.output_full' ? '#e0705a' : '#e0a95a', view.zoom);
+  }
+  // ceux qui dorment : des Z qui montent doucement
+  ctx.font = '600 13px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const r of sim.s.residents) {
+    if (r.held || (r.status !== 'res.asleep' && r.status !== 'res.dozing' && r.status !== 'res.bedridden')) continue;
+    const p = residentPoint(r, ui.positions.get(r.id));
+    for (let i = 0; i < 3; i++) {
+      const k = (time / 1800 + i / 3 + r.id * 0.17) % 1;
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+      ctx.fillStyle = r.status === 'res.bedridden' ? '#e0a95a' : '#dfe9ff';
+      ctx.font = `700 ${13 + k * 10}px "Share Tech", system-ui, sans-serif`;
+      const zx = p.x + 8 + k * 12 + Math.sin(k * 6) * 2, zy = p.y - 30 - k * 24;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12, 18, 30, 0.8)'; ctx.strokeText('z', zx, zy);
+      ctx.fillText('z', zx, zy);
+    }
+    ctx.globalAlpha = 1;
   }
   for (const r of sim.s.residents) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;

@@ -2,7 +2,8 @@
 
 import { Sim, TICKS_PER_SECOND } from './sim.js';
 import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js';
-import { loadText, t, pick as pickText } from './text.js';
+import { loadText, t, pick as pickText, list as textList } from './text.js';
+const sayLines = name => textList('say.' + name);
 import { createMusic } from './music.js';
 
 const SAVE_KEY = 'after-us-save';
@@ -10,8 +11,8 @@ const MORNING_KEY = 'after-us-morning';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 
 const json = async p => (await fetch(p)).json();
-const [buildings, goods, map, rules, icons] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), loadText('en')]);
-const defs = { buildings, goods, rules };
+const [buildings, goods, map, rules, icons, story] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), json('data/story.json'), loadText('en')]);
+const defs = { buildings, goods, rules, story };
 
 // ---------- la musique ----------
 const MUSIC_KEY = 'after-us-music-off';
@@ -164,6 +165,8 @@ function showReport() {
     if (r.familyWaiting) lines.push(['', t('night.family_waiting', { n: rules.travelers.family.members.length })]);
     if (r.outside.length) lines.push(['bad', t('night.outside', { names: r.outside.join(', '), n: rules.sleep.outside })]);
     if (r.sick) lines.push(['bad', t('night.sick', { n: r.sick })]);
+    if (r.collapsed && r.collapsed.length) lines.push(['bad', t('night.collapsed', { names: r.collapsed.join(', ') })]);
+    if (r.waiting && r.waiting.length) lines.push(['', t('night.story_waits', { names: [...new Set(r.waiting)].join(', ') })]);
     if (r.sprayed) lines.push(['', t('night.sprayed', { n: r.sprayed })]);
     if (r.stopped.length) lines.push(['bad', t('night.stopped')]);
     if (r.cared && r.cared.length) lines.push(['', t('night.cared', { names: r.cared.join(', ') })]);
@@ -171,7 +174,12 @@ function showReport() {
     for (const d of r.deaths) { lines.push(['dead', t('night.death.' + d.cause, { name: d.name })]); lines.push(['bad', t('night.bury_ask', { name: d.name })]); }
     if (sim.s.trader) lines.push(['', t('night.trader')]);
     const minors = sim.s.residents.filter(x => x.child && x.job !== 'child').length;
-    const margin = r.fire ? t('night.margin_fire') : r.unburied && r.unburied.length ? t('night.margin_unburied') : minors ? t('night.margin_minors', { n: minors }) : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
+    // une note du scenario passe avant tout ; sinon Mortimer note ce qu'il voit, et ca va aussi au registre
+    let margin = r.margins && r.margins.length ? t(r.margins[r.margins.length - 1]) : null;
+    if (margin == null) {
+      margin = r.unburied && r.unburied.length ? t('night.margin_unburied') : minors ? t('night.margin_minors', { n: minors }) : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
+      if (!sim.s.register.some(e => e.day === r.day)) sim.s.register.push({ day: r.day, text: margin });
+    }
     card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
       `<ul>${lines.map(([c, s]) => `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
@@ -195,6 +203,20 @@ reportBox.addEventListener('click', e => {
   }
   reportBox.hidden = true; reportShown = false;
 });
+
+// ---------- le registre de Mortimer ----------
+
+const registryBox = document.getElementById('registry');
+function openRegistry() {
+  const list = sim.s.register.slice().reverse();
+  registryBox.firstElementChild.innerHTML = `<h2 id="registryTitle">${esc(t('registry.title'))}</h2>` +
+    (list.length ? `<div class="pages">${list.map(e => `<p><small>${esc(t('registry.day', { day: e.day }))}</small><br>${esc(e.text || t(e.key))}</p>`).join('')}</div>` : `<p class="muted">${esc(t('registry.empty'))}</p>`) +
+    `<p class="sign">· M.</p><div class="buttons"><button data-act="close">${esc(t('registry.close'))}</button></div>`;
+  registryBox.hidden = false;
+  registryBox.querySelector('button').focus();
+}
+registryBox.addEventListener('click', e => { if (e.target === registryBox || (e.target.dataset && e.target.dataset.act === 'close')) registryBox.hidden = true; });
+document.getElementById('registryBtn').onclick = openRegistry;
 
 // ---------- la marchande taupe ----------
 
@@ -476,7 +498,12 @@ function cancel() {
 
 function liftHeld(id, wx, wy) {
   if (!sim.liftResident(id)) return;
-  ui.held = { id, wx, wy, cry: pickText('hand.cries') };
+  // un personnage dit sa phrase (celle de l'acte en cours) ; un moment du scenario peut la remplacer
+  const r = sim.s.residents.find(x => x.id === id);
+  const beat = sim.runStory('lift', null, { name: r.name }).find(b => b.line);
+  const lines = sim.isCast(r) ? sayLines(r.name) : null;
+  const cry = beat ? t(beat.line) : lines ? lines[sim.act() - 1] : pickText('hand.cries');
+  ui.held = { id, wx, wy, cry };
   ui.selected = { kind: 'r', id };
   squeak(id);
   document.getElementById('toolHelp').textContent = t('hand.help');
@@ -583,7 +610,9 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
   keys.add(e.key.toLowerCase());
   if (e.key === ' ') { e.preventDefault(); setSpeed(ui.speed ? 0 : 1); }
+  if (e.key === 'Escape' && !registryBox.hidden) { registryBox.hidden = true; return; }
   if (e.key === 'Escape') cancel();
+  if (e.key === 'r' || e.key === 'R') return registryBox.hidden ? openRegistry() : (registryBox.hidden = true);
   if (e.key === '1') setTool('select');
   if (e.key === '2') setTool('move');
   if (e.key === '3') setTool('path');
