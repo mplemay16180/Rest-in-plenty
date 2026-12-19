@@ -428,5 +428,6 @@
   "editor.autoborder_on": "Automatic frame: ON (click to remove)",
   "editor.autoborder_off": "Automatic frame: OFF",
   "editor.tool.pan": "Look around",
-  "editor.tool.void": "Void (cut out)"
+  "editor.tool.void": "Void (cut out)",
+  "editor.fit": "See the whole map"
 }

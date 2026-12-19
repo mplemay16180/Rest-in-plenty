@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191514';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191514';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191514';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191520';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191520';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191520';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191514';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191514';
+import { createMusic } from './music.js?v=202612191520';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191520';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -479,8 +479,15 @@ function centerCamera() {
   view.camX = cx * TW - (left + (view.cssW - left - right) / 2) / view.zoom;
   view.camY = cy * TH - view.cssH / 2 / view.zoom - 10;
 }
+// le zoom le plus loin : toute la carte a l'ecran (sa demande), jamais moins que 0.5 sinon
+const fitZoom = () => Math.min(0.5, 0.92 * Math.min(view.cssW / (sim.s.width * TW), view.cssH / (sim.s.height * TH)));
+function fitWholeMap() {
+  view.zoom = fitZoom();
+  view.camX = sim.s.width * TW / 2 - view.cssW / 2 / view.zoom;
+  view.camY = sim.s.height * TH / 2 - view.cssH / 2 / view.zoom;
+}
 function zoomAt(sx, sy, factor) {
-  const z = Math.max(0.5, Math.min(2.5, view.zoom * factor));
+  const z = Math.max(fitZoom(), Math.min(2.5, view.zoom * factor));
   const wx = view.camX + sx / view.zoom, wy = view.camY + sy / view.zoom;
   view.zoom = z;
   view.camX = wx - sx / z; view.camY = wy - sy / z;
@@ -1140,6 +1147,7 @@ function renderEditor() {
   h += `<button data-ed="undo">${esc(t('editor.undo'))}</button><button data-ed="export">${esc(t('editor.export'))}</button>`;
   h += `<button data-ed="reset" class="muted">${esc(t('editor.reset'))}</button></div>`;
   h += `<div class="blank"><small>${esc(t('editor.blank_size'))}</small><input id="edW" type="number" min="20" max="120" value="${ed.map.width}"> × <input id="edH" type="number" min="20" max="120" value="${Math.max(ed.map.height, 72)}"><button data-ed="blank">${esc(t('editor.blank'))}</button></div>`;
+  h += `<button data-ed="fit">${esc(t('editor.fit'))}</button>`;
   h += `<button data-ed="autoborder" aria-pressed="${ed.map.autoBorder !== false}">${esc(t(ed.map.autoBorder !== false ? 'editor.autoborder_on' : 'editor.autoborder_off'))}</button>`;
   h += `<div id="edWaiting"></div>`;
   h += `<small>${esc(t('editor.brushes'))}</small><div class="grid">${ED_BRUSHES.map(([tool, img]) => btn(tool, null, img ? { tex: img } : { mark: '⬛' }, t('editor.tool.' + tool))).join('')}</div>`;
@@ -1174,6 +1182,7 @@ edBox.addEventListener('click', e => {
   if (act === 'back') closeEditor(false);
   if (act === 'reset') edReset();
   if (act === 'blank') edBlank();
+  if (act === 'fit') fitWholeMap();
   if (act === 'autoborder') { edSnapshot(); ed.map.autoBorder = ed.map.autoBorder === false; edRebuild(); renderEditor(); }
 });
 
