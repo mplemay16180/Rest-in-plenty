@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191941';
+import { t } from './text.js?v=202612191942';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -498,7 +498,7 @@ function drawShore(ctx, sim, waterAll, time, view, ground) {
   blitVisible(ctx, sh.comp, view, ...P);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
-  drawGlints(ctx, sim, time, width, height, view);
+  drawGlints(ctx, sim, clock, width, height, view); // les reflets, eux, bougent a chaque image : legers et fluides
   drawRocks(ctx, sim, sh);
   ctx.restore();
 }
