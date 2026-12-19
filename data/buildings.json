@@ -1,47 +1,192 @@
 {
   "field": {
-    "size": [3, 2], "door": [1, 2], "on": "land", "farm": true,
+    "size": [
+      3,
+      2
+    ],
+    "door": [
+      1,
+      2
+    ],
+    "on": "land",
+    "farm": true,
     "worker": "farmer",
-    "output": { "grain": 6, "straw": 6 },
-    "recipe": { "in": {}, "out": { "grain": 1 }, "extra": { "straw": 1 }, "seconds": 15 },
-    "look": { "color": "#7d8f3a", "height": 6, "icon": "🌾" }
+    "output": {
+      "grain": 6,
+      "straw": 6
+    },
+    "recipe": {
+      "in": {},
+      "out": {
+        "grain": 1
+      },
+      "extra": {
+        "straw": 1
+      },
+      "seconds": 15
+    },
+    "look": {
+      "color": "#7d8f3a",
+      "height": 6,
+      "icon": "🌾"
+    }
   },
   "granary": {
-    "size": [2, 2], "door": [0, 2], "on": "land",
-    "storage": { "grain": 30, "wood": 30, "straw": 20, "barrel": 12 },
-    "look": { "color": "#8c5e3c", "height": 44, "icon": "🏚" }
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      1,
+      2
+    ],
+    "on": "land",
+    "storage": {
+      "grain": 30,
+      "wood": 30,
+      "straw": 20,
+      "barrel": 12
+    },
+    "look": {
+      "color": "#8c5e3c",
+      "height": 25,
+      "icon": "🏚",
+      "sprite": "art/buildings/granary.png"
+    }
   },
   "mill": {
-    "size": [2, 2], "door": [0, 2], "on": "land", "touchWater": true,
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      0,
+      2
+    ],
+    "on": "land",
+    "touchWater": true,
     "worker": "miller",
-    "input": { "grain": 6 },
-    "output": { "flour": 6 },
-    "recipe": { "in": { "grain": 2 }, "out": { "flour": 1 }, "seconds": 6 },
-    "look": { "color": "#a8663a", "height": 56, "icon": "⚙" }
+    "input": {
+      "grain": 6
+    },
+    "output": {
+      "flour": 6
+    },
+    "recipe": {
+      "in": {
+        "grain": 2
+      },
+      "out": {
+        "flour": 1
+      },
+      "seconds": 6
+    },
+    "look": {
+      "color": "#a8663a",
+      "height": 56,
+      "icon": "⚙"
+    }
   },
   "foodstore": {
-    "size": [2, 2], "door": [1, 2], "on": "land",
-    "storage": { "flour": 30 },
-    "look": { "color": "#6f7f86", "height": 40, "icon": "🍞" }
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      1,
+      2
+    ],
+    "on": "land",
+    "storage": {
+      "flour": 30
+    },
+    "look": {
+      "color": "#6f7f86",
+      "height": 46,
+      "icon": "🍞",
+      "sprite": "art/buildings/foodstore.png"
+    }
   },
   "well": {
-    "size": [1, 1], "door": [0, 1], "on": "land", "touchWater": true, "well": true,
-    "look": { "color": "#6f7d86", "height": 22, "icon": "🪣" }
+    "size": [
+      1,
+      1
+    ],
+    "door": [
+      0,
+      1
+    ],
+    "on": "land",
+    "touchWater": true,
+    "well": true,
+    "look": {
+      "color": "#6f7d86",
+      "height": 22,
+      "icon": "🪣"
+    }
   },
   "lumberhut": {
-    "size": [2, 2], "door": [0, 2], "on": "land", "chops": true,
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      0,
+      2
+    ],
+    "on": "land",
+    "chops": true,
     "worker": "woodcutter",
-    "output": { "wood": 6 },
-    "recipe": { "in": {}, "out": { "wood": 1 }, "seconds": 12 },
-    "look": { "color": "#5d6b3c", "height": 36, "icon": "🪓" }
+    "output": {
+      "wood": 6
+    },
+    "recipe": {
+      "in": {},
+      "out": {
+        "wood": 1
+      },
+      "seconds": 12
+    },
+    "look": {
+      "color": "#5d6b3c",
+      "height": 36,
+      "icon": "🪓"
+    }
   },
   "hut": {
-    "size": [2, 2], "door": [1, 2], "on": "land",
-    "beds": 2, "cost": { "wood": 6, "straw": 4 }, "build": 60,
-    "look": { "color": "#9a7a4f", "height": 34, "icon": "🛖" }
+    "size": [
+      2,
+      2
+    ],
+    "door": [
+      1,
+      2
+    ],
+    "on": "land",
+    "beds": 2,
+    "cost": {
+      "wood": 6,
+      "straw": 4
+    },
+    "build": 60,
+    "look": {
+      "color": "#9a7a4f",
+      "height": 34,
+      "icon": "🛖"
+    }
   },
   "bridge": {
-    "size": [2, 1], "on": "water", "walkable": true, "spansWater": true,
-    "look": { "color": "#9b3b2e", "height": 4, "icon": "" }
+    "size": [
+      2,
+      1
+    ],
+    "on": "water",
+    "walkable": true,
+    "spansWater": true,
+    "look": {
+      "color": "#9b3b2e",
+      "height": 4,
+      "icon": ""
+    }
   }
 }

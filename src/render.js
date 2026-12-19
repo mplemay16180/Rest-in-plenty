@@ -10,6 +10,15 @@ export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/
 const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
 const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
+// Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
+const sprites = new Map();
+function spriteOf(src) {
+  if (!src || typeof Image === 'undefined') return null;
+  let img = sprites.get(src);
+  if (!img) { img = new Image(); img.src = src; sprites.set(src, img); }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
 export function buildingBox(sim, b) {
   const d = sim.def(b);
   const [w, h] = d.size;
@@ -187,6 +196,16 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const top = b.y * TH, [w, h] = d.size;
   const W = w * TW, D = h * TH;
   const color = tint || d.look.color;
+
+  // l'art peint : l'image se pose sur le devant de l'emprise, plus large qu'elle (comme les toits qui debordent)
+  const img = !tint && !b.site && spriteOf(d.look.sprite);
+  if (img) {
+    const sw = W * 1.4, sh = sw * img.height / img.width;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath(); ctx.ellipse(x + W / 2, top + D - 3, sw / 2, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(img, x + (W - sw) / 2, top + D - sh, sw, sh);
+    return;
+  }
 
   if (b.type === 'field') {
     // une terre fatiguee devient grise et seche
