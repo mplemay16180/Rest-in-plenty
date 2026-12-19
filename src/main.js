@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191659';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191659';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191659';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191700';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191700';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191700';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191659';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191659';
+import { createMusic } from './music.js?v=202612191700';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191700';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -1110,6 +1110,22 @@ function edBlank() {
   edSnapshot(); ed.map = blankMap(ed.map, w, h); edRebuild(); renderEditor(); centerCamera();
   toast(t('editor.blank_done'));
 }
+// (pour sa carte 11) ouvrir un map.json du PC dans l'editeur ; Ctrl+Z revient en arriere
+function edImport() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    try {
+      const m = JSON.parse(await f.text());
+      if (!m.width || !m.height || !Array.isArray(m.terrain)) throw new Error('not a map');
+      edSnapshot(); ed.map = editableMap(defs, m); edRebuild(); renderEditor(); centerCamera();
+      toast(t('editor.import_done', { name: f.name }));
+    } catch { toast(t('editor.import_bad')); }
+  };
+  input.click();
+}
 let edResetArmed = 0;
 function edReset() {
   if (performance.now() - edResetArmed > 3000) { edResetArmed = performance.now(); return toast(t('editor.confirm_reset')); }
@@ -1174,7 +1190,7 @@ function renderEditor() {
   };
   let h = `<h2>${esc(t('editor.title'))}</h2><p class="muted">${esc(t('editor.help'))}</p><div class="actions">`;
   h += `<button data-ed="play">${esc(t('editor.play'))}</button><button data-ed="back">${esc(t('editor.back'))}</button>`;
-  h += `<button data-ed="undo">${esc(t('editor.undo'))}</button><button data-ed="export">${esc(t('editor.export'))}</button>`;
+  h += `<button data-ed="undo">${esc(t('editor.undo'))}</button><button data-ed="export">${esc(t('editor.export'))}</button><button data-ed="import">${esc(t('editor.import'))}</button>`;
   h += `<button data-ed="reset" class="muted">${esc(t('editor.reset'))}</button></div>`;
   h += `<div class="blank"><small>${esc(t('editor.blank_size'))}</small><input id="edW" type="number" min="20" max="120" value="${ed.map.width}"> × <input id="edH" type="number" min="20" max="120" value="${Math.max(ed.map.height, 72)}"><button data-ed="blank">${esc(t('editor.blank'))}</button></div>`;
   h += `<button data-ed="fit">${esc(t('editor.fit'))}</button>`;
@@ -1211,6 +1227,7 @@ edBox.addEventListener('click', e => {
   const act = b.dataset.ed;
   if (act === 'undo') edUndo();
   if (act === 'export') edExport();
+  if (act === 'import') edImport();
   if (act === 'play') closeEditor(true);
   if (act === 'back') closeEditor(false);
   if (act === 'reset') edReset();
