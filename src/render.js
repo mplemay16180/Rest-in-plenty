@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191700';
+import { t } from './text.js?v=202612191707';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -123,8 +123,12 @@ function borderPieces(sim) {
 function drawBorderPiece(ctx, p) {
   const img = spriteOf(`art/borders/${p.kind}.png`);
   if (!img) return;
-  const w = BORDER.width * TW, h = w * img.height / img.width;
-  ctx.drawImage(img, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h);
+  // (sa demande) chaque morceau a sa teinte, sa taille (0,9 a 1,1) et parfois son miroir, tires de sa place
+  const n = hash(Math.round(p.cx * 2) + 13, Math.round(p.base) + 5);
+  const tone = OBSTACLE_TONES[Math.floor(n * OBSTACLE_TONES.length)];
+  const art = tone ? filtered(`art/borders/${p.kind}.png`, tone) : img;
+  const w = BORDER.width * TW * (0.9 + 0.2 * hash(Math.round(p.cx * 2), 3)), h = w * img.height / img.width;
+  drawFlip(ctx, art, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h, hash(Math.round(p.cx * 2) + 1, Math.round(p.base) + 9) < 0.5);
 }
 // Une trace de la nuit : un petit objet peint, et une petite lueur qui attire l'oeil
 const TRACE = { width: 0.62, anchor: [0.5, 0.975] };
@@ -146,6 +150,8 @@ function drawFlip(ctx, img, x, y, w, h, flip) {
   if (!flip) return ctx.drawImage(img, x, y, w, h);
   ctx.save(); ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.drawImage(img, -w / 2, y, w, h); ctx.restore();
 }
+// teintes des arbres de decor : tel quel, plus sombre, plus jaune, plus eteint
+const DECOR_TONES = [null, 'brightness(0.85) saturate(0.9)', 'hue-rotate(-10deg) saturate(1.05) brightness(1.04)', 'saturate(0.7) brightness(0.92)'];
 // teintes des obstacles : tel quel, plus chaud, plus froid et sombre, delave et moussu
 const OBSTACLE_TONES = [null, 'sepia(0.25) saturate(1.1) brightness(1.05)', 'hue-rotate(15deg) saturate(0.8) brightness(0.82)', 'saturate(0.55) brightness(0.95) hue-rotate(-10deg)'];
 function drawObstacle(ctx, o) {
@@ -225,7 +231,7 @@ function lumpNoise(sim) {
   cg.putImageData(craw, 0, 0);
   const big = document.createElement('canvas'); big.width = W; big.height = H;
   const bg = big.getContext('2d', { willReadFrequently: true });
-  bg.filter = 'blur(2px)'; bg.drawImage(coarse, 0, 0, W, H);
+  bg.filter = 'blur(5px)'; bg.drawImage(coarse, 0, 0, W, H);
   lumpCache = { W, H, data: bg.getImageData(0, 0, W, H).data };
   return lumpCache.data;
 }
@@ -294,7 +300,8 @@ export function residentPoint(r, pos) {
 // Refait seulement quand le terrain change (creuser, remblayer, charger une partie).
 const SHORE_SCALE = 4, SHORE_PAD = 2; // masques 4 fois plus petits que la carte ; 2 cases de marge
 // flou en px, seuil (et un 2e seuil pour une bande : l'ecume au ras de l'eau)
-const SHORE_LAYERS = { bank: [15, 0.04], sand: [11, 0.1], wet: [8, 0.27], water: [6, 0.42], deep: [10, 0.7], foam: [5, 0.38, 0.5] };
+// (sa remarque) flous plus larges : les berges suivent une courbe au lieu des marches des cases
+const SHORE_LAYERS = { bank: [18, 0.04], sand: [14, 0.1], wet: [11, 0.27], water: [9, 0.42], deep: [12, 0.7], foam: [8, 0.38, 0.5] };
 let shore = null; // { key, masks: { bank, sand, water }, layer }
 
 function shoreMasks(sim) {
@@ -316,6 +323,16 @@ function shoreMasks(sim) {
     const ey0 = y === 0 ? -SHORE_PAD : y, ey1 = y === height - 1 ? height + SHORE_PAD : y + 1;
     t.fillRect((ex0 + SHORE_PAD) * tw, (ey0 + SHORE_PAD) * th, (ex1 - ex0) * tw, (ey1 - ey0) * th);
   }
+  // (sa remarque : berges en escalier) d'abord on arrondit la forme de l'eau elle-meme : floue puis coupee a mi-hauteur,
+  // une diagonale de cases devient une ligne lisse ; toutes les couches partent de cette forme
+  {
+    const sm = document.createElement('canvas'); sm.width = W; sm.height = H;
+    const smg = sm.getContext('2d', { willReadFrequently: true });
+    smg.filter = 'blur(5px)'; smg.drawImage(tiles, 0, 0); smg.filter = 'none';
+    const d = smg.getImageData(0, 0, W, H), q = d.data;
+    for (let i = 0; i < q.length; i += 4) { const a = Math.max(0, Math.min(1, (q[i + 3] / 255 - 0.5) / 0.1 + 0.5)); q[i] = q[i + 1] = q[i + 2] = 255; q[i + 3] = Math.round(a * 255); }
+    t.clearRect(0, 0, W, H); smg.putImageData(d, 0, 0); t.drawImage(sm, 0, 0);
+  }
   // un bruit doux (graine fixe) pour que le bord du sable et de la berge ne soit pas trop regulier
   const noise = document.createElement('canvas'); noise.width = W; noise.height = H;
   const ng = noise.getContext('2d', { willReadFrequently: true });
@@ -333,7 +350,7 @@ function shoreMasks(sim) {
   cg.putImageData(craw, 0, 0);
   const big = document.createElement('canvas'); big.width = W; big.height = H;
   const bg = big.getContext('2d', { willReadFrequently: true });
-  bg.imageSmoothingEnabled = true; bg.filter = 'blur(3px)'; bg.drawImage(coarse, 0, 0, W, H);
+  bg.imageSmoothingEnabled = true; bg.filter = 'blur(7px)'; bg.drawImage(coarse, 0, 0, W, H); // assez flou pour ne pas faire de marches
   const lump = bg.getImageData(0, 0, W, H).data;
   const masks = {};
   for (const [name, [blur, cut, high]] of Object.entries(SHORE_LAYERS)) {
@@ -693,7 +710,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   for (const k of Object.keys(sim.s.trees)) {
     const [x, y] = k.split(',').map(Number);
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-    items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k), edge: !((x + ',' + (y + 1)) in sim.s.trees) });
+    items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k), edge: !((x + ',' + (y + 1)) in sim.s.trees), around: [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => ((x + dx) + ',' + (y + dy)) in sim.s.trees).length });
   }
   for (const tr of sim.s.traces || []) items.push({ base: (tr.y + 1) * TH - 6, trace: tr });
   for (const o of sim.s.obstacles || []) {
@@ -717,6 +734,9 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
   items.sort((a, b) => a.base - b.base);
   const residentPts = (ui.editing ? [] : sim.s.residents).map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
+  // (sa demande) rien ne depasse des cotes ni du bas de la carte (le haut reste ouvert : les cimes et le cadre du fond y montent)
+  ctx.save();
+  if (!sc.autoBorder) { ctx.beginPath(); ctx.rect(0, -50 * TH, sim.s.width * TW, (sim.s.height + 50) * TH); ctx.clip(); } // le cadre auto, lui, est dehors expres
   for (const it of items) {
     if (it.border) drawBorderPiece(ctx, it.border);
     else if (it.trace) drawTrace(ctx, it.trace, time);
@@ -724,12 +744,14 @@ export function drawWorld(ctx, sim, view, ui, time) {
     else if (it.decor) {
       const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);
       ctx.globalAlpha = hidden ? 0.5 : 1;
-      drawSpriteTree(ctx, it.decor, it.at[0], it.at[1], season);
+      // (sa demande) les arbres de decor varient aussi : taille et teinte tirees de leur place (le miroir est deja la)
+      const [dx, dy] = it.at, tn = DECOR_TONES[Math.floor(hash(dx * 9 + 4, dy * 7 + 1) * DECOR_TONES.length)];
+      drawSpriteTree(ctx, it.decor, dx, dy, season, 0.85 + 0.3 * hash(dy * 3 + 8, dx * 11 + 2), tn);
       ctx.globalAlpha = 1;
     } else if (it.tree) {
       const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
       ctx.globalAlpha = hidden ? 0.45 : 1;
-      drawTree(ctx, it.tree[0], it.tree[1], it.up, season, it.edge);
+      drawTree(ctx, it.tree[0], it.tree[1], it.up, season, it.edge, it.around);
       ctx.globalAlpha = 1;
     } else if (it.b) {
       const box = buildingBox(sim, it.b);
@@ -745,6 +767,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
       drawResident(ctx, sim, it.r, it.p, ui, time);
     }
   }
+  ctx.restore();
 
   // ---- bulles : pourquoi ca bloque ----
   for (const b of sim.s.buildings) {
@@ -1042,9 +1065,9 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
-function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
+function drawSpriteTree(ctx, kind, x, y, season, size = 1, tone = null) {
   if (LEAFY[kind]) {
-    const img = spriteOf(`art/trees/${kind}_${LEAFY_SEASON[season]}.png`);
+    const src = `art/trees/${kind}_${LEAFY_SEASON[season]}.png`, img = tone ? filtered(src, tone) : spriteOf(src);
     if (!img) return false;
     const [w0, [ax, ay]] = LEAFY[kind], w = w0 * size, h = w * img.height / img.width;
     const cx = (x + 0.5) * TW, cy = (y + 1) * TH - 4;
@@ -1084,7 +1107,9 @@ function forestKind(x, y) {
   const r = hash(x * 13 + 5, y * 17 + 3);
   return { dense, kind: r < 0.07 ? 'dead' : r < (dense ? 0.19 : 0.17) ? 'leafy' : 'spruce', pick: hash(y * 3 + 1, x * 5 + 2) };
 }
-function drawForestTree(ctx, x, y, season, edge) {
+function drawForestTree(ctx, x, y, season, edge, around = 4) {
+  // (sa demande) les arbres de lisiere et les isoles sont plus petits : la foret s'etale en douceur
+  const young = around >= 4 ? 1 : around === 3 ? 0.85 : around === 2 ? 0.72 : 0.6;
   const { dense, kind, pick } = forestKind(x, y);
   const sp = pick < 0.5 ? 'maple' : 'birch';
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 4;
@@ -1097,9 +1122,9 @@ function drawForestTree(ctx, x, y, season, edge) {
     return true;
   };
   let ok;
-  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick), ...LEAFY[sp][1]);
-  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick), ...LEAFY[sp][1]);
-  else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9));
+  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick) * young, ...LEAFY[sp][1]);
+  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young, ...LEAFY[sp][1]);
+  else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young);
   // un buisson devant les arbres de lisiere (plus souvent dans le motif aere)
   if (ok && edge && hash(x * 7 + 11, y * 3 + 9) < (dense ? 0.3 : 0.6)) {
     const b = filtered(`art/trees/maple_${LEAFY_SEASON[season]}.png`, FADED.bush, 0.55);
@@ -1111,9 +1136,9 @@ function drawForestTree(ctx, x, y, season, edge) {
   return ok;
 }
 
-function drawTree(ctx, x, y, up, season, edge = false) {
+function drawTree(ctx, x, y, up, season, edge = false, around = 4) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
-  if (up && drawForestTree(ctx, x, y, season, edge)) return;
+  if (up && drawForestTree(ctx, x, y, season, edge, around)) return;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3e27';
