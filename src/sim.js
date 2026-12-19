@@ -915,13 +915,14 @@ export class Sim {
 
   // L'eau d'un puits : la pire case de riviere qui le touche.
   waterOf(well) {
-    let worst = 0;
+    let worst = 0, touches = false;
     this.forFootprint(well.type, well.x, well.y, (cx, cy) => {
       for (const [ax, ay] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
-        if (this.inBounds(ax, ay) && this.terrain(ax, ay) === '~') worst = Math.max(worst, this.pollutionAt(ax, ay));
+        if (this.inBounds(ax, ay) && this.terrain(ax, ay) === '~') { touches = true; worst = Math.max(worst, this.pollutionAt(ax, ay)); }
       }
     });
-    return worst;
+    // (sa demande) un puits loin de l'eau puise dans la nappe souterraine, contaminee comme l'eau creusee
+    return touches ? worst : this.s.groundwater || 0;
   }
 
   // Une fois par seconde : les champs traites ruissellent, et la pollution descend le courant (vers le bas de la carte).
@@ -945,16 +946,16 @@ export class Sim {
       for (const d of down) next[d] = (next[d] || 0) + moving / down.length;
     }
     // l'eau creusee vient de la nappe souterraine, contaminee elle aussi : au moins la moyenne de la riviere
+    // (les puits loin de l'eau y puisent aussi)
     const dug = Object.keys(this.s.dug);
-    if (dug.length) {
-      let sum = 0, n = 0;
-      for (let y = 0; y < this.s.height; y++) for (let x = 0; x < this.s.width; x++) {
-        const k = x + ',' + y;
-        if (this.terrain(x, y) === '~' && !this.s.dug[k]) { sum += next[k] || 0; n++; }
-      }
-      const ground = n ? sum / n : 0;
-      for (const k of dug) next[k] = Math.max(next[k] || 0, ground);
+    let sum = 0, n = 0;
+    for (let y = 0; y < this.s.height; y++) for (let x = 0; x < this.s.width; x++) {
+      const k = x + ',' + y;
+      if (this.terrain(x, y) === '~' && !this.s.dug[k]) { sum += next[k] || 0; n++; }
     }
+    const ground = n ? sum / n : 0;
+    this.s.groundwater = Math.round(ground * 1000) / 1000;
+    for (const k of dug) next[k] = Math.max(next[k] || 0, ground);
     this.s.pollution = {};
     for (const k of Object.keys(next).sort()) {
       const v = Math.min(R.river.max, next[k]);

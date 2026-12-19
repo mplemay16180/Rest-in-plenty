@@ -822,3 +822,21 @@ test('le feu de la nuit 3 lance sa cinematique', () => {
   assert.equal(rep.cutscene, 'fire');
   assert.ok(rep.fire > 0);
 });
+
+test('un puits loin de l eau puise dans la nappe : aussi sale que la moyenne de la riviere', () => {
+  const sim = Sim.newGame(defs, map);
+  const field = find(sim, 'field'), well = find(sim, 'well');
+  toYear2(sim);
+  sim.put('barrel', 5);
+  assert.ok(sim.setSpray(field.id, true));
+  run(sim, 10 * 120);
+  let spot = null;
+  for (let y = 1; y < sim.s.height - 1 && !spot; y++) for (let x = 1; x < sim.s.width - 1 && !spot; x++) {
+    const dry = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].every(([a, b]) => sim.terrain(a, b) !== '~');
+    if (dry && sim.canPlace('well', x, y).ok) spot = [x, y];
+  }
+  assert.ok(spot, 'un puits se pose loin de l eau');
+  assert.ok(sim.s.groundwater > 0, 'la nappe est touchee');
+  assert.ok(sim.move(well.id, ...spot).ok);
+  assert.equal(sim.waterOf(well), sim.s.groundwater);
+});

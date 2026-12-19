@@ -145,7 +145,7 @@
       1
     ],
     "on": "land",
-    "touchWater": true,
+    
     "well": true,
     "look": {
       "color": "#6f7d86",
