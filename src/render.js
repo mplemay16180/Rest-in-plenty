@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191600';
+import { t } from './text.js?v=202612191602';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -520,18 +520,28 @@ function drawVoid(ctx, sim) {
   const key = sim.s.terrain.join('');
   if (!key.includes('V')) return;
   if (!voidCache || voidCache.key !== key) {
-    const k = 4, pad = 2; // petite image floutee, agrandie : des bords ronds
-    const c = document.createElement('canvas');
-    c.width = Math.ceil((width + 2 * pad) * TW / k); c.height = Math.ceil((height + 2 * pad) * TH / k);
-    const g = c.getContext('2d');
-    g.filter = 'blur(3px)'; g.fillStyle = VOID_COLOR;
+    const k = 4, pad = 2; // petite image : les cases, puis floutees et coupees a mi-hauteur = un contour rond et lisse
+    const tiles = document.createElement('canvas');
+    tiles.width = Math.ceil((width + 2 * pad) * TW / k); tiles.height = Math.ceil((height + 2 * pad) * TH / k);
+    const tg = tiles.getContext('2d');
+    tg.fillStyle = '#fff';
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       if (sim.terrain(x, y) !== 'V') continue;
       // au bord de la carte, le vide continue dehors (pas de liseré)
       const ex0 = x === 0 ? -pad : x, ex1 = x === width - 1 ? width + pad : x + 1;
       const ey0 = y === 0 ? -pad : y, ey1 = y === height - 1 ? height + pad : y + 1;
-      g.fillRect((ex0 + pad) * TW / k, (ey0 + pad) * TH / k, (ex1 - ex0) * TW / k, (ey1 - ey0) * TH / k);
+      tg.fillRect((ex0 + pad) * TW / k, (ey0 + pad) * TH / k, (ex1 - ex0) * TW / k, (ey1 - ey0) * TH / k);
     }
+    const c = document.createElement('canvas'); c.width = tiles.width; c.height = tiles.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.filter = 'blur(8px)'; g.drawImage(tiles, 0, 0); g.filter = 'none';
+    const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
+    const [vr, vg, vb] = [0x0b, 0x10, 0x13];
+    for (let i = 0; i < p.length; i += 4) {
+      const a = Math.max(0, Math.min(1, (p[i + 3] / 255 - 0.45) / 0.2 + 0.5));
+      p[i] = vr; p[i + 1] = vg; p[i + 2] = vb; p[i + 3] = Math.round(a * 255);
+    }
+    g.putImageData(img, 0, 0);
     voidCache = { key, c, pad };
   }
   const { c, pad } = voidCache;

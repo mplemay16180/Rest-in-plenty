@@ -2,7 +2,7 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612191600';
+import { Sim } from './sim.js?v=202612191602';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };
@@ -15,10 +15,19 @@ const LETTER = { forest: 'f', grass: 'g', dirt: 'd', meadow: 'm', ochre: 'o', sa
 export function blankMap(m, width, height) {
   const b = JSON.parse(JSON.stringify(m));
   Object.assign(b, { width, height, entry: [0, Math.floor(height / 2)], asphalt: [], decor: [], obstacles: [], borders: [], autoBorder: false });
-  b.terrain = Array.from({ length: height }, () => '.'.repeat(width));
+  // (sa demande) des coins arrondis de base : les coins sont du vide ('V'), qu'on peut repeindre
+  // (une case est plus large que haute : 48 x 32 px, donc l'arrondi prend 1,5 fois plus de rangees que de colonnes)
+  const rx = Math.max(3, Math.round(Math.min(width, height / 1.5) * 0.18)), ry = Math.round(rx * 1.5);
+  const cut = (x, y) => {
+    const dx = Math.max(0, rx - x - 0.5, x + 0.5 - (width - rx)) / rx, dy = Math.max(0, ry - y - 0.5, y + 0.5 - (height - ry)) / ry;
+    return dx > 0 && dy > 0 && dx * dx + dy * dy > 1;
+  };
+  b.terrain = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => cut(x, y) ? 'V' : '.').join(''));
   b.groundRows = Array.from({ length: height }, () => 'f'.repeat(width));
   b.treeRows = Array.from({ length: height }, () => '.'.repeat(width));
-  for (const o of [...b.buildings, ...b.residents]) { o.x = Math.min(o.x, width - 3); o.y = Math.min(o.y, height - 3); }
+  // (sa demande) aucun batiment : la carte part de rien ; les villageois restent, sans poste, au centre
+  b.buildings = [];
+  for (const r of b.residents) { r.work = null; r.x = Math.floor(width / 2); r.y = Math.floor(height / 2); }
   return b;
 }
 

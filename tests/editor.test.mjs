@@ -43,19 +43,20 @@ test("peindre de l'eau, poser et effacer un obstacle, deplacer un batiment", () 
   Sim.newGame(defs, m); // la carte tient toujours
 });
 
-test('une carte vide de 60 x 72 : le moulin et le pont attendent de l eau, le reste tient', () => {
+test('une carte vide de 60 x 72 : aucun batiment, coins arrondis, et le jeu la lance', () => {
   const m = blankMap(editableMap(defs, map), 60, 72);
   assert.equal(m.terrain.length, 72);
-  const sim = Sim.newGame(defs, m, true);
-  const waiting = sim.unplaced.map(u => u.type).sort();
-  assert.ok(waiting.includes('mill') && waiting.includes('bridge'));
-  assert.throws(() => Sim.newGame(defs, m)); // le jeu, lui, refuse une carte incomplete
-  // poser puis effacer une hutte ; effacer le champ libere Juniper
-  addBuilding(m, 'hut', 5, 60);
-  const n = m.buildings.length;
-  assert.ok(eraseAt(m, 5, 60, defs));
-  assert.equal(m.buildings.length, n - 1);
-  const fi = m.buildings.findIndex(b => b.type === 'field');
-  eraseAt(m, m.buildings[fi].x, m.buildings[fi].y, defs);
-  assert.equal(m.residents.find(r => r.name === 'Juniper').work, null);
+  assert.equal(m.buildings.length, 0);
+  assert.equal(m.terrain[0][0], 'V'); // un coin coupe
+  assert.equal(m.terrain[36][0], '.'); // le bord, lui, reste
+  assert.ok(m.residents.every(r => r.work === null));
+  const sim = Sim.newGame(defs, m);
+  assert.equal(sim.s.buildings.length, 0);
+  // poser puis effacer une hutte ; effacer un champ libere qui y travaillait
+  addBuilding(m, 'hut', 25, 30);
+  assert.ok(eraseAt(m, 25, 30, defs));
+  assert.equal(m.buildings.length, 0);
+  addBuilding(m, 'field', 20, 20); m.residents[0].work = 0;
+  eraseAt(m, 20, 20, defs);
+  assert.equal(m.residents[0].work, null);
 });
