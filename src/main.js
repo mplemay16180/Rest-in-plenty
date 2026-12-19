@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191458';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191458';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191458';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191501';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191501';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191501';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191458';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191458';
+import { createMusic } from './music.js?v=202612191501';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191501';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -1140,6 +1140,7 @@ function renderEditor() {
   h += `<button data-ed="undo">${esc(t('editor.undo'))}</button><button data-ed="export">${esc(t('editor.export'))}</button>`;
   h += `<button data-ed="reset" class="muted">${esc(t('editor.reset'))}</button></div>`;
   h += `<div class="blank"><small>${esc(t('editor.blank_size'))}</small><input id="edW" type="number" min="20" max="120" value="${ed.map.width}"> × <input id="edH" type="number" min="20" max="120" value="${Math.max(ed.map.height, 72)}"><button data-ed="blank">${esc(t('editor.blank'))}</button></div>`;
+  h += `<button data-ed="autoborder" aria-pressed="${ed.map.autoBorder !== false}">${esc(t(ed.map.autoBorder !== false ? 'editor.autoborder_on' : 'editor.autoborder_off'))}</button>`;
   h += `<div id="edWaiting"></div>`;
   h += `<small>${esc(t('editor.brushes'))}</small><div class="grid">${ED_BRUSHES.map(([tool, img]) => btn(tool, null, img ? { tex: img } : { mark: '⬛' }, t('editor.tool.' + tool))).join('')}</div>`;
   h += `<div class="sizes"><small>${esc(t('editor.size'))}</small>${[1, 2, 3, 4, 5].map(n => `<button data-size="${n}" aria-pressed="${ed.radius === n}">${n}</button>`).join('')}</div>`;
@@ -1154,8 +1155,7 @@ function renderEditor() {
   h += DECOR_KINDS.map(k => btn('decor', k, { img: `art/trees/${k}_summer.png` }, t('editor.decor.' + k))).join('');
   h += `</div><small>${esc(t('editor.borders'))}</small><div class="grid">`;
   h += BORDER_KINDS.map(k => btn('border', k, { img: `art/borders/${k}.png` }, t('editor.border.' + k))).join('');
-  h += `</div><button data-ed="autoborder" aria-pressed="${ed.map.autoBorder !== false}">${esc(t(ed.map.autoBorder !== false ? 'editor.autoborder_on' : 'editor.autoborder_off'))}</button>`;
-  h += `<small>${esc(t('editor.obstacles'))}</small><div class="grid">`;
+  h += `</div><small>${esc(t('editor.obstacles'))}</small><div class="grid">`;
   h += Object.keys(OBSTACLE_WIDTH).map(k => btn('obstacle', k, { img: `art/obstacles/${k}.png` }, t('editor.obstacle.' + k))).join('');
   h += `</div>`;
   edBox.innerHTML = h; edBox.hidden = false;
