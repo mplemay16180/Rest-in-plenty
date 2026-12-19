@@ -43,6 +43,7 @@
   "place.door_blocked": "Its door would be blocked",
   "place.needs_water_edge": "Must touch the river",
   "place.must_span": "A bridge must reach both banks",
+  "place.bridge_long": "Too wide for a bridge (8 tiles of water at most)",
   "status.storing": "Storing",
   "status.working": "Working",
   "status.no_worker": "Waiting for the {job}",

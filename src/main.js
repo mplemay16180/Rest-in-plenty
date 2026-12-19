@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191759';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191759';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191759';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191807';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191807';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191807';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191759';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191759';
+import { createMusic } from './music.js?v=202612191807';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191807';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -679,7 +679,7 @@ function updateGhost() {
     const [w, h] = buildings[ui.buildType].size;
     const x = tx - Math.floor((w - 1) / 2), y = ty - Math.floor((h - 1) / 2);
     const c = sim.canPlace(ui.buildType, x, y);
-    ui.ghost = { type: ui.buildType, x, y, ok: c.ok, reason: c.reason };
+    ui.ghost = { type: ui.buildType, x: c.len ? c.x : x, y, len: c.len, ok: c.ok, reason: c.reason };
   } else if (ui.tool === 'bury') {
     const c = sim.canPlace('memorial', tx, ty);
     ui.ghost = { type: 'memorial', x: tx, y: ty, ok: c.ok, reason: c.reason };
@@ -690,7 +690,7 @@ function updateGhost() {
     const b = sim.byId.get(ui.moving);
     const x = tx - ui.grab[0], y = ty - ui.grab[1];
     const c = sim.canPlace(b.type, x, y, b.id);
-    ui.ghost = { type: b.type, x, y, ok: c.ok, reason: c.reason };
+    ui.ghost = { type: b.type, x: c.len ? c.x : x, y, len: c.len, ok: c.ok, reason: c.reason };
   } else ui.ghost = null;
 }
 
@@ -1014,7 +1014,11 @@ function edApplyAt(x, y, first) {
   if (!first) return;
   if (tool === 'obstacle') { placeObstacle(m, ed.kind, x, y); ed.dirty = true; }
   if (tool === 'decor') { placeDecor(m, ed.kind, x, y); ed.dirty = true; }
-  if (tool === 'building') { addBuilding(m, ed.kind, x, y); ed.dirty = true; }
+  if (tool === 'building') {
+    const sp = sim.defs.buildings[ed.kind].spansWater && sim.bridgeSpan(x, y); // le pont va d'une rive a l'autre
+    addBuilding(m, ed.kind, sp ? sp.x : x, y); if (sp) m.buildings[m.buildings.length - 1].len = sp.len;
+    ed.dirty = true;
+  }
   if (tool === 'home') { addBuilding(m, 'hut', x, y); m.buildings[m.buildings.length - 1].owner = ed.kind; ed.dirty = true; }
   if (tool === 'memorial') { addBuilding(m, 'memorial', x, y); m.buildings[m.buildings.length - 1].tree = ed.kind; ed.dirty = true; }
   if (tool === 'border') { placeBorder(m, ed.kind, x, y); ed.dirty = true; }
@@ -1164,7 +1168,7 @@ function drawBrush() {
     ctx.beginPath(); ctx.ellipse((x + 0.5) * TW, (y + 0.5) * TH, r * TW, r * TH, 0, 0, Math.PI * 2); ctx.stroke();
   } else {
     if (ed.tool === 'border') ctx.strokeRect((x - 4) * TW, (y - 2) * TH, 9 * TW, 3 * TH);
-    else if (ed.tool === 'building' || ed.tool === 'home' || ed.tool === 'memorial') { const [w, hh] = buildings[ed.tool === 'building' ? ed.kind : ed.tool === 'home' ? 'hut' : 'memorial'].size || [1, 1]; ctx.strokeRect(x * TW, y * TH, w * TW, hh * TH); }
+    else if (ed.tool === 'building' || ed.tool === 'home' || ed.tool === 'memorial') { const [w, hh] = buildings[ed.tool === 'building' ? ed.kind : ed.tool === 'home' ? 'hut' : 'memorial'].size || [1, 1]; const sp = ed.tool === 'building' && buildings[ed.kind].spansWater && sim.bridgeSpan(x, y); if (sp) ctx.strokeRect(sp.x * TW, y * TH, sp.len * TW, hh * TH); else ctx.strokeRect(x * TW, y * TH, w * TW, hh * TH); }
     else if (ed.tool !== 'pan') { const w = ed.tool === 'obstacle' ? OBSTACLE_WIDTH[ed.kind] || 1 : 1; ctx.strokeRect((x - Math.floor((w - 1) / 2)) * TW, y * TH, w * TW, TH); }
   }
   ctx.restore();

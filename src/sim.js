@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191759';
+import { findPath } from './path.js?v=202612191807';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -12,6 +12,7 @@ export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
 const SPEED = { grass: 1.2, path: 2.4 }; // cases par seconde
+const BRIDGE_MAX = 8;                    // (sa demande) un pont enjambe 2 a 8 cases d'eau
 const RETRY_TICKS = 20;                  // un porteur bloque reessaie aux 2 secondes
 const IDLE_TICKS = 5;
 const ALERT_TICKS = 30;
@@ -141,7 +142,7 @@ export class Sim {
     this.byId = new Map();
     for (const b of this.s.buildings) {
       this.byId.set(b.id, b);
-      this.forFootprint(b.type, b.x, b.y, (x, y) => { this.occ[y * width + x] = b.id; });
+      this.forFootprint(b.type, b.x, b.y, (x, y) => { this.occ[y * width + x] = b.id; }, b.len);
     }
     this.routeCache = new Map();
   }
@@ -158,8 +159,10 @@ export class Sim {
   buildingAt(x, y) { return this.inBounds(x, y) ? this.byId.get(this.occ[y * this.s.width + x]) || null : null; }
   hasPath(x, y) { return !!this.s.paths[x + ',' + y]; }
 
-  forFootprint(type, x, y, fn) {
-    const [w, h] = this.defs.buildings[type].size;
+  // un pont a sa propre longueur (b.len) : il va d'une rive a l'autre
+  sizeOf(b) { const s = this.defs.buildings[b.type].size; return b.len ? [b.len, s[1]] : s; }
+  forFootprint(type, x, y, fn, len = 0) {
+    const [w0, h] = this.defs.buildings[type].size, w = len || w0;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) fn(x + i, y + j);
   }
 
@@ -200,10 +203,26 @@ export class Sim {
 
   // ---------- construction ----------
 
-  canPlace(type, x, y, ignoreId = 0) {
+  // (sa demande) le pont s'allonge tout seul : de la case d'eau visee, il va jusqu'aux deux rives (2 a 8 cases)
+  bridgeSpan(x, y) {
+    if (!this.inBounds(x, y) || this.terrain(x, y) !== '~') return null;
+    let x0 = x, x1 = x;
+    while (x0 > 0 && this.terrain(x0 - 1, y) === '~') x0--;
+    while (x1 < this.s.width - 1 && this.terrain(x1 + 1, y) === '~') x1++;
+    const len = x1 - x0 + 1;
+    return len >= 2 && len <= BRIDGE_MAX ? { x: x0, len } : { x: x0, len, tooLong: len > BRIDGE_MAX };
+  }
+
+  canPlace(type, x, y, ignoreId = 0, len = 0) {
     const d = this.defs.buildings[type];
     if (!d) return { ok: false, reason: 'place.unknown' };
-    const [w, h] = d.size;
+    if (d.spansWater && !len) {
+      const sp = this.bridgeSpan(x, y);
+      if (!sp) return { ok: false, reason: 'place.needs_water' };
+      if (sp.tooLong) return { ok: false, reason: 'place.bridge_long' };
+      x = sp.x; len = sp.len;
+    }
+    const h = d.size[1], w = len || d.size[0];
     let reason = null;
     const doors = this.s.buildings.filter(b => b.id !== ignoreId).map(b => this.doorOf(b)).filter(Boolean);
     this.forFootprint(type, x, y, (cx, cy) => {
@@ -217,7 +236,7 @@ export class Sim {
         if (other && other !== ignoreId) reason = 'place.blocked';
         else if (doors.some(([dx, dy]) => dx === cx && dy === cy)) reason = 'place.blocks_door';
       }
-    });
+    }, len);
     if (reason) return { ok: false, reason };
     if (d.door) {
       const dx = x + d.door[0], dy = y + d.door[1];
@@ -248,7 +267,7 @@ export class Sim {
         }
       }
     }
-    return { ok: true };
+    return len ? { ok: true, x, len } : { ok: true };
   }
 
   // Creuser ne doit pas casser un pont ; remblayer ne touche que l'eau creusee
@@ -306,7 +325,9 @@ export class Sim {
   place(type, x, y) {
     const check = this.canPlace(type, x, y);
     if (!check.ok) return check;
+    if (check.len) x = check.x;
     const b = { id: this.s.nextId++, type, x, y, inv: {}, resIn: {}, resOut: {}, prog: 0, status: '', vars: {}, alert: null };
+    if (check.len) b.len = check.len;
     if (this.defs.buildings[type].farm) { b.fert = this.rules.field.fertility; b.spray = false; b.doses = 0; }
     this.s.buildings.push(b);
     this.clearPaths(b);
@@ -331,8 +352,8 @@ export class Sim {
     this.forFootprint(b.type, b.x, b.y, (x, y) => {
       const k = x + ',' + y;
       if (k in this.s.trees) { if (this.treeStanding(k)) felled++; delete this.s.trees[k]; }
-    });
-    const [w, h] = this.def(b).size;
+    }, b.len);
+    const [w, h] = this.sizeOf(b);
     this.s.ruins = this.s.ruins.filter(r => r.x >= b.x + w || r.x + r.w <= b.x || r.y >= b.y + h || r.y + r.h <= b.y);
     return felled;
   }
@@ -364,6 +385,7 @@ export class Sim {
     const check = this.canPlace(b.type, x, y, id);
     if (!check.ok) return check;
     this.dropTasks(b);
+    if (check.len) { x = check.x; b.len = check.len; }
     b.x = x; b.y = y;
     this.clearPaths(b);
     for (const r of this.s.residents) if (r.work === id) r.atWork = false;
@@ -386,7 +408,7 @@ export class Sim {
 
   clearPaths(b) {
     if (this.def(b).on !== 'land') return;
-    this.forFootprint(b.type, b.x, b.y, (x, y) => { delete this.s.paths[x + ',' + y]; });
+    this.forFootprint(b.type, b.x, b.y, (x, y) => { delete this.s.paths[x + ',' + y]; }, b.len);
   }
 
   // Le terrain a change : on recalcule la grille et chacun recalculera son trajet.
@@ -589,7 +611,7 @@ export class Sim {
   treeStanding(k) { return k in this.s.trees && this.s.trees[k] <= this.s.day; }
 
   nearestTree(b) {
-    const [w, h] = this.def(b).size;
+    const [w, h] = this.sizeOf(b);
     const cx = b.x + (w - 1) / 2, cy = b.y + (h - 1) / 2;
     let best = null, bestD = Infinity;
     for (const k of Object.keys(this.s.trees).sort()) {
@@ -900,7 +922,7 @@ export class Sim {
 
   // La case de riviere ou ruisselle un champ : l'eau la plus proche de son centre.
   runoffTile(b) {
-    const [w, h] = this.def(b).size;
+    const [w, h] = this.sizeOf(b);
     const cx = b.x + (w - 1) / 2, cy = b.y + (h - 1) / 2;
     let best = null, bestD = Infinity;
     for (let y = 0; y < this.s.height; y++) for (let x = 0; x < this.s.width; x++) {
@@ -1209,7 +1231,7 @@ export class Sim {
         b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.build = 0; b.overtime = false;
         continue;
       }
-      const [w, h] = this.def(b).size;
+      const [w, h] = this.sizeOf(b);
       s.ruins.push({ x: b.x, y: b.y, w, h, day: s.day });
       this.removeBuilding(b);
     }

@@ -2,7 +2,7 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612191759';
+import { Sim } from './sim.js?v=202612191807';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };
@@ -34,7 +34,7 @@ export function blankMap(m, width, height) {
 // Le batiment de la carte sous une case (le plus recent d'abord), selon sa taille
 export function mapBuildingAt(m, defs, x, y) {
   for (let i = m.buildings.length - 1; i >= 0; i--) {
-    const b = m.buildings[i], d = defs.buildings[b.type], [w, h] = (d && d.size) || [1, 1];
+    const b = m.buildings[i], d = defs.buildings[b.type], [w0, h] = (d && d.size) || [1, 1], w = b.len || w0;
     if (x >= b.x && x < b.x + w && y >= b.y && y < b.y + h) return i;
   }
   return -1;

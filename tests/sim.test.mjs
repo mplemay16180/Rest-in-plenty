@@ -840,3 +840,26 @@ test('un puits loin de l eau puise dans la nappe : aussi sale que la moyenne de 
   assert.ok(sim.move(well.id, ...spot).ok);
   assert.equal(sim.waterOf(well), sim.s.groundwater);
 });
+
+test('le pont s allonge tout seul d une rive a l autre (2 a 8 cases)', () => {
+  const sim = Sim.newGame(defs, map);
+  // une riviere de 5 cases sur une rangee libre (et la suivante libre aussi)
+  const free = y => [...Array(12).keys()].every(x => sim.terrain(x, y) === '.' && !sim.buildingAt(x, y));
+  let y = 0; while (!(free(y) && free(y + 1))) y++;
+  const row = sim.s.terrain[y];
+  sim.s.terrain[y] = row.slice(0, 3) + '~~~~~' + row.slice(8);
+  sim.rebuild();
+  const c = sim.canPlace('bridge', 5, y);
+  assert.ok(c.ok, c.reason);
+  assert.equal(c.x, 3); assert.equal(c.len, 5);
+  const res = sim.place('bridge', 6, y);
+  assert.ok(res.ok, res.reason);
+  const b = sim.byId.get(res.id);
+  assert.equal(b.x, 3); assert.equal(b.len, 5);
+  for (let x = 3; x < 8; x++) assert.equal(sim.buildingAt(x, y), b, `la case ${x} est sous le pont`);
+  assert.equal(sim.buildingAt(8, y), null);
+  // trop large : 9 cases d'eau
+  sim.s.terrain[y + 1] = '.' + '~'.repeat(9) + '.' + sim.s.terrain[y + 1].slice(11);
+  sim.rebuild();
+  assert.equal(sim.canPlace('bridge', 4, y + 1).reason, 'place.bridge_long');
+});

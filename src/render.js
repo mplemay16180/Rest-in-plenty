@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191759';
+import { t } from './text.js?v=202612191807';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -288,7 +288,7 @@ function groundImage(ctx, sim) {
 
 export function buildingBox(sim, b) {
   const d = sim.def(b);
-  const [w, h] = d.size;
+  const [w, h] = sim.sizeOf(b);
   const H = d.look.height;
   return { x: b.x * TW, y: b.y * TH - H, w: w * TW, h: h * TH + H, base: (b.y + h) * TH, H };
 }
@@ -858,7 +858,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const d = sim.def(b);
   const box = buildingBox(sim, b);
   const { x, H } = box;
-  const top = b.y * TH, [w, h] = d.size;
+  const top = b.y * TH, [w, h] = sim.sizeOf(b);
   const W = w * TW, D = h * TH;
   const color = tint || d.look.color;
 
@@ -884,6 +884,11 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick;
   const img = !tint && !b.site && spriteOf(art.sprite);
+  if (img && b.len) { // le pont qui s'allonge : les deux bouts tels quels, les planches du milieu repetees
+    drawLongBridge(ctx, img, x + W / 2, top + D / 2, b.len, d.look);
+    drawnArt.delete(b);
+    return;
+  }
   if (img) {
     const [ax, ay] = art.anchor || d.look.anchor || [0.5, 1];
     const sw = (art.width || d.look.width || 1.4 * w) * TW * ART, sh = sw * img.height / img.width;
@@ -1066,6 +1071,24 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
   if (spec && put(`art/memorials/${name}.png`, spec[0], spec[1], spec[2])) return;
   const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
   if (img) { const w = 84 * ART, h = w * img.height / img.width; ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h); }
+}
+
+// Le pont de n cases : l'image fait 350 px pour 2 cases ; bout gauche 0-100, motif repete 100-168, bout droit 168-350.
+const BRIDGE_CUT = [100, 168, 350];
+function drawLongBridge(ctx, img, cx, cy, len, look) {
+  const k = img.width / 350, s = look.width * TW * ART / img.width; // meme hauteur qu'un pont de 2 cases
+  const sh = img.height * s, total = Math.max(look.width * TW * ART, (len + 1) * TW); // un demi-case sur chaque rive
+  const [a, b, c] = BRIDGE_CUT.map(v => v * k), left = a * s, right = (img.width - b) * s, unit = (b - a) * s;
+  const width = Math.max(total, left + right), x0 = cx - width / 2, y0 = cy - look.anchor[1] * sh;
+  ctx.drawImage(img, 0, 0, a, img.height, x0, y0, left, sh);
+  let x = x0 + left;
+  const end = x0 + width - right;
+  while (x < end - 0.5) {
+    const part = Math.min(unit, end - x);
+    ctx.drawImage(img, a, 0, (b - a) * part / unit, img.height, x, y0, part, sh);
+    x += part;
+  }
+  ctx.drawImage(img, b, 0, img.width - b, img.height, end, y0, right, sh);
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
@@ -1293,9 +1316,9 @@ function drawCarry(ctx, sim, good, x, y, size) {
 
 function drawGhost(ctx, sim, g, zoom) {
   const d = sim.defs.buildings[g.type];
-  const [w, h] = d.size;
+  const [w, h] = g.len ? [g.len, d.size[1]] : d.size;
   ctx.globalAlpha = 0.7;
-  drawBuilding(ctx, sim, { id: -1, type: g.type, x: g.x, y: g.y, inv: {}, status: '' }, 0, g.ok ? null : '#8a3b30');
+  drawBuilding(ctx, sim, { id: -1, type: g.type, x: g.x, y: g.y, len: g.len, inv: {}, status: '' }, 0, g.ok ? null : '#8a3b30');
   ctx.globalAlpha = 1;
   ctx.fillStyle = g.ok ? 'rgba(129, 217, 207, 0.25)' : 'rgba(224, 112, 90, 0.3)';
   ctx.fillRect(g.x * TW, g.y * TH, w * TW, h * TH);
