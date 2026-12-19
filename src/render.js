@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612192049';
+import { t } from './text.js?v=202612192116';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)

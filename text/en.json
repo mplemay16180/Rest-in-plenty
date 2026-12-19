@@ -2,6 +2,8 @@
   "game.title": "Rest in Plenty",
   "title.tagline": "Plenty Hill \u00b7 We're Only Gonna Grow",
   "title.begin": "Begin",
+  "clock.date": "{season} · Day {day}",
+  "clock.date_year": "Year {year} · {season} · Day {day}",
   "clock": "{season}, day {day} · {time}",
   "building.field": "Field",
   "building.granary": "Granary",

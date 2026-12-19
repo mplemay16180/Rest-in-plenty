@@ -114,8 +114,6 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #build .swatch { display: grid; place-items: center; width: 100%; height: 50px; border-radius: 6px; background-size: 160px; background-position: center;
   font-style: normal; font-size: 26px; color: #f4e8ce; text-shadow: 0 1px 3px #000; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
 #build kbd { font-size: 11px; opacity: 0.7; }
-body.rushing #tools { opacity: 0.45; pointer-events: none; }
-body.rushing #night { box-shadow: 0 0 0 2px #f8b579 inset; }
 
 /* les cinematiques : images en fondu, lent mouvement, une ligne de texte */
 #cutscene { position: fixed; inset: 0; background: #05070a; z-index: 50; cursor: pointer; overflow: hidden; }
@@ -289,3 +287,31 @@ body.editing .fold { display: none; }
 #actCard h2 { font: 56px 'Share Tech', sans-serif; color: #f6e9cf; margin: 6px 0 0; letter-spacing: 2px; }
 #actCard.out { transition: opacity .9s; opacity: 0; }
 @keyframes act-in { from { opacity: 0; } }
+
+/* (sa demande) la vitesse a gauche pres de l'heure ; la date et l'heure en plaques lisibles avec icones */
+#clock { margin: 0 4px 0 6px; display: flex; gap: 8px; align-items: center; }
+#clock .date, #clock .time { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; background: #2b2019; border: 2px solid #5a3c26; border-radius: 5px;
+  font: 19px/1 'Share Tech', system-ui, sans-serif; color: #f1e2c4; letter-spacing: .02em; box-shadow: inset 0 1px 0 #ffffff14; }
+#clock .time { font-size: 21px; color: #ffd89a; min-width: 128px; }
+#clock i { font-style: normal; font-size: 18px; }
+#clock .daybar { display: inline-block; width: 46px; height: 6px; margin-left: 4px; background: #00000066; border-radius: 3px; overflow: hidden; }
+#clock .daybar b { display: block; height: 100%; background: linear-gradient(90deg, #f8d27a, #f8b579); }
+#menuWrap { margin-left: auto; }
+
+/* (sa demande) menus en bandes pleine hauteur, du haut jusqu'en bas de l'ecran, moins larges */
+#top { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 2px; }
+#tools, #side { top: 60px; bottom: 0; max-height: none; overflow-y: auto; border-radius: 0; border-top: 0; border-bottom: 0; }
+#tools { left: 0; width: 292px; padding: 10px; border-left: 0; }
+#side { right: 0; width: 252px; padding: 10px; border-right: 0; }
+#build { grid-template-columns: repeat(3, 1fr); }
+#side .gauge { grid-template-columns: 24px 1fr 46px 44px; column-gap: 6px; padding: 4px 6px; }
+#side .jobs { grid-template-columns: repeat(3, 1fr); }
+#goal { top: 70px; }
+.fold { top: 70px; }
+#foldTools { left: 292px; }
+#foldSide { right: 252px; }
+body.no-tools #tools { transform: translateX(-300px); }
+body.no-side #side { transform: translateX(260px); }
+#hint { left: 292px; right: 252px; }
+body.no-tools #hint { left: 0; }
+body.no-side #hint { right: 0; }

@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192049';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192049';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192049';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192116';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192116';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192116';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192049';
-import { createMusic } from './music.js?v=202612192049';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192049';
+import { createDream } from './dream.js?v=202612192116';
+import { createMusic } from './music.js?v=202612192116';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192116';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -178,30 +178,10 @@ function saveMorning() {
   try { localStorage.setItem(MORNING_KEY, morning); } catch { /* en memoire seulement */ }
 }
 
-// Call It a Night : la journee file en avance rapide jusqu'a 20 h (on voit les chantiers du soir se faire),
-// la main et les outils sont bloques ; un 2e clic saute directement au bilan.
-// une heure de jeu passe en environ une seconde (sa demande)
-const RUSH_SPEED = Math.round(rules.day.realSeconds / (rules.day.endHour - rules.day.startHour));
-const nightBtn = document.getElementById('night');
-function stopRush() {
-  if (!ui.nightRush) return;
-  ui.nightRush = false;
-  document.body.classList.remove('rushing');
-  nightBtn.textContent = t('night.call');
-  setSpeed(ui.rushFrom || 1);
-}
-nightBtn.onclick = () => {
-  if (sim.s.report || sim.s.over) return;
-  if (ui.nightRush) { stopRush(); sim.endDay(); return; }
-  if (ui.held) dropHeld();
-  cancel();
-  ui.rushFrom = ui.speed || 1;
-  setSpeed(RUSH_SPEED);
-  ui.nightRush = true;
-  document.body.classList.add('rushing');
-  nightBtn.textContent = t('night.skip');
-  toast(t('night.rushing'));
-};
+// (sa demande) plus de Call It a Night : le bouton Fast prend sa vitesse, une heure de jeu par seconde ;
+// la nuit arrive toute seule a 20 h, comme avant
+const FAST_SPEED = Math.round(rules.day.realSeconds / (rules.day.endHour - rules.day.startHour));
+document.querySelector('#speed [data-speed="3"]').dataset.speed = FAST_SPEED;
 
 const reportBox = document.getElementById('report');
 let reportShown = false;
@@ -502,7 +482,6 @@ function renderKpi(id) {
 }
 
 function resetView() {
-  stopRush(); // une autre partie : plus d'avance rapide
   ui.selected = null; ui.moving = null; ui.ghost = null; ui.positions.clear();
   setTool('select');
 }
@@ -517,8 +496,24 @@ function setTool(tool, buildType = null) {
   updateHelp();
 }
 
+// (sa demande) la date et l'heure plus visibles, avec des icones : la saison, et le soleil ou la lune
+const SEASON_ICON = { spring: '🌱', summer: '☀️', autumn: '🍂', winter: '❄️' };
+let clockKey = '';
+function drawClock(sea, c) {
+  const h = c.hour + c.minute / 60;
+  const sky = h < 7 ? '🌅' : h < 17 ? '🌞' : h < 19 ? '🌇' : '🌙';
+  const time = String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0');
+  const key = sea.name + sea.dayIn + sea.year + time;
+  if (key === clockKey) return;
+  clockKey = key;
+  const date = t(sea.year > 1 ? 'clock.date_year' : 'clock.date', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year });
+  const part = Math.max(0, Math.min(1, (h - rules.day.startHour) / (rules.day.endHour - rules.day.startHour)));
+  document.getElementById('clock').innerHTML =
+    `<span class="date"><i>${SEASON_ICON[sea.name] || ''}</i>${esc(date)}</span>` +
+    `<span class="time"><i>${sky}</i>${time}<b class="daybar"><b style="width:${Math.round(part * 100)}%"></b></b></span>`;
+}
+
 function setSpeed(s) {
-  if (ui.nightRush && s !== RUSH_SPEED) return; // pendant l'avance rapide, la vitesse ne change pas
   ui.speed = s;
   for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', String(+b.dataset.speed === s));
 }
@@ -602,7 +597,7 @@ canvas.addEventListener('pointerdown', e => {
   lastPointer.x = e.clientX; lastPointer.y = e.clientY;
   if (ed && e.button === 0) return edDown(e);
   // pendant l'avance rapide du soir : on peut deplacer la vue (clic droit), mais pas toucher au village
-  drag = { button: ui.nightRush && e.button === 0 ? -1 : e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
+  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
   if (drag.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
   if (drag.button === 0 && ui.tool === 'select') {
     const hit = pick(...toWorld(e.clientX, e.clientY));
@@ -1065,7 +1060,6 @@ document.body.append(edBox);
 function openEditor() {
   let m = null;
   try { m = JSON.parse(localStorage.getItem(EDIT_KEY)); } catch { /* pas de brouillon */ }
-  stopRush();
   ed = { map: m && m.width ? m : editableMap(defs, startMap), tool: 'water', kind: null, radius: 1, undo: [], back: sim, down: false, dirty: false, built: 0, grab: null, lastTile: null };
   ui.selected = null; ui.held = null;
   document.body.classList.add('editing'); ui.editing = true;
@@ -1436,10 +1430,9 @@ function frame(now) {
     ctx.fillStyle = `rgba(12, 14, 40, ${sim.s.report || sim.s.over ? 0.55 : dusk * 0.45})`;
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
   }
-  if (sim.s.report || sim.s.over) stopRush(); // 20 h : le bilan prend le relais
   if ((sim.s.report || sim.s.over) && !reportShown) showReport();
   const sea = sim.season();
-  document.getElementById('clock').textContent = t(sea.year > 1 ? 'clock_year' : 'clock', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
+  drawClock(sea, c);
   canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
   placePanel();
   updateMusic(now);
