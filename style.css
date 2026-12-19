@@ -262,3 +262,30 @@ body.no-tools #foldTools { left: 0; }
 body.no-side #side { transform: translateX(330px); }
 body.no-side #foldSide { right: 0; }
 body.editing .fold { display: none; }
+
+/* le reve du moulin : le panneau de la machine, flou sur les bords, couleurs du reve */
+#dream { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; background: radial-gradient(ellipse at center, #1d2a3a 0%, #0a0c14 75%); cursor: default; }
+#dream .stage { position: relative; width: min(94vw, calc((100vh - 120px) * 1664 / 936)); aspect-ratio: 1664 / 936; filter: saturate(1.15) hue-rotate(-12deg);
+  animation: dream-breathe 6s ease-in-out infinite; -webkit-mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%); }
+#dream .panel { width: 100%; height: 100%; display: block; }
+#dream .part { position: absolute; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+#dream .click { pointer-events: auto; cursor: pointer; transition: filter .15s; }
+#dream .click:hover { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255, 220, 150, 0.7)); }
+#dream .valve { transition: transform .5s ease; }
+#dream .lever.pulled { animation: lever-pull .35s ease; }
+@keyframes lever-pull { 50% { margin-top: 2.2%; } }
+@keyframes dream-breathe { 50% { transform: scale(1.012); filter: saturate(1.25) hue-rotate(-18deg) blur(0.4px); } }
+#dream .line { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); margin: 0; width: min(760px, 90vw); text-align: center;
+  font-size: 21px; color: #e8dcff; text-shadow: 0 2px 8px #000; font-style: italic; }
+#dream .time { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(520px, 70vw); height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; overflow: hidden; }
+#dream .time i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c98d5a, #f8b579); }
+#dream.burst .stage { animation: dream-burst .5s; }
+@keyframes dream-burst { 30% { filter: brightness(0.2); } }
+#dream.won .stage { transition: filter 3.5s, opacity 3.5s; filter: brightness(1.6) blur(3px); opacity: 0; }
+
+/* l'ecran d'un acte */
+#actCard { position: fixed; inset: 0; z-index: 56; display: grid; place-content: center; text-align: center; background: rgba(8, 6, 4, 0.86); cursor: pointer; animation: act-in 1s ease; }
+#actCard small { font-size: 18px; letter-spacing: .4em; color: #c98d5a; }
+#actCard h2 { font: 56px 'Share Tech', sans-serif; color: #f6e9cf; margin: 6px 0 0; letter-spacing: 2px; }
+#actCard.out { transition: opacity .9s; opacity: 0; }
+@keyframes act-in { from { opacity: 0; } }

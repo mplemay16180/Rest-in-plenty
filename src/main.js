@@ -1,11 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191947';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191947';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191947';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192007';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192007';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192007';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191947';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191947';
+import { createDream } from './dream.js?v=202612192007';
+import { createMusic } from './music.js?v=202612192007';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192007';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -241,11 +242,33 @@ function endCut() {
 }
 cutBox.addEventListener('click', nextCut);
 
+// ---------- le reve du moulin, et l'ecran d'un acte ----------
+const dream = createDream({ t, music });
+const actBox = document.createElement('div');
+actBox.id = 'actCard'; actBox.hidden = true;
+document.body.append(actBox);
+function showAct(n, done) {
+  actBox.innerHTML = `<small>${esc(t('act.' + n))}</small><h2>${esc(t('act.' + n + '.name'))}</h2>`;
+  actBox.hidden = false; actBox.classList.remove('out');
+  const close = () => { actBox.classList.add('out'); setTimeout(() => { actBox.hidden = true; if (done) done(); }, 900); actBox.onclick = null; };
+  actBox.onclick = close;
+  setTimeout(() => { if (!actBox.hidden && !actBox.classList.contains('out')) close(); }, 4200);
+}
+
 function showReport() {
   const r = sim.s.report;
-  if (r && r.cutscene && !r.cutSeen && !sim.s.over) { // la cinematique d'abord, puis le bilan
+  // dans l'ordre : le reve, la cinematique, l'ecran du nouvel acte, puis le bilan
+  if (r && r.dream && !r.dreamSeen && !sim.s.over) {
+    reportShown = true;
+    return dream.play(() => { r.dreamSeen = true; reportShown = false; });
+  }
+  if (r && r.cutscene && !r.cutSeen && !sim.s.over) {
     reportShown = true;
     return playCutscene(r.cutscene, () => { r.cutSeen = true; reportShown = false; });
+  }
+  if (r && r.act && !r.actSeen && !sim.s.over) {
+    reportShown = true;
+    return showAct(r.act, () => { r.actSeen = true; reportShown = false; });
   }
   const card = reportBox.firstElementChild;
   if (sim.s.over) {
@@ -904,6 +927,8 @@ function placePanel() {
     anchor = { x: ru.x * TW, y: ru.y * TH, w: ru.w * TW };
   }
   const pw = panel.offsetWidth, ph = panel.offsetHeight;
+  // (sa demande) la fiche d'un villageois reste la ou on l'a ouverte : elle ne suit pas ses pas
+  if (sel.kind === 'r' && sel.at) { panel.style.left = sel.at[0] + 'px'; panel.style.top = sel.at[1] + 'px'; return; }
   let left, top;
   if (anchor) {
     const sx = (anchor.x - view.camX) * view.zoom, sy = (anchor.y - view.camY) * view.zoom, sw = anchor.w * view.zoom;
@@ -916,6 +941,7 @@ function placePanel() {
   left = Math.max(document.getElementById('tools').getBoundingClientRect().right + 10, Math.min(left, side.left - pw - 10));
   top = Math.max(76, Math.min(top, innerHeight - ph - 48));
   panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px';
+  if (sel.kind === 'r' && anchor) sel.at = [Math.round(left), Math.round(top)];
 }
 
 function renderPanel() {
@@ -1343,7 +1369,10 @@ goalEl.onclick = () => {
 
 // l'ecran titre (son panorama) : le temps attend qu'on commence
 let titleUp = true;
-document.getElementById('titleBegin').onclick = () => { titleUp = false; document.getElementById('title').hidden = true; };
+document.getElementById('titleBegin').onclick = () => {
+  titleUp = false; document.getElementById('title').hidden = true;
+  if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; showAct(1); } // une nouvelle partie : l'ecran de l'acte 1
+};
 
 function frame(now) {
   updateGoal(now);
@@ -1397,4 +1426,4 @@ setSpeed(1);
 saveMorning();
 renderPanel(); renderSide(); renderTrader();
 requestAnimationFrame(frame);
-window.afterUs = { get sim() { return sim; }, ui, view, music }; // pour les tests dans le navigateur
+window.afterUs = { dream, get sim() { return sim; }, ui, view, music }; // pour les tests dans le navigateur

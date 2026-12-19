@@ -1,5 +1,5 @@
 {
-  "_comment": "Les moments de l'histoire. when : night (le bilan de ce jour ou apres), year (l'aube de cette annee), lift (la main souleve ce personnage). needs : personnages qui doivent etre en sante, sinon le moment attend. margin : note de Mortimer (cle de text/en.json), gardee dans le registre. line : ce que dit le personnage. cutscene : la cinematique a montrer (data/cutscenes.json).",
+  "_comment": "Les moments de l'histoire. when : night (le bilan de ce jour ou apres), year (l'aube de cette annee), lift (la main souleve ce personnage). needs : personnages qui doivent etre en sante, sinon le moment attend. margin : note de Mortimer (cle de text/en.json), gardee dans le registre. line : ce que dit le personnage. cutscene : la cinematique a montrer (data/cutscenes.json). dawn : l'aube de ce jour. do : burnHuts, breakMill, dream + fixMill (mini-jeu du reve), act (ecran de l'acte suivant).",
   "cast": [
     "Muchu",
     "Pip",
@@ -21,6 +21,74 @@
       },
       "margin": "night.margin_fire",
       "cutscene": "fire"
+    },
+    {
+      "id": "clue_naps",
+      "when": {
+        "night": 5
+      },
+      "margin": "story.margin_naps"
+    },
+    {
+      "id": "pip_ghost",
+      "when": {
+        "night": 8
+      },
+      "needs": [
+        "Pip"
+      ],
+      "margin": "story.margin_pip_ghost"
+    },
+    {
+      "id": "clue_boots",
+      "when": {
+        "night": 11
+      },
+      "margin": "story.margin_boots"
+    },
+    {
+      "id": "pip_raccoon",
+      "when": {
+        "night": 14
+      },
+      "needs": [
+        "Pip"
+      ],
+      "margin": "story.margin_pip_raccoon"
+    },
+    {
+      "id": "lifted_hand",
+      "when": {
+        "night": 17
+      },
+      "margin": "story.margin_hand"
+    },
+    {
+      "id": "mill_breaks",
+      "when": {
+        "dawn": 20
+      },
+      "do": {
+        "breakMill": true
+      },
+      "margin": "story.margin_mill_breaks"
+    },
+    {
+      "id": "mill_dream",
+      "when": {
+        "night": 20
+      },
+      "do": {
+        "dream": true,
+        "fixMill": true,
+        "act": 2
+      },
+      "needs": [
+        "Marta",
+        "Pip"
+      ],
+      "margin": "story.margin_mill_fixed",
+      "cutscene": "soup"
     },
     {
       "id": "barrels",

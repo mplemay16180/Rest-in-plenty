@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191947';
+import { t } from './text.js?v=202612192007';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1419,7 +1419,7 @@ function drawHeld(ctx, r, h, time, zoom, sim) {
 }
 
 // (sa demande) ce qu'on porte : l'icone peinte de la ressource, au-dessus de la tete (centree sur x, y)
-const CARRY_ICONS = new Set(['grain', 'flour', 'wood', 'straw', 'barrel']);
+const CARRY_ICONS = new Set(['grain', 'flour', 'wood', 'straw', 'barrel', 'herbs']);
 function drawCarry(ctx, sim, good, x, y, size) {
   const img = CARRY_ICONS.has(good) && spriteOf(`art/icons/${good}.png`);
   if (img) { ctx.drawImage(img, x - size / 2, y - size / 2, size, size); return; }

@@ -881,3 +881,23 @@ test('menu Job : sans poste = porteur, et un poste pris renvoie l\'autre porter'
   assert.equal(marta.job, 'hauler');
   assert.equal(juniper.job, 'miller');
 });
+
+test('fin de l\'acte 1 : le moulin tombe en panne au jour 20, le reve le repare, puis la soupe et l\'acte 2', () => {
+  const sim = Sim.newGame(defs, read('data/map.json'));
+  for (const r of sim.s.residents) r.health = 100;
+  sim.s.day = 19;
+  for (const id of ['fire', 'clue_naps', 'pip_ghost', 'clue_boots', 'pip_raccoon', 'lifted_hand']) sim.s.story[id] = 1;
+  sim.endDay(); // nuit 19 -> aube 20
+  assert.equal(sim.s.day, 20);
+  assert.equal(sim.s.millBroken, true);
+  const mill = sim.s.buildings.find(b => b.type === 'mill');
+  sim.produce(mill);
+  assert.equal(mill.status, 'status.broken');
+  for (const r of sim.s.residents) r.health = 100;
+  const rep = sim.endDay(); // nuit 20
+  assert.equal(rep.dream, 'mill_dream');
+  assert.equal(rep.cutscene, 'soup');
+  assert.equal(rep.act, 2);
+  assert.equal(sim.s.millBroken, false);
+  assert.ok(sim.barrelsOpen()); // l'acte 2 commence avec les barils
+});

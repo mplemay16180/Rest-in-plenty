@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191947';
+import { findPath } from './path.js?v=202612192007';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -577,6 +577,7 @@ export class Sim {
       return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, b.moved ? 'status.site_moving' : 'status.site_ready', {});
     }
     if (d.farm && this.isWinter()) return setStatus(b, 'status.frozen', {});
+    if (this.s.millBroken && d.worker === 'miller') return setStatus(b, 'status.broken', {}); // la panne de la fin de l'acte 1
     if (d.care) { // l'infirmerie soigne la nuit, si quelqu'un y travaille et s'il y a des herbes
       const healer = this.s.residents.some(r => r.work === b.id);
       return setStatus(b, !healer ? 'status.no_worker' : (b.inv.herbs || 0) ? 'status.caring' : 'status.waiting_input', { job: d.worker, good: 'herbs' });
@@ -1218,6 +1219,10 @@ export class Sim {
       s.story[beat.id] = s.day;
       const doIt = beat.do || {};
       if (doIt.burnHuts) this.burnHuts(rep || {}, doIt.burnHuts);
+      if (doIt.breakMill) s.millBroken = true; // le moulin s'arrete
+      if (doIt.dream && rep) rep.dream = beat.id; // la nuit, le mini-jeu du reve (le moulin est repare au matin)
+      if (doIt.fixMill) s.millBroken = false;
+      if (doIt.act && rep) rep.act = doIt.act; // l'ecran du nouvel acte, apres la cinematique
       if (beat.cutscene && rep) rep.cutscene = beat.cutscene; // la cinematique passe avant le bilan
       if (beat.margin) {
         s.register.push({ day: s.day, key: beat.margin });
@@ -1231,6 +1236,7 @@ export class Sim {
   storyWhen(w, moment, extra) {
     if (!w) return false;
     if (w.night != null) return moment === 'night' && this.s.day >= w.night;
+    if (w.dawn != null) return moment === 'dawn' && this.s.day >= w.dawn; // l'aube de ce jour (ou apres)
     if (w.year != null) return moment === 'dawn' && this.season().year >= w.year;
     if (w.lift != null) return moment === 'lift' && extra.name === w.lift;
     return false;
