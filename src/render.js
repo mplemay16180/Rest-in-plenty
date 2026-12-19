@@ -21,7 +21,10 @@ function spriteOf(src) {
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
 const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45] };
-const TREES = { spruce: ['art/trees/spruce.png', 60], maple: ['art/trees/maple.png', 104], birch: ['art/trees/birch.png', 66], willow: ['art/trees/willow.png', 116] };
+const TREES = { spruce: ['art/trees/spruce.png', 60] };
+// les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
+const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
+const LEAFY_SEASON = ['summer', 'summer', 'autumn', 'winter'];
 const patterns = new Map();
 function patternOf(ctx, key) {
   const [src, scale] = GROUND[key];
@@ -52,6 +55,7 @@ function treeImage(kind, season) {
   }
   return tinted.get(key);
 }
+const RUIN = { sprite: 'art/buildings/hut_ruins.png', anchor: [0.5, 0.893], width: 2.16 }; // les huttes brulees
 let scenery = { asphalt: [], decor: [] };
 export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [] }; }
 
@@ -236,8 +240,17 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
 
   // les ruines du feu : de la cendre et des poutres noircies
+  const ruinImg = spriteOf(RUIN.sprite);
   for (const r of sim.s.ruins) {
     const px = r.x * TW, py = r.y * TH, W = r.w * TW, D = r.h * TH;
+    if (ruinImg) { // la hutte brulee peinte, posee comme la hutte ; la fumee monte encore
+      const sw = RUIN.width * TW, sh = sw * ruinImg.height / ruinImg.width;
+      ctx.drawImage(ruinImg, px + W / 2 - RUIN.anchor[0] * sw, py + D - RUIN.anchor[1] * sh, sw, sh);
+      const k = (time / 2400 + r.x * 0.1) % 1;
+      ctx.fillStyle = `rgba(150, 150, 150, ${0.25 * (1 - k)})`;
+      ctx.beginPath(); ctx.ellipse(px + W / 2, py + D / 2 - 10 - k * 30, 6 + k * 8, 4 + k * 5, 0, 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
     ctx.fillStyle = '#2b2623';
     ctx.fillRect(px + 3, py + 3, W - 6, D - 6);
     ctx.fillStyle = 'rgba(120, 110, 100, 0.35)';
@@ -428,6 +441,17 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     }
     return;
   }
+  const siteImg = b.site && !tint && d.look.siteSprite && spriteOf(d.look.siteSprite);
+  if (siteImg) { // le chantier peint, et une barre qui montre le travail fait
+    const [ax, ay] = d.look.siteAnchor || [0.5, 1];
+    const sw = (d.look.width || 1.4 * w) * TW, sh = sw * siteImg.height / siteImg.width;
+    ctx.drawImage(siteImg, x + W / 2 - ax * sw, top + D - ay * sh, sw, sh);
+    const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
+    ctx.fillStyle = 'rgba(14, 20, 22, 0.8)'; ctx.fillRect(x + 8, top + D + 2, W - 16, 5);
+    ctx.fillStyle = '#f8b579'; ctx.fillRect(x + 9, top + D + 3, (W - 18) * done, 3);
+    if (b.overtime) { ctx.font = '14px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⏱', x + W - 10, top + 8); }
+    return;
+  }
   if (b.site) {
     // un chantier : les fondations, puis une charpente qui monte avec le travail
     const done = b.build / (sim.siteSeconds(b) * 10);
@@ -507,6 +531,16 @@ export function drawBuilding(ctx, sim, b, time, tint) {
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
 function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
+  if (LEAFY[kind]) {
+    const img = spriteOf(`art/trees/${kind}_${LEAFY_SEASON[season]}.png`);
+    if (!img) return false;
+    const [w0, [ax, ay]] = LEAFY[kind], w = w0 * size, h = w * img.height / img.width;
+    const cx = (x + 0.5) * TW, cy = (y + 1) * TH - 4;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.25, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
+    return true;
+  }
   const img = treeImage(kind, season);
   if (!img) return false;
   const w = TREES[kind][1] * size, h = w * img.height / img.width;
@@ -541,7 +575,7 @@ function drawTree(ctx, x, y, up, season) {
 const KIND = { villager: { face: '#e8d6b8' }, opossum: { face: '#d9d4cc', ears: '#2c2626' }, swallow: { face: '#f1e6dc', body: '#24324f' } };
 
 function drawResident(ctx, sim, r, p, ui, time) {
-  if (r.child) { // un enfant : plus petit
+  if (r.child && !ownSize(r)) { // un enfant : plus petit
     const { x, y } = residentPoint(r, p);
     ctx.save(); ctx.translate(x, y); ctx.scale(0.7, 0.7); ctx.translate(-x, -y);
     drawAdult(ctx, sim, r, p, ui, time);
@@ -549,8 +583,54 @@ function drawResident(ctx, sim, r, p, ui, time) {
   } else drawAdult(ctx, sim, r, p, ui, time);
 }
 
+// Les villageois peints : un personnage par nom connu, sinon selon l'espece.
+const CAST = new Set(['marta', 'muchu', 'barnaby', 'pip', 'mortimer', 'juniper', 'agatha', 'mole']);
+const WALK = ['walkA', 'idle', 'walkB', 'idle']; // 200 ms par pose
+const LOOK_H = 42; // hauteur de la case du personnage, en px
+function lookOf(r) {
+  const name = (r.name || '').toLowerCase();
+  if (CAST.has(name)) return name;
+  if (r.kind === 'opossum') return r.child ? 'opossum_child' : 'opossum_adult';
+  if (r.kind === 'swallow') return 'swallow';
+  return 'mouse';
+}
+export const ownSize = r => ['pip', 'opossum_child'].includes(lookOf(r)); // deja dessines petits
+
+function drawPainted(ctx, sim, r, x, y, pose) {
+  const img = spriteOf(`art/villagers/${pose}/${lookOf(r)}.png`);
+  if (!img) return false;
+  const sick = r.health < sim.rules.needs.sickBelow;
+  if (sick) ctx.filter = 'sepia(0.45) hue-rotate(35deg) saturate(1.3)'; // un malade a le teint verdatre
+  ctx.drawImage(img, x - LOOK_H / 2, y + 4 - LOOK_H, LOOK_H, LOOK_H);
+  if (sick) ctx.filter = 'none';
+  return true;
+}
+
 function drawAdult(ctx, sim, r, p, ui, time) {
   const { x, y } = residentPoint(r, p);
+  if (spriteOf(`art/villagers/idle/${lookOf(r)}.png`)) {
+    const moving = r.route && r.route.length;
+    const pose = moving ? WALK[Math.floor(time / 200 + r.id) % 4] : 'idle';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath(); ctx.ellipse(x, y + 4, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    drawPainted(ctx, sim, r, x, y, pose);
+    if (r.carry) {
+      const g = sim.defs.goods[r.carry.good];
+      ctx.fillStyle = g ? g.color : '#fff';
+      ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.5;
+      ctx.fillRect(x - 6, y - LOOK_H - 4, 12, 9);
+      ctx.strokeRect(x - 6, y - LOOK_H - 4, 12, 9);
+    }
+    const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
+    if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
+      ctx.font = '14px "Share Tech", system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#f4e8ce';
+      ctx.fillText(r.name, x, y - LOOK_H - 6);
+      if (sel) { ctx.strokeStyle = '#f8b579'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + 4, 12, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    return;
+  }
   const kind = KIND[r.kind] || KIND.villager;
   const moving = r.route && r.route.length;
   const bob = moving ? Math.abs(Math.sin(time / 140 + r.id)) * 2 : 0;
@@ -588,6 +668,17 @@ function drawAdult(ctx, sim, r, p, ui, time) {
 function drawHeld(ctx, r, h, time, zoom, sim) {
   const x = h.wx, y = h.wy;
   const sway = Math.sin(time / 120) * 3;
+  if (spriteOf(`art/villagers/idle/${lookOf(r)}.png`)) { // le personnage peint se balance dans la main
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath(); ctx.ellipse(x, y + 26, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(x, y - 14); ctx.rotate(sway * 0.05); ctx.translate(-x, -(y - 14));
+    const s = r.child && !ownSize(r) ? 0.7 : 1;
+    ctx.translate(x, y + 10); ctx.scale(s, s); ctx.translate(-x, -(y + 10));
+    drawPainted(ctx, sim, r, x, y + 6, sway > 0 ? 'walkA' : 'walkB');
+    ctx.restore();
+    bubble(ctx, x, y - 36, h.cry, '#f8b579', zoom);
+    return;
+  }
   // l'ombre au sol, sous la main
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath(); ctx.ellipse(x, y + 26, 7, 3, 0, 0, Math.PI * 2); ctx.fill();

@@ -115,3 +115,11 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Outils Water (6) et Land (7) : on glisse sur la carte ; chaque case devient un petit chantier sans materiaux, fait par tout le monde le soir. On ne remblaie que l'eau creusee (pas la vieille riviere), on ne casse pas l'appui d'un pont ni la seule eau d'un moulin ou d'un puits. Erase enleve aussi un chantier pas fini.
 - L'eau creusee vient de la nappe souterraine, contaminee elle aussi : chaque case creusee est au moins aussi sale que la moyenne de la riviere (`flow()` dans `src/sim.js`).
 - Berge et sable aux contours arrondis, dessines tout seuls autour de l'eau (masques flous dans `src/render.js`, refaits quand le terrain change).
+
+## Les villageois peints, les icones, la hutte et les saisons
+
+- Villageois : `art/villagers/<pose>/<personnage>.png` (idle, walkA, walkB ; 96 px, reduits depuis ses planches de 256). Un personnage par nom connu (Marta, Muchu, Barnaby, Pip, Mortimer, Juniper, Agatha, taupe), sinon selon l'espece (opossum, hirondelle), sinon la souris. Marche : walkA, idle, walkB, idle, 200 ms par pose. Voir `lookOf` dans `src/render.js`.
+- Icones de la barre de droite : `art/icons/*.png` (64 px), branchees dans `data/icons.json`.
+- Hutte : chantier peint (`look.siteSprite`, avec une barre d'avancement) et ruines du feu peintes (`RUIN` dans `src/render.js`).
+- Erable, bouleau et saule : une image par saison (printemps = ete), meme recadrage pour toutes les saisons. Les souches sont pretes dans `art/trees/*_stump.png` mais pas encore utilisees (ces arbres ne se coupent pas encore).
+- Ses originaux : `02_Art\Rest_in_Plenty_Suite_Art` sur son PC (copie dans les fichiers du projet, `after-us-art/suite/`).
