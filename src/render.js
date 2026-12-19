@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191940';
+import { t } from './text.js?v=202612191941';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -440,6 +440,9 @@ function blitVisible(ctx, img, view, padX, padY) {
 }
 
 function drawShore(ctx, sim, waterAll, time, view, ground) {
+  // (sa demande, 2026-12-19) l'eau est fixe : animee 10 fois par seconde, elle paraissait saccadee.
+  // L'image n'est refaite que toutes les 2 s, pour suivre la pollution.
+  const clock = time; time = 0;
   const sh = shoreMasks(sim), { width, height } = sim.s;
   const all = g => g.fillRect(-SHORE_PAD * TW, -SHORE_PAD * TH, (width + 2 * SHORE_PAD) * TW, (height + 2 * SHORE_PAD) * TH);
   if (!sh.still && patternOf(ctx, 'sand')) { // la berge et le sable ne bougent pas : peints une fois, sa texture chargee
@@ -467,7 +470,7 @@ function drawShore(ctx, sim, waterAll, time, view, ground) {
   if (!sh.comp) { sh.comp = document.createElement('canvas'); sh.comp.width = sh.layer.width; sh.comp.height = sh.layer.height; sh.compRect = null; }
   const cr = sh.compRect, inside = cr && vr.x >= cr.x && vr.y >= cr.y && vr.x + vr.w <= cr.x + cr.w && vr.y + vr.h <= cr.y + cr.h;
   sh.compAge = (sh.compAge || 0) + 1; // et jamais plus d'une image sur trois : sur un PC lent, l'eau ne doit pas tout ralentir
-  if (!inside || (time - sh.compTime > 100 && sh.compAge >= 3) || sh.compParts !== (sh.still ? 1 : 0) + (sh.over ? 2 : 0) || sh.compGround !== ground.img) {
+  if (!inside || clock - sh.compTime > 2000 || sh.compParts !== (sh.still ? 1 : 0) + (sh.over ? 2 : 0) || sh.compGround !== ground.img) {
     const M = 96; // une marge : on peut se promener un peu sans tout refaire
     const r = { x: Math.max(0, vr.x - M), y: Math.max(0, vr.y - M) };
     r.w = Math.min(sh.comp.width, vr.x + vr.w + M) - r.x; r.h = Math.min(sh.comp.height, vr.y + vr.h + M) - r.y;
@@ -490,7 +493,7 @@ function drawShore(ctx, sim, waterAll, time, view, ground) {
     }
     c.restore();
     sh.compGround = ground.img;
-    sh.compRect = r; sh.compTime = time; sh.compAge = 0; sh.compParts = (sh.still ? 1 : 0) + (sh.over ? 2 : 0);
+    sh.compRect = r; sh.compTime = clock; sh.compAge = 0; sh.compParts = (sh.still ? 1 : 0) + (sh.over ? 2 : 0);
   }
   blitVisible(ctx, sh.comp, view, ...P);
   ctx.save();
