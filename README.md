@@ -169,3 +169,6 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Le jeu reconstruit la carte a chaque changement (Sim.newGame) : ce qu'on voit est la vraie carte de depart. Un coup qui casse la carte (porte noyee, pont a sec) est annule.
 - Le brouillon reste dans le navigateur. Export telecharge map.json : le mettre dans data/ pour en faire la carte du jeu.
 - Dans map.json, l'editeur ecrit le sol et les arbres case par case : groundRows (f sous-bois, g herbe, d terre) et treeRows (T = epinette).
+- Carte vide (taille au choix, 60 x 72 par defaut) : les batiments restent ; ceux qui ne tiennent plus (moulin, pont, puits sans eau) sont en rouge et listes, a deplacer avant de jouer.
+- Palette Buildings (poser), morceaux de bordure (map.borders, [sorte, centre x, pied y] en cases), cadre automatique on/off (map.autoBorder), pinceau No building (case '#').
+- Avant chaque commit : python3 tools/stamp.py (numero de version sur les modules, contre le cache du navigateur).

@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191442';
+import { findPath } from './path.js?v=202612191449';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -28,7 +28,8 @@ export class Sim {
 
   // ---------- creation, sauvegarde, chargement ----------
 
-  static newGame(defs, map) {
+  // lenient (editeur) : un batiment qui ne tient pas n'arrete pas tout, il va dans s.unplaced
+  static newGame(defs, map, lenient = false) {
     const s = {
       version: SAVE_VERSION, tick: 0, nextId: 1,
       width: map.width, height: map.height, terrain: map.terrain.slice(),
@@ -51,20 +52,26 @@ export class Sim {
     // la carte faite dans l'editeur : le sol case par case (f sous-bois, g herbe, d terre)
     if (map.groundRows) map.groundRows.forEach((row, y) => [...row].forEach((c, x) => { if (GROUND_LETTERS[c]) s.ground[x + ',' + y] = GROUND_LETTERS[c]; }));
     const sim = new Sim(defs, s);
-    const ids = map.buildings.map(b => {
+    const unplaced = [];
+    const ids = map.buildings.map((b, i) => {
       const r = sim.place(b.type, b.x, b.y);
+      if (!r.ok && lenient) { unplaced.push({ i, type: b.type, x: b.x, y: b.y, reason: r.reason }); return null; }
       if (!r.ok) throw new Error(`Carte invalide : ${b.type} en ${b.x},${b.y} (${r.reason})`);
       if (b.inv) Object.assign(sim.byId.get(r.id).inv, b.inv); // provisions de depart
       if (b.owner) sim.byId.get(r.id).owner = b.owner; // la maison d'un personnage
       if (b.tree) Object.assign(sim.byId.get(r.id), { tree: b.tree, past: true }); // l'arbre d'un proche mort avant l'histoire
       return r.id;
     });
+    sim.unplaced = unplaced;
     sim.plantForest(map.forest || []);
     // les arbres poses un a un dans l'editeur (T)
     if (map.treeRows) map.treeRows.forEach((row, y) => [...row].forEach((c, x) => {
       if (c === 'T' && sim.inBounds(x, y) && sim.terrain(x, y) === '.' && !sim.buildingAt(x, y)) s.trees[x + ',' + y] = 0;
     }));
-    for (const r of map.residents) sim.addResident(r.name, r.job, r.work != null ? ids[r.work] : null, r.x, r.y, 'villager', !!r.child);
+    for (const r of map.residents) {
+      const x = Math.min(r.x, map.width - 1), y = Math.min(r.y, map.height - 1);
+      sim.addResident(r.name, r.job, r.work != null ? ids[r.work] ?? null : null, x, y, 'villager', !!r.child);
+    }
     return sim;
   }
 

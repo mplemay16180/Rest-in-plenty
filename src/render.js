@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191442';
+import { t } from './text.js?v=202612191449';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -85,9 +85,10 @@ function treeImage(kind, season) {
 }
 const RUIN = { sprite: 'art/buildings/hut_ruins.png', anchor: [0.5, 0.893], width: 2.16 }; // les huttes brulees
 let scenery = { asphalt: [], decor: [], width: 0 };
-export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [], width: map.width }; }
+export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [], borders: map.borders || [], autoBorder: map.autoBorder !== false, width: map.width }; }
+export const BORDER_KINDS = ['north', 'spruce', 'overpass', 'landfill', 'cars', 'dead'];
 // le decor de la carte ne va qu'avec une partie sur la meme carte (une vieille sauvegarde de la petite carte n'en a pas)
-const sceneryOf = sim => sim.s.width === scenery.width ? scenery : { asphalt: [], decor: [] };
+const sceneryOf = sim => sim.s.width === scenery.width ? scenery : { asphalt: [], decor: [], borders: [], autoBorder: true };
 
 // Les obstacles peints : point de pose (au sol) et largeur en cases (Placement_vallee.json de son art)
 const OBSTACLES = {
@@ -619,7 +620,10 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
   const vx0 = view.camX - BORDER.width * TW, vx1 = view.camX + view.cssW / view.zoom + BORDER.width * TW;
   const vy0 = view.camY, vy1 = view.camY + view.cssH / view.zoom + 5 * TH;
-  for (const p of borderPieces(sim)) if (p.cx * TW > vx0 && p.cx * TW < vx1 && p.base > vy0 && p.base < vy1) items.push({ base: p.base, border: p });
+  // le cadre automatique autour de la vallee (on peut l'enlever dans l'editeur), puis les morceaux poses a la main
+  const sc = sceneryOf(sim);
+  const pieces = (sc.autoBorder ? borderPieces(sim) : []).concat(sc.borders.map(([kind, cx, by]) => ({ kind, cx, base: by * TH })));
+  for (const p of pieces) if (p.cx * TW > vx0 && p.cx * TW < vx1 && p.base > vy0 && p.base < vy1) items.push({ base: p.base, border: p });
   for (const [kind, x, y] of sceneryOf(sim).decor) {
     if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
     items.push({ base: (y + 1) * TH - 2, decor: kind, at: [x, y] });
