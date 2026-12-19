@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191814';
+import { t } from './text.js?v=202612191815';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -185,7 +185,7 @@ function autoDirt(sim) {
     const d = sim.def(b);
     if (d.walkable || d.farm || b.type === 'memorial') continue;
     const [w, h] = d.size;
-    for (let y = b.y - 1; y <= b.y + h; y++) for (let x = b.x - 1; x <= b.x + w; x++) near.add(x + ',' + y);
+    for (let y = b.y; y < b.y + h; y++) for (let x = b.x; x < b.x + w; x++) near.add(x + ',' + y); // (sa demande) juste sous la maison, plus d'anneau autour
     const door = sim.doorOf(b);
     if (door) near.add(door[0] + ',' + (door[1] + 1));
   }
@@ -895,9 +895,9 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
       // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
-      const rx = Math.max(W, sw * 0.62) * 0.6, ry = 15; // discret : une vraie base peinte viendra (prompt 6)
+      const rx = Math.max(W, sw * 0.62) * 0.5, ry = 12; // discret : une vraie base peinte viendra (prompt 6)
       const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      halo.addColorStop(0, 'rgba(140, 96, 54, 0.95)'); halo.addColorStop(0.55, 'rgba(140, 96, 54, 0.75)'); halo.addColorStop(1, 'rgba(140, 96, 54, 0)');
+      halo.addColorStop(0, 'rgba(140, 96, 54, 0.8)'); halo.addColorStop(0.55, 'rgba(140, 96, 54, 0.5)'); halo.addColorStop(1, 'rgba(140, 96, 54, 0)');
       ctx.save(); ctx.translate(px, py); ctx.scale(rx, ry);
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
