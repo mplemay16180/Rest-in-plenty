@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612192026';
+import { findPath } from './path.js?v=202612192030';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -505,10 +505,11 @@ export class Sim {
   // ---------- inventaires ----------
 
   // Ce qu'un batiment attend qu'on lui livre : les materiaux d'un chantier, ou les ingredients d'une recette.
-  needs(b) { return b.site ? this.siteCost(b) : (this.def(b).input || {}); }
+  needs(b) { if (b.hold) return {};
+    return b.site ? this.siteCost(b) : (this.def(b).input || {}); }
   capacity(b, g) {
     const d = this.def(b);
-    if (b.site) return this.siteCost(b)[g] || 0;
+    if (b.site) return b.hold ? 0 : this.siteCost(b)[g] || 0;
     return (d.input && d.input[g]) || (d.output && d.output[g]) || (d.storage && d.storage[g]) || 0;
   }
   accepts(b, g) { const d = this.def(b); return !!(this.needs(b)[g] || (!b.site && d.storage && d.storage[g])); }
@@ -572,6 +573,7 @@ export class Sim {
   produce(b) {
     const d = this.def(b);
     if (b.alert && b.alert.until < this.s.tick) b.alert = null;
+    if (b.hold) return setStatus(b, 'status.site_hold', {}); // brulee : attend que le joueur demande la reparation
     if (b.site) {
       const missing = Object.entries(this.siteCost(b)).find(([g, n]) => (b.inv[g] || 0) < n);
       return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, b.moved ? 'status.site_moving' : 'status.site_ready', {});
@@ -647,7 +649,7 @@ export class Sim {
     const M = this.rules.move, d = this.def(b);
     return b.moved ? (d.build || M.baseSeconds) * M.factor : d.build;
   }
-  siteReady(b) { return b.site && Object.entries(this.siteCost(b)).every(([g, n]) => (b.inv[g] || 0) >= n); }
+  siteReady(b) { return b.site && !b.hold && Object.entries(this.siteCost(b)).every(([g, n]) => (b.inv[g] || 0) >= n); }
 
   // Le chantier pret le plus proche, si c'est le soir ou s'il est en heures supplementaires.
   siteFor(r) {
@@ -724,6 +726,15 @@ export class Sim {
     this.byId.get(res.id).name = body.name;
     body.site = res.id;
     return res;
+  }
+
+  // Le joueur decide de reparer une maison brulee : le chantier demarre.
+  repair(id) {
+    const b = this.byId.get(id);
+    if (!b || !b.hold) return false;
+    delete b.hold;
+    this.changed();
+    return true;
   }
 
   setOvertime(id, on) {
@@ -1249,7 +1260,7 @@ export class Sim {
     for (const b of huts) {
       if (b.owner) {
         this.dropTasks(b);
-        b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.build = 0; b.overtime = false;
+        b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.hold = true; b.build = 0; b.overtime = false;
         continue;
       }
       const [w, h] = this.sizeOf(b);

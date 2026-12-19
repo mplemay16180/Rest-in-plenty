@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192026';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192026';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192026';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192030';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192030';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192030';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192026';
-import { createMusic } from './music.js?v=202612192026';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192026';
+import { createDream } from './dream.js?v=202612192030';
+import { createMusic } from './music.js?v=202612192030';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192030';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -404,7 +404,8 @@ function renderSide() {
   }
   html += `<h3>${esc(t('side.village'))}</h3>`;
   const B = k.beds;
-  html += `<button class="line ${B.beds < B.n ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}</span></button>`;
+  const burnt = sim.s.buildings.filter(b => b.hold).length; // maisons brulees qui attendent ton ordre
+  html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
@@ -863,6 +864,7 @@ panel.addEventListener('click', e => {
   if (who) { const r = sim.s.residents.find(x => x.id === +who.dataset.rid); if (r) goTo(r); return; }
   const bld = e.target.closest && e.target.closest('[data-bid]');
   if (bld) { ui.selected = { kind: 'b', id: +bld.dataset.bid }; renderPanel(); return; }
+  if (e.target.id === 'repairBtn' && ui.selected) { sim.repair(ui.selected.id); renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setOvertime(b.id, !b.overtime);
@@ -974,7 +976,7 @@ function renderPanel() {
     if (b.past) html += `<p class="memory">${esc(t(`memory.${b.tree}.note`))}</p>`; // la note de Mortimer
     if (b.site) html += `<small>${esc(t(b.burnt ? 'panel.site_burnt' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
-    const goodsList = b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
+    const goodsList = b.hold ? {} : b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
     if (Object.keys(goodsList).length) {
       html += `<small>${esc(t('panel.inventory'))}</small>`;
       for (const [g, cap] of Object.entries(goodsList)) {
@@ -986,7 +988,11 @@ function renderPanel() {
         if (coming) html += `<div class="muted" style="margin:-4px 0 4px 72px">${esc(t('panel.incoming', { qty: coming }))}</div>`;
       }
     }
-    if (b.site) {
+    if (b.hold) {
+      const cost = Object.entries(sim.def(b).cost).map(([g, n]) => `${n} ${t('good.' + g)}`).join(', ');
+      html += `<button id="repairBtn" class="spray">${esc(t('panel.repair', { cost }))}</button>`;
+      html += `<p class="muted">${esc(t('panel.repair_help'))}</p>`;
+    } else if (b.site) {
       const pct = Math.round(100 * b.build / (sim.siteSeconds(b) * TICKS_PER_SECOND));
       html += `<div class="row"><span>${esc(t('panel.work'))}</span><span class="bar"><i style="width:${pct}%;background:#c9a24a"></i></span><span>${pct}%</span></div>`;
       html += `<p class="muted">${esc(t(b.moved ? 'panel.site_help_moved' : 'panel.site_help', { hour: rules.build.eveningHour }))}</p>`;

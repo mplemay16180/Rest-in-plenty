@@ -405,6 +405,12 @@ test('le feu de la nuit 3 brule deux huttes et laisse des ruines ; ni barils ni 
   assert.ok(burnt.every(b => b.site && b.owner), 'des chantiers de reparation');
   assert.equal(sim.beds(), 2 * (huts - 2), 'on n y dort plus');
   assert.equal(sim.move(burnt[0].id, 3, 14).reason, 'place.home_fixed', 'une maison de personnage ne bouge pas');
+  // la reparation attend l'ordre du joueur : rien n'est livre ni bati avant
+  assert.ok(burnt.every(b => b.hold), 'en attente');
+  assert.deepEqual(sim.needs(burnt[0]), {});
+  assert.equal(sim.siteReady(burnt[0]), false);
+  assert.ok(sim.repair(burnt[0].id));
+  assert.ok(!burnt[0].hold && Object.keys(sim.needs(burnt[0])).length, 'le chantier demarre');
   assert.ok(seen.every(s => !s.trader), 'pas de marchande l an 1');
   // une hutte ordinaire, elle, laisse des ruines, et rebatir dessus les efface
   const sim2 = Sim.newGame(defs, map);
