@@ -7,6 +7,7 @@ import { findPath } from './path.js';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
+export const GROUND_LETTERS = { g: 'grass', d: 'dirt' }; // l'editeur note le sol en lettres (f = sous-bois, la valeur par defaut)
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
 const CARRY = 2;                         // un porteur transporte 2 unites a la fois
@@ -47,6 +48,8 @@ export class Sim {
         if (x >= 0 && y >= 0 && x < map.width && y < map.height && ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) s.ground[x + ',' + y] = kind;
       }
     }
+    // la carte faite dans l'editeur : le sol case par case (f sous-bois, g herbe, d terre)
+    if (map.groundRows) map.groundRows.forEach((row, y) => [...row].forEach((c, x) => { if (GROUND_LETTERS[c]) s.ground[x + ',' + y] = GROUND_LETTERS[c]; }));
     const sim = new Sim(defs, s);
     const ids = map.buildings.map(b => {
       const r = sim.place(b.type, b.x, b.y);
@@ -57,6 +60,10 @@ export class Sim {
       return r.id;
     });
     sim.plantForest(map.forest || []);
+    // les arbres poses un a un dans l'editeur (T)
+    if (map.treeRows) map.treeRows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === 'T' && sim.inBounds(x, y) && sim.terrain(x, y) === '.' && !sim.buildingAt(x, y)) s.trees[x + ',' + y] = 0;
+    }));
     for (const r of map.residents) sim.addResident(r.name, r.job, r.work != null ? ids[r.work] : null, r.x, r.y, 'villager', !!r.child);
     return sim;
   }

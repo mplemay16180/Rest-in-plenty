@@ -161,3 +161,11 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - **Cinématiques** : `data/cutscenes.json` (images de la même scène en fondu, lent mouvement `in` / `out` / `left`, une ligne de texte par image). Un moment de `data/story.json` avec `cutscene` la lance avant le bilan. Clic ou Espace : suivante ; Échap : passer. Le feu de la nuit 3 a la sienne ; celle du bol de soupe attend la panne du moulin.
 - **Traces de la nuit** : chaque matin à partir du jour 2, une petite chose (`art/traces/`) près d'un endroit qui a du sens (fleurs aux arbres du souvenir, camion de Pip, couverture d'un malade, bois l'automne…). Un clic dessus dit ce que c'est ; elle s'efface le lendemain.
 - Le panneau du moulin (mini-jeu de rêve) est gardé pour plus tard, dans `/mnt/project-files/after-us-art/suite4/mill/`.
+
+## L'editeur de carte (cache : F9)
+
+- F9 ouvre l'editeur : le temps s'arrete, on peint l'eau, la terre ferme, les sols et les epinettes (pinceau rond, tailles 1 a 5, touches [ et ]).
+- On pose les arbres de decor et les obstacles peints, on deplace les batiments et les objets (Move), on efface (Erase), Ctrl+Z annule.
+- Le jeu reconstruit la carte a chaque changement (Sim.newGame) : ce qu'on voit est la vraie carte de depart. Un coup qui casse la carte (porte noyee, pont a sec) est annule.
+- Le brouillon reste dans le navigateur. Export telecharge map.json : le mettre dans data/ pour en faire la carte du jeu.
+- Dans map.json, l'editeur ecrit le sol et les arbres case par case : groundRows (f sous-bois, g herbe, d terre) et treeRows (T = epinette).
