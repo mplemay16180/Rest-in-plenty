@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191605';
+import { t } from './text.js?v=202612191633';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -141,15 +141,25 @@ function drawTrace(ctx, tr, time) {
   ctx.fillStyle = `rgba(255, 236, 170, ${0.8 * Math.sin(k * Math.PI)})`;
   ctx.beginPath(); ctx.arc(cx + 8 * Math.sin(k * 5), cy - 18 - k * 18, 2.2, 0, Math.PI * 2); ctx.fill();
 }
+// (sa demande) une image retournee en miroir au besoin, autour de son milieu
+function drawFlip(ctx, img, x, y, w, h, flip) {
+  if (!flip) return ctx.drawImage(img, x, y, w, h);
+  ctx.save(); ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.drawImage(img, -w / 2, y, w, h); ctx.restore();
+}
+// teintes des obstacles : tel quel, plus chaud, plus froid et sombre, delave et moussu
+const OBSTACLE_TONES = [null, 'sepia(0.25) saturate(1.1) brightness(1.05)', 'hue-rotate(15deg) saturate(0.8) brightness(0.82)', 'saturate(0.55) brightness(0.95) hue-rotate(-10deg)'];
 function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
-  const img = spec && spriteOf(`art/obstacles/${kind}.png`);
+  // (sa demande) comme les arbres : chaque obstacle a sa taille (0,8 a 1,2) et sa teinte, tirees de sa place
+  const tone = OBSTACLE_TONES[Math.floor(hash(x * 11 + 7, y * 13 + 2) * OBSTACLE_TONES.length)];
+  const img = spec && (tone ? filtered(`art/obstacles/${kind}.png`, tone) : spriteOf(`art/obstacles/${kind}.png`));
+  const size = 0.8 + 0.4 * hash(y * 7 + 3, x * 5 + 9);
   const cx = (x + w / 2) * TW, cy = (y + 1) * TH - 5;
   if (!img) { ctx.fillStyle = '#55514a'; ctx.beginPath(); ctx.ellipse(cx, cy - 8, w * TW * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill(); return; }
-  const sw = spec[2] * TW, sh = sw * img.height / img.width;
+  const sw = spec[2] * TW * size, sh = sw * img.height / img.width;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.beginPath(); ctx.ellipse(cx, cy, sw * 0.4, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(img, cx - spec[0] * sw, cy - spec[1] * sh, sw, sh);
+  drawFlip(ctx, img, cx - spec[0] * sw, cy - spec[1] * sh, sw, sh, hash(x * 3 + 1, y * 9 + 4) < 0.5);
 }
 
 // Le sol peint : sous-bois partout, herbe et terre par-dessus, aux bords ronds (masques flous, comme la berge).
@@ -1027,7 +1037,7 @@ function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
     const cx = (x + 0.5) * TW, cy = (y + 1) * TH - 4;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.25, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
+    drawFlip(ctx, img, cx - ax * w, cy - ay * h, w, h, hash(x * 5 + 2, y * 3 + 7) < 0.5);
     return true;
   }
   const img = treeImage(kind, season, Math.floor(hash(x * 7 + 3, y * 5 + 1) * TONES.length));
@@ -1036,7 +1046,7 @@ function drawSpriteTree(ctx, kind, x, y, season, size = 1) {
   const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 10, cy = (y + 1) * TH - 4;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.32, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(img, cx - w / 2, cy - h, w, h);
+  drawFlip(ctx, img, cx - w / 2, cy - h, w, h, hash(x * 5 + 2, y * 3 + 7) < 0.5);
   return true;
 }
 
@@ -1070,7 +1080,7 @@ function drawForestTree(ctx, x, y, season, edge) {
     const h = w * img.height / img.width;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.27, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(img, cx - ax * w, cy - ay * h, w, h);
+    drawFlip(ctx, img, cx - ax * w, cy - ay * h, w, h, pick > 0.5);
     return true;
   };
   let ok;
