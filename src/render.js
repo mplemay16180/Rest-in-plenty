@@ -20,7 +20,7 @@ function spriteOf(src) {
 }
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
-const GROUND = { meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45] };
+const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45] };
 const TREES = { spruce: ['art/trees/spruce.png', 60], maple: ['art/trees/maple.png', 104], birch: ['art/trees/birch.png', 66], willow: ['art/trees/willow.png', 116] };
 const patterns = new Map();
 function patternOf(ctx, key) {
@@ -76,22 +76,34 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const x0 = Math.max(0, Math.floor(view.camX / TW) - 1), y0 = Math.max(0, Math.floor(view.camY / TH) - 1);
   const x1 = Math.min(width - 1, Math.ceil((view.camX + view.cssW / view.zoom) / TW) + 1);
   const y1 = Math.min(height - 1, Math.ceil((view.camY + view.cssH / view.zoom) / TH) + 3);
+  // le pre et l'eau peints : remplis d'un seul coup, sinon de fines lignes apparaissent entre les cases
+  const meadowAll = patternOf(ctx, 'meadow'), waterAll = patternOf(ctx, 'water');
+  if (meadowAll && waterAll) {
+    ctx.fillStyle = meadowAll;
+    ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
+    waterAll.setTransform(new DOMMatrix().translate(0, (time / 40) % 256).scale(0.5)); // le courant descend
+    ctx.fillStyle = waterAll;
+    ctx.beginPath();
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.terrain(x, y) === '~') ctx.rect(x * TW, y * TH, TW, TH);
+    ctx.fill();
+  }
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const px = x * TW, py = y * TH, n = hash(x, y);
       if (sim.terrain(x, y) === '~') {
-        ctx.fillStyle = n < 0.5 ? '#1f4b57' : '#22515d';
-        ctx.fillRect(px, py, TW, TH);
+        const water = waterAll && meadowAll;
+        if (!water) { ctx.fillStyle = n < 0.5 ? '#1f4b57' : '#22515d'; ctx.fillRect(px, py, TW, TH); }
         // l'eau polluee vire au vert jaunatre
         const dirt = Math.min(1, sim.pollutionAt(x, y) / 40);
         if (dirt > 0.02) { ctx.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; ctx.fillRect(px, py, TW, TH); }
-        const wave = (time / 900 + n * 6 + y * 0.35) % 1;
-        ctx.fillStyle = 'rgba(160, 220, 215, 0.18)';
-        ctx.fillRect(px + 6 + wave * 28, py + 8 + n * 14, 12, 2);
+        if (!water) {
+          const wave = (time / 900 + n * 6 + y * 0.35) % 1;
+          ctx.fillStyle = 'rgba(160, 220, 215, 0.18)';
+          ctx.fillRect(px + 6 + wave * 28, py + 8 + n * 14, 12, 2);
+        }
       } else {
-        const meadow = patternOf(ctx, 'meadow');
-        ctx.fillStyle = meadow || (n < 0.33 ? '#3e5a34' : n < 0.66 ? '#42603a' : '#3a5531');
-        ctx.fillRect(px, py, TW, TH);
+        const meadow = waterAll && meadowAll;
+        if (!meadow) { ctx.fillStyle = n < 0.33 ? '#3e5a34' : n < 0.66 ? '#42603a' : '#3a5531'; ctx.fillRect(px, py, TW, TH); }
         if (!meadow && n > 0.85) { ctx.fillStyle = 'rgba(200, 220, 140, 0.25)'; ctx.fillRect(px + n * 30, py + 10, 2, 5); }
         // berge : une bordure plus sombre du cote de l'eau
         ctx.fillStyle = 'rgba(20, 30, 20, 0.55)';
@@ -232,6 +244,20 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
 }
 
+// Par-dessus le champ peint : la terre fatiguee, la neige, le nuage de pesticide.
+function drawFieldState(ctx, sim, b, x, top, W, D, time) {
+  const tired = b.fert == null ? 0 : Math.max(0, 1 - b.fert / 70);
+  if (tired > 0.05) { ctx.fillStyle = `rgba(138, 129, 114, ${0.6 * tired})`; ctx.fillRect(x + 4, top + 4, W - 8, D - 8); }
+  if (sim.isWinter()) { ctx.fillStyle = 'rgba(235, 240, 245, 0.75)'; ctx.fillRect(x + 2, top + 2, W - 4, D - 4); }
+  if (b.spray) {
+    for (let i = 0; i < 5; i++) {
+      const k = (time / 1800 + i / 5) % 1;
+      ctx.fillStyle = `rgba(216, 224, 90, ${0.28 * (1 - k)})`;
+      ctx.beginPath(); ctx.ellipse(x + W * (0.15 + 0.7 * ((i * 0.37) % 1)), top + D * 0.6 - k * 14, 10 + k * 8, 4 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
 function drawPathTile(ctx, sim, x, y, n) {
   const px = x * TW, py = y * TH;
   ctx.fillStyle = patternOf(ctx, 'ochre') || '#8a7556';
@@ -255,13 +281,25 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const W = w * TW, D = h * TH;
   const color = tint || d.look.color;
 
-  // l'art peint : l'image se pose sur le devant de l'emprise, plus large qu'elle (comme les toits qui debordent)
+  // l'art peint : le point de pose de l'image (anchor) va au milieu du devant de l'emprise,
+  // ou au milieu de l'emprise pour un pont ; l'image peut deborder (toits, feuillage)
   const img = !tint && !b.site && spriteOf(d.look.sprite);
   if (img) {
-    const sw = W * 1.4, sh = sw * img.height / img.width;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-    ctx.beginPath(); ctx.ellipse(x + W / 2, top + D - 3, sw / 2, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(img, x + (W - sw) / 2, top + D - sh, sw, sh);
+    const [ax, ay] = d.look.anchor || [0.5, 1];
+    const sw = (d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
+    const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
+    if (!d.walkable && !d.farm) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath(); ctx.ellipse(px, py - 3, W * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // le moulin peint a sa roue a droite : s'il est sur la rive droite, on le retourne
+    const flip = b.type === 'mill' && b.x > 0 && sim.terrain(b.x - 1, b.y + h - 1) === '~';
+    ctx.save();
+    ctx.translate(px, py);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
+    ctx.restore();
+    if (d.farm) drawFieldState(ctx, sim, b, x, top, W, D, time);
     return;
   }
 
