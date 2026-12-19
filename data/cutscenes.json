@@ -1,5 +1,5 @@
 {
-  "_comment": "Les cinematiques : des images de la meme scene en fondu enchaine, avec un leger mouvement, et une ligne de texte courte par image (cle de text/en.json). Une cinematique se lance quand un moment de l'histoire (data/story.json) a cutscene.",
+  "_comment": "Les cinematiques : des images de la meme scene en fondu enchaine, avec un leger mouvement, et une ligne de texte courte par image (cle de text/en.json). Une cinematique se lance quand un moment de l'histoire (data/story.json) a cutscene. Une image absente (art/story/ pas encore livree) : on prend fallback s'il y en a un, sinon la ligne est sautee ; sans aucune image, la cinematique est sautee.",
   "fire": [
     {
       "img": "art/cutscenes/fire_01_battery.jpg",
@@ -36,23 +36,82 @@
   ],
   "intro": [
     {
-      "img": "art/frame/title.jpg",
+      "img": "art/story/opening_01_valley.jpg",
       "text": "cut.intro.1",
+      "move": "in",
+      "fallback": "art/frame/title.jpg"
+    },
+    {
+      "img": "art/story/opening_01_valley.jpg",
+      "text": "cut.intro.2",
+      "move": "left",
+      "fallback": "art/frame/title.jpg"
+    },
+    {
+      "img": "art/story/opening_02_asleep.jpg",
+      "text": "cut.intro.3",
+      "move": "out",
+      "fallback": "art/frame/title.jpg"
+    },
+    {
+      "img": "art/story/opening_03_register.jpg",
+      "text": "cut.intro.4",
+      "move": "in",
+      "fallback": "art/frame/title.jpg"
+    }
+  ],
+  "morning_barnaby": [
+    {
+      "img": "art/story/morning_barnaby_reflection.jpg",
+      "text": "cut.morning_barnaby.1",
       "move": "in"
     },
     {
-      "img": "art/frame/title.jpg",
-      "text": "cut.intro.2",
-      "move": "left"
-    },
-    {
-      "img": "art/frame/title.jpg",
-      "text": "cut.intro.3",
+      "img": "art/story/morning_barnaby_reflection.jpg",
+      "text": "cut.morning_barnaby.2",
       "move": "out"
+    }
+  ],
+  "morning_pip": [
+    {
+      "img": "art/story/morning_pip_turtle.jpg",
+      "text": "cut.morning_pip.1",
+      "move": "in"
     },
     {
-      "img": "art/frame/title.jpg",
-      "text": "cut.intro.4",
+      "img": "art/story/morning_pip_turtle.jpg",
+      "text": "cut.morning_pip.2",
+      "move": "out"
+    }
+  ],
+  "morning_pies": [
+    {
+      "img": "art/story/morning_pie_contest.jpg",
+      "text": "cut.morning_pies.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/morning_pie_contest.jpg",
+      "text": "cut.morning_pies.2",
+      "move": "out"
+    }
+  ],
+  "morning_dance": [
+    {
+      "img": "art/story/morning_mortimer_dance.jpg",
+      "text": "cut.morning_dance.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/morning_mortimer_dance.jpg",
+      "text": "cut.morning_dance.2",
+      "move": "out"
+    }
+  ],
+  "lifted_hand": [
+    {
+      "img": "art/story/lifted_hand_scene.jpg",
+      "text": "cut.lifted_hand.1",
       "move": "in"
     }
   ]

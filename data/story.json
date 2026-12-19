@@ -61,7 +61,53 @@
       "when": {
         "night": 17
       },
-      "margin": "story.margin_hand"
+      "margin": "story.margin_hand",
+      "cutscene": "lifted_hand"
+    },
+    {
+      "id": "morning_barnaby",
+      "when": {
+        "dawn": 7
+      },
+      "needs": [
+        "Barnaby"
+      ],
+      "margin": "story.margin_morning_barnaby",
+      "cutscene": "morning_barnaby"
+    },
+    {
+      "id": "morning_pip",
+      "when": {
+        "dawn": 10
+      },
+      "needs": [
+        "Pip"
+      ],
+      "margin": "story.margin_morning_pip",
+      "cutscene": "morning_pip"
+    },
+    {
+      "id": "morning_pies",
+      "when": {
+        "dawn": 13
+      },
+      "needs": [
+        "Juniper",
+        "Marta"
+      ],
+      "margin": "story.margin_morning_pies",
+      "cutscene": "morning_pies"
+    },
+    {
+      "id": "morning_dance",
+      "when": {
+        "dawn": 16
+      },
+      "needs": [
+        "Mortimer"
+      ],
+      "margin": "story.margin_morning_dance",
+      "cutscene": "morning_dance"
     },
     {
       "id": "mill_breaks",

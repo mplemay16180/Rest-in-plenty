@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192018';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192018';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192018';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192026';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192026';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192026';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192018';
-import { createMusic } from './music.js?v=202612192018';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192018';
+import { createDream } from './dream.js?v=202612192026';
+import { createMusic } from './music.js?v=202612192026';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192026';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -211,9 +211,17 @@ let reportShown = false;
 const cutBox = document.getElementById('cutscene');
 let cut = null; // { frames, i, done }
 function playCutscene(name, done) {
-  const frames = cutscenes[name];
-  if (!frames || !frames.length) return done();
-  for (const f of frames) { const im = new Image(); im.src = f.img; } // charger d'avance
+  const all = cutscenes[name];
+  if (!all || !all.length) return done();
+  // chaque image est essayee ; absente (pas encore livree) : son image de rechange, sinon la ligne est sautee
+  const tryImg = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(true); im.onerror = () => ok(false); im.src = src; });
+  Promise.all(all.map(async f => (await tryImg(f.img)) ? f : f.fallback && (await tryImg(f.fallback)) ? { ...f, img: f.fallback } : null)).then(list => {
+    const frames = list.filter(Boolean);
+    if (!frames.length) return done(); // aucune image : la cinematique attend ses images
+    startCut(frames, done);
+  });
+}
+function startCut(frames, done) {
   cut = { frames, i: -1, done };
   cutBox.hidden = false;
   cutBox.querySelector('.hint').textContent = t('cut.next');
