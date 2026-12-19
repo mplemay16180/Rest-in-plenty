@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192030';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192030';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192030';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192035';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192035';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192035';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192030';
-import { createMusic } from './music.js?v=202612192030';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192030';
+import { createDream } from './dream.js?v=202612192035';
+import { createMusic } from './music.js?v=202612192035';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192035';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -300,7 +300,7 @@ function showReport() {
     if (r.heat) lines.push([r.heat.cold ? 'bad' : '', r.heat.cold ? t('night.heat_cold', { n: r.heat.cold }) : t('night.heat', { n: r.heat.burned })]);
     for (const name of r.left || []) lines.push(['', t('night.left', { name })]);
     if (r.arrived && r.arrived.length) lines.push(['', t('night.arrived', { names: r.arrived.join(', ') })]);
-    if (r.familyWaiting) lines.push(['', t('night.family_waiting', { n: rules.travelers.family.members.length })]);
+    if (r.familyWaiting) lines.push(['', t('night.family_waiting', r.familyWaiting)]);
     if (r.outside.length) lines.push(['bad', t('night.outside', { names: r.outside.join(', '), n: rules.sleep.outside })]);
     if (r.sick) lines.push(['bad', t('night.sick', { n: r.sick })]);
     if (r.collapsed && r.collapsed.length) lines.push(['bad', t('night.collapsed', { names: r.collapsed.join(', ') })]);
@@ -885,7 +885,7 @@ panel.addEventListener('click', e => {
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
 function statusColor(key, alert) {
-  if (alert || key === 'status.output_full' || key === 'res.stuck' || key === 'res.no_path') return '#e0705a';
+  if (alert || key === 'status.output_full' || key === 'status.storage_full' || key === 'res.stuck' || key === 'res.no_path') return '#e0705a';
   if (key === 'status.no_worker' || key === 'status.waiting_input') return '#e0a95a';
   if (key === 'status.working' || key.startsWith('res.')) return '#81d9cf';
   return '#7d8c88';
@@ -921,7 +921,7 @@ function renderPeople() {
       `<td>${jobSelect(r)}</td></tr>`).join('') + `</table>`;
   const empty = sim.s.buildings.filter(b => sim.def(b).worker && !b.site && !all.some(r => r.work === b.id));
   if (empty.length) html += `<p class="warn">${esc(t('people.nobody'))} : ${esc(empty.map(b => t('building.' + b.type)).join(', '))}</p>`;
-  if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', { n: rules.travelers.family.members.length }))}</p>`;
+  if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', sim.s.familyWaiting))}</p>`;
   else if (!sim.s.familyJoined) html += `<p class="muted">${esc(t('people.family_later'))}</p>`;
   html += `<p class="muted">${esc(t('people.help'))}</p>`;
   return html;

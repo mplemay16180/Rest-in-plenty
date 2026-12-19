@@ -535,7 +535,7 @@ test('la famille d opossums attend 3 lits ; le petit joue, ou travaille a moitie
   nights(sim, 5); // jour 6 : ete
   find(sim, 'foodstore').inv.flour = 30;
   let rep = sim.endDay(); sim.s.report = null;
-  assert.equal(rep.familyWaiting, true, 'pas assez de lits');
+  assert.ok(rep.familyWaiting && rep.familyWaiting.beds < 3, 'pas assez de lits');
   const g = find(sim, 'granary'); g.inv.wood = 12; g.inv.straw = 8;
   for (const [x, y] of [[19, 9], [25, 8]]) { const res = sim.build("hut", x, y); assert.ok(res.ok, x + "," + y + " " + res.reason); const b = sim.byId.get(res.id); b.site = false; delete b.build; }
   find(sim, 'foodstore').inv.flour = 30;

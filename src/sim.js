@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612192030';
+import { findPath } from './path.js?v=202612192035';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -598,7 +598,11 @@ export class Sim {
       if ((b.inv[g] || 0) < n) return setStatus(b, 'status.waiting_input', { good: g });
     }
     for (const [g, n] of Object.entries(d.recipe.out)) {
-      if ((b.inv[g] || 0) + n > d.output[g]) return setStatus(b, 'status.output_full', { good: g });
+      if ((b.inv[g] || 0) + n > d.output[g]) {
+        // plein : soit personne ne passe, soit il n'y a plus de place nulle part pour cette ressource
+        const room = this.s.buildings.some(o => o !== b && !o.site && this.space(o, g) > 0 && ((this.def(o).storage || {})[g] || this.needs(o)[g]));
+        return setStatus(b, room ? 'status.output_full' : 'status.storage_full', { good: g });
+      }
     }
     if (d.chops && !this.nearestTree(b)) return setStatus(b, 'status.no_trees', {});
     setStatus(b, 'status.working', {});
@@ -1166,7 +1170,7 @@ export class Sim {
       if (this.freeBeds() >= fam.length && food(fam.length)) {
         s.familyJoined = true;
         for (const m of fam) this.arrive(rep, m.name, 'opossum', !!m.child);
-      } else rep.familyWaiting = true;
+      } else rep.familyWaiting = { beds: this.freeBeds(), n: fam.length, flour: this.stock(this.rules.needs.food), need: s.residents.length + fam.length };
     }
     s.familyWaiting = rep.familyWaiting;
     if (s.day % T.loneEveryDays === 0 && this.freeBeds() >= 1 && food(1)) {

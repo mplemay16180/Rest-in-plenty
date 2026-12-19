@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612192030';
+import { t } from './text.js?v=202612192035';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -36,7 +36,7 @@ function hides(b, box, p) {
 }
 // ceux qui dorment ou sont alites ne bougent pas : un batiment devant eux ne devient pas transparent pour eux
 const RESTING = new Set(['res.asleep', 'res.bedridden', 'res.dozing']);
-const PROBLEM = new Set(['status.dozing', 'status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
+const PROBLEM = new Set(['status.dozing', 'status.no_worker', 'status.waiting_input', 'status.output_full', 'status.storage_full', 'status.no_trees']);
 
 // Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
 const sprites = new Map();
@@ -867,7 +867,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     const key = b.alert ? b.alert.key : b.status;
     if (!b.alert && !PROBLEM.has(key)) continue;
     const box = buildingBox(sim, b);
-    bubble(ctx, box.x + box.w / 2, box.y - 6, t(key, b.vars), b.alert || key === 'status.output_full' ? '#e0705a' : '#e0a95a', view.zoom);
+    bubble(ctx, box.x + box.w / 2, box.y - 6, t(key, b.vars), b.alert || key === 'status.output_full' || key === 'status.storage_full' ? '#e0705a' : '#e0a95a', view.zoom);
   }
   // ceux qui dorment : des Z qui montent doucement
   ctx.font = '600 13px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center';
