@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191902';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, TW, TH } from './render.js?v=202612191902';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191902';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191906';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191906';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191906';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191902';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191902';
+import { createMusic } from './music.js?v=202612191906';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191906';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -1048,7 +1048,7 @@ function edInfoLines(x, y) {
   const m = ed.map, g = grabAt(m, defs, x, y);
   if (!g) return null;
   if (g.kind === 'obstacle') return [t('editor.obstacle.' + m.obstacles[g.i][0]), t('editor.info.obstacle')];
-  if (g.kind === 'decor') return [t('editor.decor.' + m.decor[g.i][0]), t(RIVER[m.decor[g.i][0]] ? 'editor.info.river' : 'editor.info.decor')];
+  if (g.kind === 'decor') return [t('editor.decor.' + m.decor[g.i][0]), t(RIVER[m.decor[g.i][0]] ? 'editor.info.river' : SMALL[m.decor[g.i][0]] ? 'editor.info.small' : 'editor.info.decor')];
   if (g.kind === 'border') return [t('editor.border.' + m.borders[g.i][0]), t('editor.info.border')];
   const b = m.buildings[g.i];
   if (b.type === 'memorial') return [t('building.memorial'), b.tree ? t(`memory.${b.tree}.title`) : ''].filter(Boolean);
@@ -1208,6 +1208,8 @@ function renderEditor() {
   h += Object.keys(buildings.memorial.look.trees || {}).filter(k => t(`memory.${k}.title`) !== `memory.${k}.title`).map(k => btn('memorial', k, { img: `art/memorials/${k}.png` }, t(`memory.${k}.title`))).join('');
   h += `</div><small>${esc(t('editor.things'))}</small><div class="grid">`;
   h += DECOR_KINDS.map(k => btn('decor', k, { img: `art/trees/${k}_summer.png` }, t('editor.decor.' + k))).join('');
+  h += `</div><small>${esc(t('editor.small'))}</small><div class="grid">`;
+  h += Object.keys(SMALL).map(k => btn('decor', k, { img: smallSrc(k) }, t('editor.decor.' + k))).join('');
   h += `</div><small>${esc(t('editor.river'))}</small><div class="grid">`;
   h += Object.keys(RIVER).map(k => btn('decor', k, { img: `art/river/${k}.png` }, t('editor.decor.' + k))).join('');
   h += `</div><small>${esc(t('editor.borders'))}</small><div class="grid">`;

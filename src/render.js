@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191902';
+import { t } from './text.js?v=202612191906';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -749,7 +749,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (it.border) drawBorderPiece(ctx, it.border);
     else if (it.trace) drawTrace(ctx, it.trace, time);
     else if (it.obstacle) drawObstacle(ctx, it.obstacle);
-    else if (it.decor && RIVER[it.decor]) drawRiverPiece(ctx, it.decor, ...it.at);
+    else if (it.decor && (RIVER[it.decor] || SMALL[it.decor])) drawRiverPiece(ctx, it.decor, ...it.at);
     else if (it.decor) {
       const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);
       ctx.globalAlpha = hidden ? 0.5 : 1;
@@ -1104,10 +1104,14 @@ export const RIVER = {
   gravel_bar_1: [3.2, true], gravel_bar_2: [3.2, true], gravel_bar_3: [3.2, true],
   rapids_1: [3.4, true], rapids_2: [3.4, true], rapids_3: [3.4, true]
 };
+// (son art, suite 8) les petits decors a semer : fleurs, champignons, buissons, dechets ; on marche dessus
+export const SMALL = Object.fromEntries([...Array.from({ length: 16 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')), 'bush_1', 'bush_2', 'bush_3', 'bush_4'].map(k => [k, [0, false]]));
+export const smallSrc = k => k.startsWith('bush') ? `art/forest/${k}.png` : `art/small/${k}.png`;
 function drawRiverPiece(ctx, kind, x, y) {
-  const img = spriteOf(`art/river/${kind}.png`);
+  const small = SMALL[kind], img = spriteOf(small ? smallSrc(kind) : `art/river/${kind}.png`);
   if (!img) return;
-  const [w0, flat] = RIVER[kind], w = w0 * TW * ART * (0.85 + 0.3 * hash(x * 13 + 5, y * 7 + 9)), h = w * img.height / img.width;
+  const [w0, flat] = small || RIVER[kind], k = 0.85 + 0.3 * hash(x * 13 + 5, y * 7 + 9);
+  const w = small ? img.width * 0.22 * ART * k : w0 * TW * ART * k, h = w * img.height / img.width;
   const cx = (x + 0.5) * TW, cy = flat ? (y + 0.5) * TH : (y + 1) * TH - 2; // a plat : centre sur la case ; debout : pied sur la case
   drawFlip(ctx, img, cx - w / 2, flat ? cy - h / 2 : cy - h * 0.95, w, h, hash(x * 3 + 11, y * 17 + 4) < 0.5);
 }
@@ -1154,6 +1158,8 @@ function forestKind(x, y) {
   const r = hash(x * 13 + 5, y * 17 + 3);
   return { dense, kind: r < 0.07 ? 'dead' : r < (dense ? 0.19 : 0.17) ? 'leafy' : 'spruce', pick: hash(y * 3 + 1, x * 5 + 2) };
 }
+const CONIFERS = ['forest_01', 'forest_02', 'forest_03', 'forest_04', 'forest_05', 'forest_06', 'forest_07', 'forest_08', 'forest_10'];
+const DEAD = ['dead_1', 'dead_2', 'dead_3', 'forest_09'];
 function drawForestTree(ctx, x, y, season, edge, around = 4) {
   // (sa demande) les arbres de lisiere et les isoles sont plus petits : la foret s'etale en douceur
   const young = around >= 4 ? 1 : around === 3 ? 0.85 : around === 2 ? 0.72 : 0.6;
@@ -1169,14 +1175,20 @@ function drawForestTree(ctx, x, y, season, edge, around = 4) {
     return true;
   };
   let ok;
-  if (kind === 'dead') ok = put(filtered(`art/trees/${sp}_winter.png`, FADED.dead), LEAFY[sp][0] * (0.8 + 0.4 * pick) * young * FOREST, ...LEAFY[sp][1]);
+  const conifer = Math.floor(hash(x * 11 + 7, y * 13 + 2) * (CONIFERS.length + 1)); // (son art, suite 8) 10 arbres + l'epinette
+  if (kind === 'dead') ok = put(spriteOf(`art/forest/${DEAD[Math.floor(pick * DEAD.length)]}.png`), 72 * (0.8 + 0.4 * hash(x + 9, y + 4)) * young * FOREST, 0.5, 0.986);
+  else if (kind === 'spruce' && conifer < CONIFERS.length) {
+    const src = `art/forest/${CONIFERS[conifer]}.png`, f = SEASON_FILTER.evergreen[season];
+    ok = put(f ? filtered(src, f) : spriteOf(src), 72 * (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young * FOREST, 0.5, 0.986);
+  }
   else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young * FOREST, ...LEAFY[sp][1]);
   else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young * FOREST);
   // un buisson devant les arbres de lisiere (plus souvent dans le motif aere)
   if (ok && edge && hash(x * 7 + 11, y * 3 + 9) < (dense ? 0.3 : 0.6)) {
-    const b = filtered(`art/trees/maple_${LEAFY_SEASON[season]}.png`, FADED.bush, 0.55);
+    const src = `art/forest/bush_${1 + Math.floor(hash(x * 3 + 1, y * 7 + 5) * 4)}.png`, f = SEASON_FILTER.leafy[season];
+    const b = f ? filtered(src, f) : spriteOf(src); // (son art, suite 8) les vrais buissons de lisiere
     if (b) {
-      const w = (34 + 18 * hash(x + 3, y + 8)) * FOREST, h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
+      const w = (30 + 16 * hash(x + 3, y + 8)) * FOREST, h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
       ctx.drawImage(b, bx - w / 2, by - h * 0.95, w, h);
     }
   }
