@@ -157,7 +157,8 @@ function saveMorning() {
 
 // Call It a Night : la journee file en avance rapide jusqu'a 20 h (on voit les chantiers du soir se faire),
 // la main et les outils sont bloques ; un 2e clic saute directement au bilan.
-const RUSH_SPEED = 10;
+// une heure de jeu passe en environ une seconde (sa demande)
+const RUSH_SPEED = Math.round(rules.day.realSeconds / (rules.day.endHour - rules.day.startHour));
 const nightBtn = document.getElementById('night');
 function stopRush() {
   if (!ui.nightRush) return;
