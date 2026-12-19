@@ -20,7 +20,7 @@ function spriteOf(src) {
 }
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
-const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45] };
+const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
 const TREES = { spruce: ['art/trees/spruce.png', 60] };
 // les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
 const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
@@ -76,7 +76,7 @@ export function residentPoint(r, pos) {
 // un seuil haut donne l'eau, un plus bas le sable autour, un encore plus bas la berge.
 // Refait seulement quand le terrain change (creuser, remblayer, charger une partie).
 const SHORE_SCALE = 4, SHORE_PAD = 2; // masques 4 fois plus petits que la carte ; 2 cases de marge
-const SHORE_LAYERS = { bank: [10, 0.05], sand: [5, 0.16], water: [3, 0.5] }; // flou en px, seuil
+const SHORE_LAYERS = { bank: [12, 0.04], sand: [7, 0.1], water: [3, 0.5] }; // flou en px, seuil
 let shore = null; // { key, masks: { bank, sand, water }, layer }
 
 function shoreMasks(sim) {
@@ -95,6 +95,16 @@ function shoreMasks(sim) {
     const ey0 = y === 0 ? -SHORE_PAD : y, ey1 = y === height - 1 ? height + SHORE_PAD : y + 1;
     t.fillRect((ex0 + SHORE_PAD) * tw, (ey0 + SHORE_PAD) * th, (ex1 - ex0) * tw, (ey1 - ey0) * th);
   }
+  // un bruit doux (graine fixe) pour que le bord du sable et de la berge ne soit pas trop regulier
+  const noise = document.createElement('canvas'); noise.width = W; noise.height = H;
+  const ng = noise.getContext('2d', { willReadFrequently: true });
+  const raw = ng.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) raw.data[i * 4 + 3] = Math.floor(hash(i % W, Math.floor(i / W) * 7) * 255);
+  ng.putImageData(raw, 0, 0);
+  const soft = document.createElement('canvas'); soft.width = W; soft.height = H;
+  const sg = soft.getContext('2d', { willReadFrequently: true });
+  sg.filter = 'blur(2px)'; sg.drawImage(noise, 0, 0);
+  const wob = sg.getImageData(0, 0, W, H).data;
   const masks = {};
   for (const [name, [blur, cut]] of Object.entries(SHORE_LAYERS)) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -105,7 +115,8 @@ function shoreMasks(sim) {
     const img = g.getImageData(0, 0, W, H), p = img.data;
     for (let i = 0; i < p.length; i += 4) {
       const v = p[i + 3] / 255; // bord doux de 0,06 autour du seuil
-      const a = Math.max(0, Math.min(1, (v - cut) / 0.06 + 0.5));
+      const jitter = name === 'water' ? 0 : (wob[i + 3] / 255 - 0.5) * cut * 3;
+      const a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.06 + 0.5));
       p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
     }
     g.putImageData(img, 0, 0);
@@ -144,6 +155,7 @@ function drawShore(ctx, sim, waterAll, time) {
   ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
   ctx.drawImage(sh.still, -SHORE_PAD * TW, -SHORE_PAD * TH);
   drawWater(ctx, sh, all, sim, waterAll, time, width, height);
+  drawRocks(ctx, sim, sh);
   ctx.restore();
 }
 
@@ -151,8 +163,10 @@ function drawStill(ctx, sh, all, width, height) {
   // la berge : herbe plus sombre et humide
   shoreLayer(ctx, sh, sh.masks.bank, g => { g.fillStyle = 'rgba(46, 64, 22, 0.55)'; all(g); });
   // le sable
+  const sand = patternOf(ctx, 'sand');
   shoreLayer(ctx, sh, sh.masks.sand, g => {
-    g.fillStyle = '#b9a272'; all(g);
+    g.fillStyle = sand || '#b9a272'; all(g);
+    if (sand) return;
     g.fillStyle = 'rgba(90, 70, 40, 0.18)'; // quelques grains plus sombres
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const n = hash(x, y);
@@ -160,6 +174,34 @@ function drawStill(ctx, sh, all, width, height) {
       g.fillRect(x * TW + ((n * 53) % 1) * 40, y * TH + n * 26, 2, 2);
     }
   });
+}
+
+// Des roches le long de l'eau : choisies une fois par forme du terrain, jamais sous un batiment.
+const ROCKS = [[22], [24], [20], [32], [32], [30], [46], [46]]; // largeur, chance
+function shoreRocks(sim) {
+  const list = [], { width, height } = sim.s;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (sim.terrain(x, y) !== '.') continue;
+    const side = [[-1, 0], [1, 0], [0, -1], [0, 1]].find(([dx, dy]) => sim.inBounds(x + dx, y + dy) && sim.terrain(x + dx, y + dy) === '~');
+    if (!side || hash(x * 3, y * 5) > 0.45) continue;
+    const n = hash(y * 11, x * 13), big = n > 0.93 ? 6 + Math.floor(n * 100) % 2 : n > 0.68 ? 3 + Math.floor(n * 100) % 3 : Math.floor(n * 100) % 3;
+    const t = hash(x + 9, y + 4);
+    // pres du bord de l'eau, un peu au hasard le long de la case
+    const px = (x + 0.5 + side[0] * 0.42 + (side[0] ? 0 : (t - 0.5) * 0.6)) * TW;
+    const py = (y + 0.75 + side[1] * 0.25 + (side[1] ? 0 : (t - 0.5) * 0.4)) * TH;
+    list.push({ x, y, kind: big, px, py });
+  }
+  return list;
+}
+function drawRocks(ctx, sim, sh) {
+  if (!sh.rocks) sh.rocks = shoreRocks(sim);
+  for (const r of sh.rocks) {
+    if (sim.buildingAt(r.x, r.y) || sim.hasPath(r.x, r.y)) continue;
+    const img = spriteOf(`art/shore/rock${r.kind}.png`);
+    if (!img) continue;
+    const w = ROCKS[r.kind][0], h = w * img.height / img.width;
+    ctx.drawImage(img, r.px - w / 2, r.py - h, w, h);
+  }
 }
 
 function drawWater(ctx, sh, all, sim, waterAll, time, width, height) {

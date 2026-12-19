@@ -114,7 +114,7 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - Menu Build : une image par batiment, avec son cout. Clic = choisir l'outil comme avant ; ou glisser le bouton jusqu'a la carte et relacher pour poser.
 - Outils Water (6) et Land (7) : on glisse sur la carte ; chaque case devient un petit chantier sans materiaux, fait par tout le monde le soir. On ne remblaie que l'eau creusee (pas la vieille riviere), on ne casse pas l'appui d'un pont ni la seule eau d'un moulin ou d'un puits. Erase enleve aussi un chantier pas fini.
 - L'eau creusee vient de la nappe souterraine, contaminee elle aussi : chaque case creusee est au moins aussi sale que la moyenne de la riviere (`flow()` dans `src/sim.js`).
-- Berge et sable aux contours arrondis, dessines tout seuls autour de l'eau (masques flous dans `src/render.js`, refaits quand le terrain change).
+- Berge et sable (sa texture `art/ground/sand.jpg`, bord irregulier par un bruit doux) dessines tout seuls autour de l eau, avec ses 8 roches (`art/shore/`) posees au hasard le long du bord (masques flous dans `src/render.js`, refaits quand le terrain change).
 
 ## Les villageois peints, les icones, la hutte et les saisons
 
