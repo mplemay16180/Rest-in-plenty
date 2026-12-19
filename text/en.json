@@ -366,8 +366,8 @@
   "goal.first_grain": "Goal: follow the first sack of grain from the field to the mill.",
   "goal.first_grain_done": "{name} carried the first grain to the mill. Soon it will be flour for tonight's meal.",
   "editor.title": "Map editor",
-  "editor.help": "Time is stopped. Paint, place and move freely: it costs nothing. Right-drag to look around, [ and ] change the brush, Ctrl+Z undoes. F9 closes.",
-  "editor.opened": "Map editor (F9 to close)",
+  "editor.help": "Time is stopped. Paint, place and move freely: it costs nothing. Right-drag to look around, [ and ] change the brush, Ctrl+Z undoes. The Map editor button closes it.",
+  "editor.opened": "Map editor: click Map editor again (or F9) to leave",
   "editor.playing": "New game on your map",
   "editor.brushes": "Brushes",
   "editor.size": "Size",
@@ -404,5 +404,6 @@
   "editor.nothing_to_undo": "Nothing to undo",
   "editor.confirm_reset": "Click again to throw away your edits",
   "editor.reset_done": "Back to the game's map (Ctrl+Z to undo)",
-  "editor.hint": "Map editor · left-click paints or places · right-drag looks around · Ctrl+Z undoes · F9 closes"
+  "editor.hint": "Map editor · left-click paints or places · right-drag looks around · Ctrl+Z undoes · Map editor button closes",
+  "editor.button": "Map editor"
 }

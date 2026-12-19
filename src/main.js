@@ -935,6 +935,7 @@ const prev = new Map();
 const EDIT_KEY = 'after-us-editor-map';
 const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['trees', 'art/ground/forest.jpg'], ['cut', 'art/ground/dirt.jpg']];
 let ed = null; // { map, tool, kind, radius, undo, back, down, dirty, built, grab, lastTile }
+document.getElementById('editorBtn').onclick = () => (ed ? closeEditor(false) : openEditor());
 const edBox = document.createElement('aside');
 edBox.id = 'editor'; edBox.hidden = true;
 document.body.append(edBox);
