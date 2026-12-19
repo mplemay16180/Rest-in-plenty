@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191602';
+import { t } from './text.js?v=202612191605';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -520,11 +520,14 @@ function drawVoid(ctx, sim) {
   const key = sim.s.terrain.join('');
   if (!key.includes('V')) return;
   if (!voidCache || voidCache.key !== key) {
-    const k = 4, pad = 2; // petite image : les cases, puis floutees et coupees a mi-hauteur = un contour rond et lisse
+    const k = 4, pad = 5; // petite image : les cases, puis floutees et coupees a mi-hauteur = un contour rond et lisse
     const tiles = document.createElement('canvas');
     tiles.width = Math.ceil((width + 2 * pad) * TW / k); tiles.height = Math.ceil((height + 2 * pad) * TH / k);
     const tg = tiles.getContext('2d');
     tg.fillStyle = '#fff';
+    // le dehors de la carte compte comme du vide : les coins coupes se fondent dans le bord, en une seule courbe
+    tg.fillRect(0, 0, tiles.width, tiles.height);
+    tg.clearRect(pad * TW / k, pad * TH / k, width * TW / k, height * TH / k);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       if (sim.terrain(x, y) !== 'V') continue;
       // au bord de la carte, le vide continue dehors (pas de liseré)
