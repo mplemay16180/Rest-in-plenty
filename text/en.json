@@ -328,6 +328,8 @@
   ],
   "registry.title": "The Register of Plenty Hill",
   "registry.empty": "Nothing has been filed yet.",
+  "registry.before": "Before",
+  "registry.archive": ["Founding|Plenty Hill. Named for the soil, which gives more than it should. Nobody has asked why.", "The signs|Old signs stand on the hill. Yellow, three black blades. Nobody reads their language. Filed under: decoration.", "The hungry winter|One winter the stores ran out before the snow did. Names recorded on a separate page. The page is full.", "An incident|The tanuki child was found at the foot of the hill, feverish. She says there is something under it. Filed under: imagination.", "Departures|Two researchers left to study the hill. Their daughter stays. They send money. They do not send dates.", "Staff|Muchu, apprentice. Dismissed from the fields, the woodpile, the stores. Dismissed from the mill last. Cause, every time: asleep.", "The mill|The wheel turns. Marta does not allow it to do otherwise."],
   "registry.day": "Day {day}",
   "registry.open": "Register",
   "registry.close": "Close",
