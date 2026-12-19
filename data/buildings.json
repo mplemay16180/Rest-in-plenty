@@ -35,6 +35,18 @@
         0.808
       ],
       "width": 3.24
+    },
+    "herbs": {
+      "output": {
+        "herbs": 6
+      },
+      "recipe": {
+        "in": {},
+        "out": {
+          "herbs": 1
+        },
+        "seconds": 18
+      }
     }
   },
   "granary": {
@@ -51,7 +63,8 @@
       "grain": 30,
       "wood": 30,
       "straw": 20,
-      "barrel": 12
+      "barrel": 12,
+      "herbs": 20
     },
     "look": {
       "color": "#8c5e3c",
@@ -207,7 +220,9 @@
       "siteAnchor": [
         0.5,
         0.956
-      ]
+      ],
+      "homes": {},
+      "variants": []
     }
   },
   "bridge": {
@@ -258,6 +273,48 @@
       "color": "#8a6a3f",
       "height": 6,
       "icon": "🪣"
+    }
+  },
+  "infirmary": {
+    "size": [
+      3,
+      2
+    ],
+    "door": [
+      1,
+      2
+    ],
+    "on": "land",
+    "worker": "healer",
+    "input": {
+      "herbs": 6
+    },
+    "care": 3,
+    "cost": {
+      "wood": 8,
+      "straw": 4
+    },
+    "build": 80,
+    "look": {
+      "color": "#d8d2c4",
+      "height": 34,
+      "icon": "✚"
+    }
+  },
+  "memorial": {
+    "size": [
+      1,
+      1
+    ],
+    "on": "land",
+    "sideDoor": true,
+    "hidden": true,
+    "cost": {},
+    "build": 15,
+    "look": {
+      "color": "#5d4a33",
+      "height": 46,
+      "icon": "🌳"
     }
   }
 }

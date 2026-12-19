@@ -31,7 +31,7 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null, dug: {},
+      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null, dug: {}, bodies: [],
       entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
@@ -39,6 +39,7 @@ export class Sim {
       const r = sim.place(b.type, b.x, b.y);
       if (!r.ok) throw new Error(`Carte invalide : ${b.type} en ${b.x},${b.y} (${r.reason})`);
       if (b.inv) Object.assign(sim.byId.get(r.id).inv, b.inv); // provisions de depart
+      if (b.owner) sim.byId.get(r.id).owner = b.owner; // la maison d'un personnage
       return r.id;
     });
     sim.plantForest(map.forest || []);
@@ -87,6 +88,7 @@ export class Sim {
     }
     if (s.dayMark == null) s.dayMark = { ...s.stats }; // sauvegarde d'avant les indicateurs
     if (s.dug == null) s.dug = {}; // sauvegarde d'avant les outils Dig et Fill
+    if (s.bodies == null) s.bodies = []; // sauvegarde d'avant l'enterrement
     delete s.flourMark; delete s.flourYesterday;
     const sim = new Sim(defs, s);
     for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
@@ -106,7 +108,13 @@ export class Sim {
     this.routeCache = new Map();
   }
 
-  def(b) { return this.defs.buildings[b.type]; }
+  // Un champ d'herbes garde tout du champ, sauf ce qu'il produit.
+  def(b) {
+    const d = this.defs.buildings[b.type];
+    if (b.crop !== 'herbs' || !d.herbs) return d;
+    if (!d._herbs) Object.defineProperty(d, '_herbs', { value: { ...d, ...d.herbs } }); // pas sauvegarde
+    return d._herbs;
+  }
   terrain(x, y) { return this.s.terrain[y][x]; }
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.s.width && y < this.s.height; }
   buildingAt(x, y) { return this.inBounds(x, y) ? this.byId.get(this.occ[y * this.s.width + x]) || null : null; }
@@ -119,7 +127,7 @@ export class Sim {
 
   doorOf(b) {
     const d = this.def(b);
-    if (d.earthwork) { // on creuse ou on remblaie depuis une case de terre voisine
+    if (d.earthwork || d.sideDoor) { // on creuse, remblaie ou enterre depuis une case de terre voisine
       for (const [x, y] of [[b.x, b.y + 1], [b.x - 1, b.y], [b.x + 1, b.y], [b.x, b.y - 1]]) {
         if (!this.inBounds(x, y) || this.terrain(x, y) !== '.') continue;
         const o = this.buildingAt(x, y);
@@ -233,7 +241,8 @@ export class Sim {
   // Enlever un chantier de terrassement pas encore fini (outil Erase).
   cancelEarthwork(x, y) {
     const b = this.buildingAt(x, y);
-    if (!b || !b.site || !this.def(b).earthwork) return false;
+    if (!b || !b.site || !(this.def(b).earthwork || b.type === 'memorial')) return false;
+    for (const body of this.s.bodies) if (body.site === b.id) body.site = null;
     this.removeBuilding(b);
     return true;
   }
@@ -300,6 +309,7 @@ export class Sim {
   move(id, x, y) {
     const b = this.byId.get(id);
     if (!b) return { ok: false, reason: 'place.unknown' };
+    if (b.owner || b.type === 'memorial') return { ok: false, reason: 'place.home_fixed' }; // une maison de personnage ne bouge pas
     const check = this.canPlace(b.type, x, y, id);
     if (!check.ok) return check;
     this.dropTasks(b);
@@ -478,6 +488,10 @@ export class Sim {
       return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, b.moved ? 'status.site_moving' : 'status.site_ready', {});
     }
     if (d.farm && this.isWinter()) return setStatus(b, 'status.frozen', {});
+    if (d.care) { // l'infirmerie soigne la nuit, si quelqu'un y travaille et s'il y a des herbes
+      const healer = this.s.residents.some(r => r.work === b.id);
+      return setStatus(b, !healer ? 'status.no_worker' : (b.inv.herbs || 0) ? 'status.caring' : 'status.waiting_input', { job: d.worker, good: 'herbs' });
+    }
     if (!d.recipe) { setStatus(b, d.storage ? 'status.storing' : '', {}); return; }
     const worker = d.worker ? this.s.residents.find(r => r.work === b.id && r.atWork) : null;
     if (d.worker && !worker) return setStatus(b, 'status.no_worker', { job: d.worker });
@@ -574,6 +588,11 @@ export class Sim {
   }
 
   finishSite(b) {
+    if (b.type === 'memorial') { // enterre : il ne pese plus sur le village
+      this.s.bodies = this.s.bodies.filter(d => d.site !== b.id);
+      b.site = false; b.overtime = false; delete b.build; b.planted = this.s.day;
+      return;
+    }
     const work = this.def(b).earthwork;
     if (work) { // la case change de nature, et le chantier disparait
       const k = b.x + ',' + b.y;
@@ -584,9 +603,30 @@ export class Sim {
       return;
     }
     for (const [g, n] of Object.entries(this.siteCost(b))) b.inv[g] -= n;
-    if (!b.moved) this.s.stats.built = (this.s.stats.built || 0) + 1;
-    b.site = false; b.overtime = false; delete b.build; delete b.moved;
+    if (!b.moved && !b.burnt) this.s.stats.built = (this.s.stats.built || 0) + 1;
+    b.site = false; b.overtime = false; delete b.build; delete b.moved; delete b.burnt;
     if (b.felled) { this.put('wood', b.felled); delete b.felled; } // les arbres abattus pour faire de la place
+  }
+
+  // Ce qui pousse dans un champ : du grain ou des herbes. Ce qui est deja recolte reste a emporter.
+  setCrop(id, crop) {
+    const b = this.byId.get(id);
+    if (!b || !this.defs.buildings[b.type].herbs || b.site) return false;
+    if (crop === 'herbs') b.crop = 'herbs'; else delete b.crop;
+    b.prog = 0;
+    return true;
+  }
+
+  // Enterrer un mort qui attend : un petit chantier du soir sur une case libre ; un arbre y poussera.
+  waitingBodies() { return this.s.bodies.filter(d => !d.site); }
+  plantMemorial(x, y) {
+    const body = this.waitingBodies()[0];
+    if (!body) return { ok: false, reason: 'place.no_body' };
+    const res = this.build('memorial', x, y);
+    if (!res.ok) return res;
+    this.byId.get(res.id).name = body.name;
+    body.site = res.id;
+    return res;
   }
 
   setOvertime(id, on) {
@@ -869,10 +909,16 @@ export class Sim {
       s.fired = true;
       const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id).slice(0, R.fire.huts);
       for (const b of huts) {
+        if (b.owner) { // la maison d'un personnage ne disparait pas : noircie, a reparer le soir
+          this.dropTasks(b);
+          b.inv = {}; b.resIn = {}; b.site = true; b.burnt = true; b.build = 0; b.overtime = false;
+          continue;
+        }
         const [w, h] = this.def(b).size;
         s.ruins.push({ x: b.x, y: b.y, w, h, day: s.day });
         this.removeBuilding(b);
       }
+      this.changed();
       rep.fire = huts.length;
     }
     for (const b of s.buildings) {
@@ -905,14 +951,30 @@ export class Sim {
         warm.set(h.id, got === need);
       }
     }
+    // l'infirmerie : les plus malades y dorment, une herbe chacun, s'il y a quelqu'un pour soigner
+    const cared = new Set();
+    rep.cared = [];
+    const wards = s.buildings.filter(b => this.def(b).care && !b.site && s.residents.some(r => r.work === b.id));
+    const sickest = s.residents.filter(r => r.health < N.sickBelow).sort((a, b) => a.health - b.health || a.id - b.id);
+    for (const w of wards) {
+      let places = this.def(w).care;
+      while (places > 0 && (w.inv.herbs || 0) > 0 && sickest.length) {
+        const r = sickest.shift();
+        w.inv.herbs--; places--;
+        cared.add(r.id); rep.cared.push(r.name);
+      }
+    }
+    // un mort qui attend d'etre enterre rend le village malade
+    rep.unburied = s.bodies.map(d => d.name);
+    const grief = s.bodies.length ? R.burial.sickPerNight : 0;
     const beds = [];
     for (const h of huts) for (let i = 0; i < this.def(h).beds; i++) beds.push(h.id);
     for (const r of s.residents.slice().sort((a, b) => a.id - b.id)) {
       const ate = this.take(N.food, 1) === 1;
       const dirty = water != null && water > N.dirtyFrom;
-      const nest = r.kind === 'swallow';
-      const hut = nest ? null : beds.shift();
-      const inside = nest || hut != null;
+      const nest = r.kind === 'swallow', ward = cared.has(r.id);
+      const hut = nest || ward ? null : beds.shift();
+      const inside = nest || ward || hut != null;
       const cold = winter && hut != null && !warm.get(hut);
       if (!inside) rep.outside.push(r.name);
       if (cold) rep.heat.cold++;
@@ -922,9 +984,11 @@ export class Sim {
       else if (dirty) delta -= Math.round(water * N.dirtyFactor);
       if (!inside) delta -= winter ? R.winter.outside : R.sleep.outside;
       if (cold) delta -= R.winter.cold;
-      if (ate && water != null && !dirty && inside && !cold) delta += N.recover;
+      delta -= grief;
+      if (ward) delta += R.care.heal;
+      else if (ate && water != null && !dirty && inside && !cold) delta += N.recover;
       r.health = Math.round(Math.max(0, Math.min(N.healthMax, r.health + delta)));
-      const cause = !ate ? 'hunger' : water == null ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : 'tired';
+      const cause = !ate ? 'hunger' : water == null ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : grief ? 'grief' : 'tired';
       if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
       else if (r.health < N.sickBelow) rep.sick++;
     }
@@ -994,8 +1058,7 @@ export class Sim {
       if (dst) { dst.inv[t.good] = (dst.inv[t.good] || 0) + t.qty; dst.resIn[t.good] -= t.qty; }
       else this.s.stats.lost = (this.s.stats.lost || 0) + t.qty;
     }
-    const [x, y] = tileOf(r);
-    if (grave) this.s.graves.push({ name: r.name, x, y, day: this.s.day });
+    if (grave) this.s.bodies.push({ name: r.name, day: this.s.day, site: null }); // le village demande de l'enterrer
     this.s.residents = this.s.residents.filter(o => o !== r);
   }
 

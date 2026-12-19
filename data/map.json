@@ -67,17 +67,20 @@
     {
       "type": "hut",
       "x": 19,
-      "y": 14
+      "y": 14,
+      "owner": "marta"
     },
     {
       "type": "hut",
       "x": 22,
-      "y": 14
+      "y": 14,
+      "owner": "juniper"
     },
     {
       "type": "hut",
       "x": 25,
-      "y": 14
+      "y": 14,
+      "owner": "mortimer"
     }
   ],
   "residents": [

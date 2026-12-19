@@ -7,7 +7,7 @@ import { t } from './text.js';
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
 
-const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
+const JOB_COLOR = { healer: '#d8d2c4', farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a', child: '#e58fb0' };
 const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
 // Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
@@ -439,7 +439,22 @@ export function drawBuilding(ctx, sim, b, time, tint) {
 
   // l'art peint : le point de pose de l'image (anchor) va au milieu du devant de l'emprise,
   // ou au milieu de l'emprise pour un pont ; l'image peut deborder (toits, feuillage)
-  const img = !tint && !b.site && spriteOf(d.look.sprite);
+  if (b.type === 'memorial' && !tint) return drawMemorial(ctx, sim, b, x, top, W, D);
+  if (b.burnt && b.site && !tint) { // la maison brulee, noircie, avec la barre de la reparation
+    const ruin = spriteOf(RUIN.sprite);
+    if (ruin) {
+      const sw = RUIN.width * TW, sh = sw * ruin.height / ruin.width;
+      ctx.drawImage(ruin, x + W / 2 - RUIN.anchor[0] * sw, top + D - RUIN.anchor[1] * sh, sw, sh);
+      const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
+      ctx.fillStyle = 'rgba(14, 20, 22, 0.8)'; ctx.fillRect(x + 8, top + D + 2, W - 16, 5);
+      ctx.fillStyle = '#f8b579'; ctx.fillRect(x + 9, top + D + 3, (W - 18) * done, 3);
+      return;
+    }
+  }
+  // une maison de personnage a son image (quand elle existe), une hutte ordinaire prend une variante
+  const own = b.owner && d.look.homes && d.look.homes[b.owner];
+  const variant = !b.owner && d.look.variants && d.look.variants.length ? d.look.variants[b.id % d.look.variants.length] : null;
+  const img = !tint && !b.site && spriteOf(own || variant || d.look.sprite);
   if (img) {
     const [ax, ay] = d.look.anchor || [0.5, 1];
     const sw = (d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
@@ -456,6 +471,22 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
     ctx.restore();
     if (d.farm) drawFieldState(ctx, sim, b, x, top, W, D, time);
+    if (b.crop === 'herbs') { // en attendant l'image du champ d'herbes : des rangs verts et des fleurs mauves
+      ctx.fillStyle = 'rgba(70, 120, 60, 0.55)'; ctx.fillRect(x + 6, top + 6, W - 12, D - 12);
+      for (let i = 0; i < 18; i++) {
+        const n = hash(b.id * 7 + i, i);
+        ctx.fillStyle = i % 3 ? '#9b7fc4' : '#e8e0a0';
+        ctx.fillRect(x + 10 + n * (W - 20), top + 10 + ((i * 0.37) % 1) * (D - 20), 3, 3);
+      }
+    }
+    if (b.owner && !own) { // en attendant l'image de sa maison : le nom sur un petit panneau
+      const name = b.owner[0].toUpperCase() + b.owner.slice(1);
+      ctx.font = '13px "Share Tech", system-ui, sans-serif';
+      const w2 = ctx.measureText(name).width + 10;
+      ctx.fillStyle = 'rgba(40, 30, 20, 0.85)'; ctx.fillRect(x + W / 2 - w2 / 2, top + D + 2, w2, 16);
+      ctx.fillStyle = '#f4e8ce'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(name, x + W / 2, top + D + 10);
+    }
     return;
   }
 
@@ -569,6 +600,23 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(d.look.icon, x + W / 2, top - H + D / 2 - 6);
   }
+}
+
+// L'arbre du souvenir : une tombe fraiche pendant le chantier, puis un jeune arbre (en attendant ses images).
+function drawMemorial(ctx, sim, b, x, top, W, D) {
+  const cx = x + W / 2, cy = top + D - 6;
+  ctx.fillStyle = '#4a3826';
+  ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5d4630';
+  ctx.beginPath(); ctx.ellipse(cx, cy - 2, W * 0.28, 5, 0, 0, Math.PI * 2); ctx.fill();
+  if (b.site) return;
+  const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
+  if (img) {
+    const w = 84, h = w * img.height / img.width;
+    ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h);
+  }
+  ctx.fillStyle = '#e8c4d8'; // des fleurs au pied
+  for (let i = 0; i < 4; i++) ctx.fillRect(cx - 12 + i * 7, cy + 1 - (i % 2) * 3, 3, 3);
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.

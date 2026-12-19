@@ -193,7 +193,7 @@ test('sans nourriture ni eau, les villageois tombent malades puis meurent ; tout
   while (!sim.s.over && days < 20) { rep = sim.endDay(); days++; sim.s.report = null; }
   assert.ok(sim.s.over, 'la partie est perdue');
   assert.equal(sim.s.residents.length, 0);
-  assert.equal(sim.s.graves.length, map.residents.length, 'une tombe par villageois');
+  assert.equal(sim.s.bodies.length, map.residents.length, 'chaque mort attend d etre enterre');
   assert.ok(days <= 2, 'faim et soif ensemble tuent en deux nuits (' + days + ')');
   assert.equal(rep.deaths[0].cause, 'hunger');
   const after = sim.s.tick; sim.tick();
@@ -393,13 +393,22 @@ test('le feu de la nuit 3 brule deux huttes et laisse des ruines ; ni barils ni 
     assert.equal(sim.setSpray(find(sim, 'field').id, true), false);
   }
   assert.deepEqual(seen.map(s => s.fire), [0, 0, 2, 0, 0, 0]);
-  assert.equal(sim.s.buildings.filter(b => b.type === 'hut').length, huts - 2);
-  assert.equal(sim.s.ruins.length, 2);
+  // les maisons des personnages ne disparaissent pas : noircies, inhabitables, a reparer
+  assert.equal(sim.s.buildings.filter(b => b.type === 'hut').length, huts);
+  const burnt = sim.s.buildings.filter(b => b.burnt);
+  assert.equal(burnt.length, 2);
+  assert.ok(burnt.every(b => b.site && b.owner), 'des chantiers de reparation');
+  assert.equal(sim.beds(), 2 * (huts - 2), 'on n y dort plus');
+  assert.equal(sim.move(burnt[0].id, 3, 14).reason, 'place.home_fixed', 'une maison de personnage ne bouge pas');
   assert.ok(seen.every(s => !s.trader), 'pas de marchande l an 1');
-  // rebatir sur les cendres efface la ruine
-  const ruin = sim.s.ruins[0];
-  assert.ok(sim.build('hut', ruin.x, ruin.y).ok);
-  assert.equal(sim.s.ruins.length, 1);
+  // une hutte ordinaire, elle, laisse des ruines, et rebatir dessus les efface
+  const sim2 = Sim.newGame(defs, map);
+  for (const b of sim2.s.buildings) delete b.owner;
+  sim2.s.day = 3; sim2.endDay();
+  assert.equal(sim2.s.ruins.length, 2);
+  const ruin = sim2.s.ruins[0];
+  assert.ok(sim2.build('hut', ruin.x, ruin.y).ok);
+  assert.equal(sim2.s.ruins.length, 1);
 });
 
 test('sauvegarder pendant un chantier puis recharger donne la meme suite', () => {
@@ -487,7 +496,7 @@ test('les hirondelles arrivent au printemps sans lit, et repartent au premier jo
   const rep = sim.endDay(); // jour 16 : hiver
   assert.deepEqual(rep.left, defs.rules.travelers.swallows.names);
   assert.equal(swallows().length, 0);
-  assert.equal(sim.s.graves.length, 0, 'partir n est pas mourir');
+  assert.equal(sim.s.bodies.length, 0, 'partir n est pas mourir');
   nights(sim, 6); // jour 22 : printemps de l an 2
   assert.equal(swallows().length, 2);
 });
@@ -608,7 +617,7 @@ test('les indicateurs : farine par jour, bois pour l hiver, lits, sans travail',
   nights(sim, 9); // jour 11 : automne
   find(sim, 'granary').inv.wood = 7;
   k = sim.kpis();
-  const huts = sim.s.buildings.filter(b => b.type === 'hut').length;
+  const huts = sim.s.buildings.filter(b => b.type === 'hut' && !b.site).length; // les maisons brulees ne chauffent pas
   assert.deepEqual([k.winter.in, k.winter.nights, k.winter.need], [5, Math.floor(7 / huts), 5]);
 });
 
@@ -653,4 +662,49 @@ test('on ne casse ni un pont ni l eau d un moulin', () => {
   assert.equal(sim.canPlace('dig', bridge.x - 1, bridge.y).reason, 'place.bridge_end');
   const erase = sim.build('dig', 3, 10);
   if (erase.ok) assert.ok(sim.cancelEarthwork(3, 10), 'Erase enleve un chantier pas fini');
+});
+
+test('herbes, infirmerie et enterrement', () => {
+  const sim = Sim.newGame(defs, map);
+  const field = find(sim, 'field');
+  assert.ok(sim.setCrop(field.id, 'herbs'));
+  assert.equal(sim.def(field).recipe.out.herbs, 1, 'le champ fait pousser des herbes');
+  run(sim, 10 * 60);
+  assert.ok((sim.s.stats.herbs || 0) > 0, 'le fermier recolte des herbes');
+  assert.ok(!sim.s.stats.straw, 'pas de paille avec les herbes');
+  assert.ok(JSON.parse(sim.save()).buildings.every(b => !b._herbs), 'rien de trop dans la sauvegarde');
+  // une infirmerie avec Agatha et des herbes : les plus malades y dorment et guerissent
+  let spot = null;
+  for (let y = 1; y < 17 && !spot; y++) for (let x = 0; x < 28 && !spot; x++) if (sim.canPlace('infirmary', x, y).ok) spot = [x, y];
+  const pr = sim.place('infirmary', ...spot); // place() refait sim.byId : on le lit apres
+  const inf = sim.byId.get(pr.id);
+  const agatha = sim.s.residents.find(r => r.name === 'Agatha');
+  agatha.work = inf.id; agatha.job = 'healer';
+  inf.inv.herbs = 2;
+  find(sim, 'foodstore').inv.flour = 30;
+  const sick = sim.s.residents.slice(0, 3);
+  sick.forEach((r, i) => { r.health = 20 + i; });
+  const rep = sim.endDay();
+  assert.deepEqual(rep.cared, [sick[0].name, sick[1].name], 'deux herbes, deux malades soignes, le plus malade d abord');
+  assert.equal(inf.inv.herbs, 0);
+  assert.ok(sick[0].health >= 20 + sim.rules.care.heal - 5, 'gueri beaucoup plus vite');
+  // un mort : on demande de l'enterrer ; en attendant, le village tombe malade
+  const dead = sim.s.residents[4];
+  sim.bury(dead);
+  assert.equal(sim.waitingBodies().length, 1);
+  const before = sim.s.residents.map(r => r.health);
+  sim.endDay();
+  const r2 = sim.s.report;
+  assert.deepEqual(r2.unburied, [dead.name]);
+  let site = null;
+  for (let y = 10; y < 16 && !site; y++) for (let x = 2; x < 8 && !site; x++) if (sim.canPlace('memorial', x, y).ok) site = [x, y];
+  const m = sim.plantMemorial(...site);
+  assert.ok(m.ok, m.reason);
+  assert.equal(sim.byId.get(m.id).name, dead.name);
+  assert.equal(sim.waitingBodies().length, 0, 'plus personne a enterrer');
+  let n = 0;
+  while (sim.s.bodies.length && n++ < 10 * 60 * 20) sim.tick();
+  assert.equal(sim.s.bodies.length, 0, 'enterre le soir');
+  assert.ok(!sim.byId.get(m.id).site, 'l arbre pousse');
+  assert.ok(before.length);
 });

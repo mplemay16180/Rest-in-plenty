@@ -13,5 +13,8 @@
   "hauler": "art/icons/hauler.png",
   "idle": "art/icons/idle.png",
   "child": "art/icons/child.png",
-  "villagers": "art/icons/villagers.png"
+  "villagers": "art/icons/villagers.png",
+  "herbs": "🌱",
+  "healer": "🩺",
+  "bodies": "⚱️"
 }

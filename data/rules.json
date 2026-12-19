@@ -114,5 +114,11 @@
   },
   "child": {
     "workSpeed": 0.5
+  },
+  "care": {
+    "heal": 30
+  },
+  "burial": {
+    "sickPerNight": 8
   }
 }
