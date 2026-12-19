@@ -36,5 +36,20 @@
     "get": {
       "barrel": 5
     }
+  },
+  "build": {
+    "eveningHour": 17,
+    "overtimeHealthPerHour": 5
+  },
+  "sleep": {
+    "outside": 15
+  },
+  "wood": {
+    "radius": 8,
+    "regrowDays": 5
+  },
+  "fire": {
+    "night": 3,
+    "huts": 2
   }
 }

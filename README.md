@@ -8,6 +8,8 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 
 **Étape 2 : le prix de l'abondance.** Des journées, des besoins, la mort, et le pesticide qui pollue la rivière. Cinq résidents (Wren, porteuse, s'ajoute).
 
+**Étape 3 : le feu.** La forêt, le bois et la paille, des huttes à bâtir, dormir dehors, et le feu de la nuit 3. Wren devient bûcheronne.
+
 ## Jouer
 
 - **1 Select** : cliquer un bâtiment ou un résident pour voir ce qu'il fait et pourquoi il attend.
@@ -28,6 +30,16 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **La marchande taupe** passe tous les 3 jours : 5 barils contre 6 farines.
 - Tous les chiffres sont dans `data/rules.json`.
 
+### Étape 3 : se loger
+
+- **Dormir** : chaque hutte a 2 lits. Sans lit, on dort dehors : −15 de santé cette nuit-là (et pas de récupération). En haut, « Beds 4/5 ».
+- **Le bûcheron** coupe l'arbre le plus proche (dans un rayon de 8 cases). Un arbre coupé repousse en 5 jours. Plus d'arbre à portée : « No trees left nearby ».
+- **Champs contre forêt** : poser un bâtiment sur la forêt abat les arbres pour de bon. On récupère le bois une seule fois.
+- **La paille** est un sous-produit du champ (1 par grain). Si le champ est plein de paille, le grain pousse quand même.
+- **Les chantiers** : une hutte coûte 6 bois et 4 paille. Les porteurs livrent, puis tout le monde bâtit après 17 h. **Overtime** fait bâtir aussi le jour : −5 de santé par heure pour ceux qui aident, et ils arrêtent leur propre travail. Les autres bâtiments restent gratuits pour l'instant.
+- **Le feu** : la nuit 3, une seule fois, les 2 premières huttes brûlent. Il reste des cendres (on peut cliquer dessus) ; rebâtir dessus les efface. On soupçonne Muchu.
+- **Après le feu seulement** : le bouton de pesticide et la marchande taupe (l'acte 2 commence).
+
 Les bulles au-dessus des bâtiments disent ce qui bloque : « Waiting for grain », « Full of flour: nobody is picking it up », « Nobody can reach the door ».
 
 ## Comment il est fait
@@ -41,7 +53,7 @@ Pas de build, pas de bibliothèque : du JavaScript en modules, un canvas 2D.
 | `src/render.js` | Le dessin du village (formes temporaires) |
 | `src/main.js` | La boucle de jeu, la souris, le clavier, les panneaux |
 | `src/text.js` | Les textes du jeu |
-| `data/rules.json` | Les règles de l'étape 2 : journée, besoins, champs, rivière, marchande |
+| `data/rules.json` | Les règles : journée, besoins, champs, rivière, marchande, construction, sommeil, forêt, feu |
 | `data/buildings.json` | Les bâtiments : taille, porte, recettes, capacités |
 | `data/goods.json`, `data/map.json` | Les marchandises et la carte de départ |
 | `text/en.json` | Tout le texte que le joueur lit |

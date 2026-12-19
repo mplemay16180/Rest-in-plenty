@@ -16,7 +16,9 @@ small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em;
 #top > * { pointer-events: auto; }
 .brand h1 { font: normal 24px/1 Georgia, serif; margin: 0 0 3px; letter-spacing: -.02em; }
 #clock { font: 600 13px ui-monospace, Consolas, monospace; color: var(--sea); }
-#stock { margin-left: auto; font: 600 12px ui-monospace, Consolas, monospace; color: #c3d0c9; display: flex; gap: 14px; }
+#stock { margin-left: auto; font: 600 12px ui-monospace, Consolas, monospace; color: #c3d0c9; display: flex; gap: 12px; white-space: nowrap; }
+.brand { white-space: nowrap; }
+#clock, #night { white-space: nowrap; }
 #stock b { color: #f4e8ce; font-weight: 700; }
 #stock .low { color: #e0705a; }
 #night { border-color: #6b5a8a; color: #cbb8f0; }

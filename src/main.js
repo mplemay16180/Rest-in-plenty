@@ -90,16 +90,18 @@ function showReport() {
       `<div class="buttons"><button data-act="new">${esc(t('over.new'))}</button><button data-act="reload">${esc(t('over.reload'))}</button></div>`;
   } else {
     const lines = [];
+    if (r.fire) { lines.push(['dead', t('night.fire', { n: r.fire })]); lines.push(['bad', t('night.fire_blame')]); }
     if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
     if (r.water == null) lines.push(['bad', t('night.no_well')]);
     else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
     else lines.push(['', t('night.water_clean')]);
+    if (r.outside.length) lines.push(['bad', t('night.outside', { names: r.outside.join(', '), n: rules.sleep.outside })]);
     if (r.sick) lines.push(['bad', t('night.sick', { n: r.sick })]);
     if (r.sprayed) lines.push(['', t('night.sprayed', { n: r.sprayed })]);
     if (r.stopped.length) lines.push(['bad', t('night.stopped')]);
     for (const d of r.deaths) lines.push(['dead', t('night.death.' + d.cause, { name: d.name })]);
     if (sim.s.trader) lines.push(['', t('night.trader')]);
-    const margin = pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
+    const margin = r.fire ? t('night.margin_fire') : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
     card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
       `<ul>${lines.map(([c, s]) => `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
@@ -149,9 +151,13 @@ traderBox.addEventListener('click', e => {
 function renderStock() {
   const flour = sim.stock('flour'), n = sim.s.residents.length;
   const days = n ? Math.floor(10 * flour / n) / 10 : 0;
+  const beds = sim.beds();
   const html = `<span>${esc(t('stock.grain', { n: sim.stock('grain') }))}</span>` +
     `<span>${esc(t('stock.flour', { n: flour }))}</span>` +
-    `<span>${esc(t('stock.barrel', { n: sim.stock('barrel') }))}</span>` +
+    `<span>${esc(t('stock.wood', { n: sim.stock('wood') }))}</span>` +
+    `<span>${esc(t('stock.straw', { n: sim.stock('straw') }))}</span>` +
+    (sim.s.fired ? `<span>${esc(t('stock.barrel', { n: sim.stock('barrel') }))}</span>` : '') +
+    `<span class="${beds < n ? 'low' : ''}">${esc(t('stock.beds', { beds, n }))}</span>` +
     `<b class="${days < 1 ? 'low' : ''}">${esc(flour ? t('stock.days', { n: days }) : t('stock.days_none'))}</b>`;
   const el = document.getElementById('stock');
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -177,7 +183,11 @@ function setSpeed(s) {
 
 function updateHelp() {
   let text = t('tool.' + ui.tool + '.help');
-  if (ui.tool === 'build') text = t('tool.build.help', { building: ui.buildType });
+  if (ui.tool === 'build') {
+    text = t('tool.build.help', { building: t('building.' + ui.buildType).toLowerCase() });
+    const cost = buildings[ui.buildType].cost;
+    if (cost) text += ' ' + t('tool.build.cost', { cost: Object.entries(cost).map(([g, n]) => n + ' ' + t('good.' + g)).join(', ') });
+  }
   if (ui.moving) text = t('tool.move.carrying', { building: sim.byId.get(ui.moving).type });
   document.getElementById('toolHelp').textContent = text;
 }
@@ -230,6 +240,9 @@ function pick(wx, wy) {
   for (const { b, box } of list) {
     if (wx >= box.x && wx <= box.x + box.w && wy >= box.y && wy <= box.base) return { kind: 'b', id: b.id };
   }
+  const [tx, ty] = toTile(wx, wy);
+  const ruin = sim.s.ruins.findIndex(r => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
+  if (ruin >= 0) return { kind: 'ruin', id: ruin };
   return null;
 }
 
@@ -287,7 +300,7 @@ function click(wx, wy, shift) {
   }
   if (ui.tool === 'build') {
     const g = ui.ghost;
-    const res = sim.place(ui.buildType, g.x, g.y);
+    const res = sim.build(ui.buildType, g.x, g.y);
     if (!res.ok) return toast(t(res.reason));
     ui.selected = { kind: 'b', id: res.id };
     if (!shift) setTool('select');
@@ -428,6 +441,11 @@ function panKeys(dt) {
 const panel = document.getElementById('panel');
 panel.addEventListener('click', e => {
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
+  if (e.target.id === 'overtimeBtn' && ui.selected) {
+    const b = sim.byId.get(ui.selected.id);
+    if (b) sim.setOvertime(b.id, !b.overtime);
+    renderPanel();
+  }
   if (e.target.id === 'sprayBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setSpray(b.id, !b.spray);
@@ -445,7 +463,7 @@ function statusColor(key, alert) {
 }
 
 function renderPanel() {
-  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0 }))}</p>`;
+  const stats = `<p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0 }))}</p>`;
   const sel = ui.selected;
   if (sel && sel.kind === 'r' && !sim.s.residents.some(x => x.id === sel.id)) ui.selected = null;
   const b = sel && sel.kind === 'b' ? sim.byId.get(sel.id) : null;
@@ -455,8 +473,9 @@ function renderPanel() {
     const d = sim.def(b);
     const key = b.alert ? b.alert.key : b.status;
     html += `<h2>${esc(t('building.' + b.type))}</h2>`;
+    if (b.site) html += `<small>${esc(t('panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
-    const goodsList = { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
+    const goodsList = b.site ? d.cost : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
     if (Object.keys(goodsList).length) {
       html += `<small>${esc(t('panel.inventory'))}</small>`;
       for (const [g, cap] of Object.entries(goodsList)) {
@@ -468,11 +487,22 @@ function renderPanel() {
         if (coming) html += `<div class="muted" style="margin:-4px 0 4px 72px">${esc(t('panel.incoming', { qty: coming }))}</div>`;
       }
     }
+    if (b.site) {
+      const pct = Math.round(100 * b.build / (d.build * TICKS_PER_SECOND));
+      html += `<div class="row"><span>${esc(t('panel.work'))}</span><span class="bar"><i style="width:${pct}%;background:#c9a24a"></i></span><span>${pct}%</span></div>`;
+      html += `<p class="muted">${esc(t('panel.site_help', { hour: rules.build.eveningHour }))}</p>`;
+      html += `<button id="overtimeBtn" class="spray" aria-pressed="${b.overtime}">${esc(t(b.overtime ? 'panel.overtime_on' : 'panel.overtime_off'))}</button>`;
+      html += `<p class="muted">${esc(t('panel.overtime_help', { n: rules.build.overtimeHealthPerHour }))}</p>`;
+    } else if (d.beds) {
+      html += `<p>${esc(t('panel.beds', { n: d.beds }))}</p>`;
+    }
     if (d.farm) {
       html += `<div class="row"><span>${esc(t('panel.fertility'))}</span><span class="bar"><i style="width:${b.fert}%;background:${b.fert < 40 ? '#b39a6a' : '#7d8f3a'}"></i></span><span>${b.fert}%</span></div>`;
       html += `<p class="muted">${esc(t('panel.yield', { n: Math.round(100 * sim.yieldOf(b)) }))}</p>`;
-      html += `<button id="sprayBtn" class="spray" aria-pressed="${b.spray}">${esc(t(b.spray ? 'panel.spray_on' : 'panel.spray_off'))}</button>`;
-      html += `<p class="muted">${esc(t('panel.spray_help', { bonus: Math.round(100 * rules.field.sprayBonus * Math.pow(rules.field.resistance, b.doses)) }))}</p>`;
+      if (sim.s.fired) {
+        html += `<button id="sprayBtn" class="spray" aria-pressed="${b.spray}">${esc(t(b.spray ? 'panel.spray_on' : 'panel.spray_off'))}</button>`;
+        html += `<p class="muted">${esc(t('panel.spray_help', { bonus: Math.round(100 * rules.field.sprayBonus * Math.pow(rules.field.resistance, b.doses)) }))}</p>`;
+      }
     }
     if (d.well) {
       const w = Math.round(sim.waterOf(b));
@@ -481,11 +511,13 @@ function renderPanel() {
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`;
+  } else if (sel && sel.kind === 'ruin' && sim.s.ruins[sel.id]) {
+    html += `<h2>${esc(t('ruin.title'))}</h2><p>${esc(t('ruin.text'))}</p><p class="muted">${esc(t('ruin.help'))}</p>`;
   } else if (r) {
     html += `<h2>${esc(r.name)}</h2><small>${esc(t('job.' + r.job))}</small>`;
     html += `<div class="status"><span class="dot" style="background:${statusColor(r.status)}"></span><span>${esc(t(r.status, r.vars))}</span></div>`;
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
-    html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${r.health}</span></div>`;
+    html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${Math.round(r.health)}</span></div>`;
     if (r.health < rules.needs.sickBelow) html += `<p class="warn">${esc(t('panel.sick'))}</p>`;
   } else {
     html += `<p class="muted">${esc(t('panel.hint'))}</p>`;
@@ -519,6 +551,7 @@ function frame(now) {
     ui.positions.set(r.id, far ? { x: r.x, y: r.y } : { x: p[0] + (r.x - p[0]) * a, y: p[1] + (r.y - p[1]) * a });
   }
   if (ui.selected && ui.selected.kind === 'b' && !sim.byId.get(ui.selected.id)) ui.selected = null;
+  if (ui.selected && ui.selected.kind === 'ruin' && !sim.s.ruins[ui.selected.id]) ui.selected = null;
   ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
   drawWorld(ctx, sim, view, ui, now);
   const c = sim.clock();

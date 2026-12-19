@@ -1,4 +1,4 @@
-// Tests de la simulation (node --test tests/)
+// Tests de la simulation (node --test tests/*.mjs)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,7 +112,7 @@ test('les reservations correspondent toujours aux taches en cours', () => {
 test('soulever un porteur garde ses grains, et il finit sa livraison une fois depose', () => {
   const sim = Sim.newGame(defs, map);
   let r;
-  for (let i = 0; i < 6000 && !r; i++) { sim.tick(); r = sim.s.residents.find(x => x.carry); }
+  for (let i = 0; i < 6000 && !r; i++) { sim.tick(); r = sim.s.residents.find(x => x.carry && x.carry.good === 'grain'); }
   assert.ok(r);
   const before = grainEquivalent(sim) - sim.s.stats.grain;
   assert.ok(sim.liftResident(r.id));
@@ -197,8 +197,9 @@ test('le pesticide ruisselle et la pollution descend le courant : le puits en av
   const field = find(sim, 'field'), well = find(sim, 'well');
   const [, entryY] = sim.runoffTile(field);
   assert.ok(well.y > entryY, 'le puits de depart est en aval du champ');
+  sim.s.fired = true; // les barils arrivent apres le feu
   sim.put('barrel', 5);
-  sim.setSpray(field.id, true);
+  assert.ok(sim.setSpray(field.id, true));
   run(sim, 10 * 120); // deux minutes
   assert.ok(sim.waterOf(well) > defs.rules.needs.dirtyFrom, 'l eau du puits est polluee : ' + sim.waterOf(well));
   for (let y = 0; y < entryY; y++) for (let x = 0; x < sim.s.width; x++) assert.equal(sim.pollutionAt(x, y), 0, 'rien ne remonte le courant');
@@ -211,8 +212,10 @@ test('le pesticide donne plus de rendement, coute un baril par jour, use la terr
   const sim = Sim.newGame(defs, map);
   const field = find(sim, 'field');
   const plain = sim.yieldOf(field);
+  assert.equal(sim.setSpray(field.id, true), false, 'pas de pesticide avant le feu');
+  sim.s.fired = true;
   sim.put('barrel', 2);
-  sim.setSpray(field.id, true);
+  assert.ok(sim.setSpray(field.id, true));
   const first = sim.yieldOf(field);
   assert.ok(Math.abs(first / plain - (1 + defs.rules.field.sprayBonus)) < 1e-9, '+25 % la premiere journee');
   sim.endDay(); sim.endDay();
@@ -229,6 +232,7 @@ test('la marchande taupe echange la farine contre des barils, ou refuse propreme
   const sim = Sim.newGame(defs, map);
   const T = defs.rules.trader;
   assert.equal(sim.trade().ok, false, 'pas de marchande le premier jour');
+  sim.s.fired = true; // la marchande ne vient qu'apres le feu
   sim.s.trader = { day: 1 };
   find(sim, 'foodstore').inv.flour = T.give.flour - 1;
   assert.equal(sim.trade().reason, 'trade.not_enough');
@@ -246,8 +250,9 @@ test('la marchande taupe echange la farine contre des barils, ou refuse propreme
 
 test('sauvegarder en pleine pollution puis recharger donne la meme suite, sur plusieurs jours', () => {
   const a = Sim.newGame(defs, map);
+  a.s.fired = true;
   a.put('barrel', 6);
-  a.setSpray(find(a, 'field').id, true);
+  assert.ok(a.setSpray(find(a, 'field').id, true));
   run(a, 3100);
   const b = Sim.load(defs, a.save());
   run(a, 6000); run(b, 6000);
@@ -257,12 +262,152 @@ test('sauvegarder en pleine pollution puis recharger donne la meme suite, sur pl
 test('une sauvegarde de l etape 1 se charge encore', () => {
   const old = JSON.parse(Sim.newGame(defs, map).save());
   old.version = 1;
-  for (const k of ['day', 'dayTick', 'pollution', 'graves', 'trader', 'report', 'over']) delete old[k];
+  for (const k of ['day', 'dayTick', 'pollution', 'graves', 'trader', 'report', 'over', 'trees', 'ruins', 'fired']) delete old[k];
   for (const r of old.residents) delete r.health;
   for (const b of old.buildings) { delete b.fert; delete b.spray; delete b.doses; }
   old.tick = 1500;
   const sim = Sim.load(defs, JSON.stringify(old));
-  assert.equal(sim.s.version, 2);
+  assert.equal(sim.s.version, 3);
+  assert.deepEqual(sim.s.trees, {});
   assert.ok(sim.s.residents.every(r => r.health === defs.rules.needs.healthMax));
+  run(sim, 100);
+});
+
+// ---------- etape 3 : foret, chantiers, sommeil, feu ----------
+
+const standing = sim => Object.keys(sim.s.trees).filter(k => sim.treeStanding(k)).length;
+const ready = (sim, b) => { for (const [g, n] of Object.entries(sim.def(b).cost)) b.inv[g] = n; };
+
+test('le bucheron coupe les arbres proches ; ils repoussent apres quelques jours', () => {
+  const sim = Sim.newGame(defs, map);
+  const hut = find(sim, 'lumberhut');
+  const before = standing(sim);
+  run(sim, 10 * 60);
+  assert.ok((sim.s.stats.wood || 0) >= 3, 'du bois coupe en une minute : ' + sim.s.stats.wood);
+  assert.equal(standing(sim), before - sim.s.stats.wood, 'un arbre par bois');
+  const cut = Object.keys(sim.s.trees).find(k => !sim.treeStanding(k));
+  for (let d = 0; d < defs.rules.wood.regrowDays; d++) { find(sim, 'foodstore').inv.flour = 30; sim.endDay(); }
+  assert.ok(sim.treeStanding(cut), 'l arbre a repousse');
+  // sans arbre a portee, le bucheron s arrete et le dit
+  for (const k of Object.keys(sim.s.trees)) sim.s.trees[k] = 999;
+  run(sim, 5);
+  assert.equal(hut.status, 'status.no_trees');
+});
+
+test('un champ pose sur la foret abat les arbres pour de bon et donne du bois une seule fois', () => {
+  const sim = Sim.newGame(defs, map);
+  const trees = ['0,14', '1,14', '2,14', '0,15', '1,15', '2,15'].filter(k => k in sim.s.trees).length;
+  assert.ok(trees > 0);
+  const res = sim.place('field', 0, 14);
+  assert.ok(res.ok, res.reason);
+  assert.equal(res.felled, trees);
+  assert.equal(sim.stock('wood'), trees);
+  for (const k of ['0,14', '1,14', '2,14', '0,15', '1,15', '2,15']) assert.ok(!(k in sim.s.trees), 'plus d arbre sous le champ');
+  const [tx, ty] = Object.keys(sim.s.trees)[0].split(',').map(Number);
+  assert.equal(sim.setPath(tx, ty, true), false, 'pas de chemin dans la foret');
+});
+
+test('le champ donne aussi de la paille, sans jamais bloquer quand la paille deborde', () => {
+  const sim = Sim.newGame(defs, map);
+  const field = find(sim, 'field');
+  run(sim, 10 * 90);
+  assert.ok((sim.s.stats.straw || 0) > 0, 'de la paille recoltee');
+  field.inv.straw = defs.buildings.field.output.straw; // plein de paille
+  const grain = sim.s.stats.grain;
+  for (const r of sim.s.residents) if (r.job === 'hauler') sim.liftResident(r.id); // personne ne vide le champ
+  field.inv.grain = 0;
+  run(sim, 10 * 40);
+  assert.ok(sim.s.stats.grain > grain, 'le grain pousse encore');
+});
+
+test('une hutte est un chantier : les porteurs livrent, tout le monde batit le soir, et le lit apparait', () => {
+  const sim = Sim.newGame(defs, map);
+  const beds = sim.beds();
+  const g = find(sim, 'granary');
+  g.inv.wood = 10; g.inv.straw = 6;
+  const res = sim.build('hut', 19, 9);
+  assert.ok(res.ok, res.reason);
+  const site = sim.byId.get(res.id);
+  assert.ok(site.site);
+  assert.equal(sim.beds(), beds, 'un chantier n a pas de lit');
+  // le jour : on livre, mais on ne batit pas
+  const evening = Math.round((defs.rules.build.eveningHour - defs.rules.day.startHour) * sim.hourTicks());
+  run(sim, evening - 5);
+  assert.ok(sim.siteReady(site), 'les materiaux sont livres avant le soir');
+  assert.equal(site.build, 0, 'personne ne batit avant 17 h');
+  const health = sim.s.residents.map(r => r.health);
+  run(sim, sim.dayTicks() - sim.s.dayTick - 1);
+  assert.equal(site.site, false, 'la hutte est finie le soir meme');
+  assert.equal(sim.beds(), beds + 2);
+  assert.equal(site.inv.wood || 0, 0, 'les materiaux sont dans les murs');
+  assert.deepEqual(sim.s.residents.map(r => r.health), health, 'batir le soir ne fatigue pas');
+});
+
+test('les heures supplementaires font batir le jour, au prix de la sante', () => {
+  const sim = Sim.newGame(defs, map);
+  const res = sim.build('hut', 19, 9);
+  const site = sim.byId.get(res.id);
+  ready(sim, site);
+  assert.ok(sim.setOvertime(site.id, true));
+  run(sim, 10 * 120);
+  assert.equal(site.site, false, 'finie avant le soir');
+  const tired = sim.s.residents.filter(r => r.health < defs.rules.needs.healthMax);
+  assert.ok(tired.length >= 2, 'ceux qui ont bati sont fatigues');
+  assert.ok(tired.every(r => r.health > defs.rules.needs.healthMax - 20));
+  assert.equal(sim.setOvertime(site.id, true), false, 'plus un chantier');
+});
+
+test('sans lit, on dort dehors et on perd de la sante', () => {
+  const sim = Sim.newGame(defs, map);
+  find(sim, 'foodstore').inv.flour = 30;
+  for (const b of sim.s.buildings.filter(b => b.type === 'hut').slice(1)) sim.removeBuilding(b);
+  assert.equal(sim.beds(), 2);
+  const rep = sim.endDay();
+  assert.equal(rep.outside.length, 3);
+  const out = sim.s.residents.filter(r => rep.outside.includes(r.name));
+  assert.ok(out.every(r => r.health === defs.rules.needs.healthMax - defs.rules.sleep.outside));
+  const inside = sim.s.residents.filter(r => !rep.outside.includes(r.name));
+  assert.ok(inside.every(r => r.health === defs.rules.needs.healthMax));
+});
+
+test('le feu de la nuit 3 brule deux huttes, laisse des ruines, puis les barils et la marchande arrivent', () => {
+  const sim = Sim.newGame(defs, map);
+  const huts = sim.s.buildings.filter(b => b.type === 'hut').length;
+  const seen = [];
+  for (let d = 1; d <= 6; d++) {
+    find(sim, 'foodstore').inv.flour = 30;
+    run(sim, 300); // un peu de vie dans la journee
+    const rep = sim.endDay();
+    seen.push({ day: rep.day, fire: rep.fire, trader: !!sim.s.trader });
+    if (rep.day < defs.rules.fire.night) assert.equal(sim.setSpray(find(sim, 'field').id, true), false);
+  }
+  assert.deepEqual(seen.map(s => s.fire), [0, 0, 2, 0, 0, 0]);
+  assert.equal(sim.s.buildings.filter(b => b.type === 'hut').length, huts - 2);
+  assert.equal(sim.s.ruins.length, 2);
+  assert.deepEqual(seen.map(s => s.trader), [false, false, false, false, true, false], 'la taupe au jour 6, apres le feu');
+  assert.ok(sim.setSpray(find(sim, 'field').id, true));
+  // rebatir sur les cendres efface la ruine
+  const ruin = sim.s.ruins[0];
+  assert.ok(sim.build('hut', ruin.x, ruin.y).ok);
+  assert.equal(sim.s.ruins.length, 1);
+});
+
+test('sauvegarder pendant un chantier puis recharger donne la meme suite', () => {
+  const a = Sim.newGame(defs, map);
+  find(a, 'granary').inv.wood = 12; find(a, 'granary').inv.straw = 8;
+  a.build('hut', 19, 9);
+  run(a, 1500);
+  const b = Sim.load(defs, a.save());
+  run(a, 6000); run(b, 6000);
+  assert.equal(b.save(), a.save());
+});
+
+test('une sauvegarde de l etape 2 se charge encore', () => {
+  const old = JSON.parse(Sim.newGame(defs, map).save());
+  old.version = 2;
+  for (const k of ['trees', 'ruins', 'fired']) delete old[k];
+  const sim = Sim.load(defs, JSON.stringify(old));
+  assert.equal(sim.s.version, 3);
+  assert.equal(sim.s.fired, false);
   run(sim, 100);
 });

@@ -1,5 +1,7 @@
 {
   "grain": { "color": "#e3c35a" },
   "flour": { "color": "#f4efe4" },
+  "wood": { "color": "#8a5a34" },
+  "straw": { "color": "#d8c47a" },
   "barrel": { "color": "#b8c43a" }
 }

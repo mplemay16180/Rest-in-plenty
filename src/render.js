@@ -7,8 +7,8 @@ import { t } from './text.js';
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
 
-const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad' };
-const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full']);
+const JOB_COLOR = { farmer: '#c9a24a', miller: '#d9824b', hauler: '#7fb8ad', woodcutter: '#8fae5a' };
+const PROBLEM = new Set(['status.no_worker', 'status.waiting_input', 'status.output_full', 'status.no_trees']);
 
 export function buildingBox(sim, b) {
   const d = sim.def(b);
@@ -56,6 +56,22 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
   }
 
+  // les ruines du feu : de la cendre et des poutres noircies
+  for (const r of sim.s.ruins) {
+    const px = r.x * TW, py = r.y * TH, W = r.w * TW, D = r.h * TH;
+    ctx.fillStyle = '#2b2623';
+    ctx.fillRect(px + 3, py + 3, W - 6, D - 6);
+    ctx.fillStyle = 'rgba(120, 110, 100, 0.35)';
+    for (let i = 0; i < 7; i++) { const n = hash(r.x + i, r.y - i); ctx.fillRect(px + 6 + n * (W - 20), py + 6 + ((n * 7) % 1) * (D - 14), 8, 3); }
+    ctx.strokeStyle = '#141110'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(px + 8, py + D - 8); ctx.lineTo(px + W - 14, py + 10);
+    ctx.moveTo(px + 14, py + 10); ctx.lineTo(px + W - 10, py + D - 14); ctx.stroke();
+    // une petite fumee qui monte encore
+    const k = (time / 2400 + r.x * 0.1) % 1;
+    ctx.fillStyle = `rgba(150, 150, 150, ${0.25 * (1 - k)})`;
+    ctx.beginPath(); ctx.ellipse(px + W / 2, py + D / 2 - k * 30, 6 + k * 8, 4 + k * 5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
   // les tombes
   for (const g of sim.s.graves) {
     const gx = (g.x + 0.5) * TW, gy = (g.y + 0.5) * TH;
@@ -78,6 +94,11 @@ export function drawWorld(ctx, sim, view, ui, time) {
   // ---- les objets, du fond vers l'avant ----
   const items = [];
   for (const b of sim.s.buildings) items.push({ base: buildingBox(sim, b).base, b });
+  for (const k of Object.keys(sim.s.trees)) {
+    const [x, y] = k.split(',').map(Number);
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    items.push({ base: (y + 1) * TH - 2, tree: [x, y], up: sim.treeStanding(k) });
+  }
   for (const r of sim.s.residents) {
     if (r.held) continue;
     const p = ui.positions.get(r.id) || r;
@@ -86,7 +107,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
   items.sort((a, b) => a.base - b.base);
   const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   for (const it of items) {
-    if (it.b) {
+    if (it.tree) {
+      const hidden = it.up && residentPts.some(p => Math.abs(p.x - (it.tree[0] + 0.5) * TW) < 22 && p.y < it.base && p.y > it.base - 60);
+      ctx.globalAlpha = hidden ? 0.45 : 1;
+      drawTree(ctx, it.tree[0], it.tree[1], it.up);
+      ctx.globalAlpha = 1;
+    } else if (it.b) {
       const box = buildingBox(sim, it.b);
       // transparence quand un resident marche derriere
       const hidden = box.H > 10 && residentPts.some(p => p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.base - 4);
@@ -177,6 +203,30 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     }
     return;
   }
+  if (b.site) {
+    // un chantier : les fondations, puis une charpente qui monte avec le travail
+    const done = b.build / (d.build * 10);
+    ctx.fillStyle = 'rgba(90, 70, 45, 0.6)';
+    ctx.fillRect(x + 2, top + 2, W - 4, D - 4);
+    let i = 0;
+    for (const [g, n] of Object.entries(d.cost)) {
+      const have = b.inv[g] || 0;
+      for (let k = 0; k < have; k++) {
+        ctx.fillStyle = sim.defs.goods[g].color;
+        ctx.fillRect(x + 6 + (k % 6) * 6, top + D - 10 - i * 7 - Math.floor(k / 6) * 3, 5, 4);
+      }
+      i++;
+    }
+    const hgt = H * done;
+    ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 3;
+    for (const px of [x + 6, x + W - 6]) { ctx.beginPath(); ctx.moveTo(px, top + D - 4); ctx.lineTo(px, top + D - 4 - Math.max(6, hgt)); ctx.stroke(); }
+    if (done > 0) {
+      ctx.fillStyle = shade(color, -0.1);
+      ctx.fillRect(x + 6, top + D - 4 - hgt, W - 12, hgt);
+    }
+    if (b.overtime) { ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⏱', x + W - 10, top + 8); }
+    return;
+  }
   if (b.type === 'bridge') {
     ctx.fillStyle = '#6b4a35';
     ctx.fillRect(x - 6, top + 4, W + 12, D - 8);
@@ -228,6 +278,20 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(d.look.icon, x + W / 2, top - H + D / 2 - 6);
   }
+}
+
+function drawTree(ctx, x, y, up) {
+  const cx = (x + 0.5) * TW + (hash(x, y) - 0.5) * 12, cy = (y + 1) * TH - 6;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + 2, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5a3e27';
+  if (!up) { ctx.fillRect(cx - 4, cy - 5, 8, 6); ctx.fillStyle = '#a9865c'; ctx.fillRect(cx - 4, cy - 6, 8, 2); return; } // une souche
+  ctx.fillRect(cx - 3, cy - 14, 6, 15);
+  const g = hash(y, x) < 0.5 ? '#2f4a2a' : '#34522c';
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(cx, cy - 50); ctx.lineTo(cx + 15, cy - 14); ctx.lineTo(cx - 15, cy - 14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(g, 0.12);
+  ctx.beginPath(); ctx.moveTo(cx, cy - 52); ctx.lineTo(cx + 10, cy - 28); ctx.lineTo(cx - 10, cy - 28); ctx.closePath(); ctx.fill();
 }
 
 function drawResident(ctx, sim, r, p, ui, time) {
