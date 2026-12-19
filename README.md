@@ -70,6 +70,10 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **Carte d'inspection** : elle s'ouvre à côté de ce qu'on a cliqué et le suit ; × ou Échap la ferme.
 - **Art de Marie-Pier** dans `art/` : grenier et garde-manger (`look.sprite` dans `data/buildings.json`), sol en pré, chemins en terre ocre, taches de vieil asphalte moussu (`asphalt` dans `data/map.json`), forêt d'épinettes, et quelques arbres isolés (`decor`). Les arbres feuillus sont teintés par code à l'automne et en hiver.
 
+### La musique
+
+*The Meter Still Turns* (4 pistes dans `audio/meter/`, mêmes volumes que son `Playback.txt`) : « Village » le jour, « Mill online » quand le moulin tourne (il reste 20 s après la dernière mouture), « Blackout » pendant le bilan de la nuit, où la pulsation du sous-sol domine. Les pistes jouent toujours ensemble ; seuls les volumes changent, en fondu de 2,5 s. Elle démarre au premier clic (règle des navigateurs). Bouton 🔊 ou touche **M** pour couper.
+
 Les bulles au-dessus des bâtiments disent ce qui bloque : « Waiting for grain », « Full of flour: nobody is picking it up », « Nobody can reach the door ».
 
 ## Comment il est fait

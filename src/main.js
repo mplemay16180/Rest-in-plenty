@@ -3,6 +3,7 @@
 import { Sim, TICKS_PER_SECOND } from './sim.js';
 import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js';
 import { loadText, t, pick as pickText } from './text.js';
+import { createMusic } from './music.js';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -11,6 +12,26 @@ const STEP_MS = 1000 / TICKS_PER_SECOND;
 const json = async p => (await fetch(p)).json();
 const [buildings, goods, map, rules, icons] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), loadText('en')]);
 const defs = { buildings, goods, rules };
+
+// ---------- la musique ----------
+const MUSIC_KEY = 'after-us-music-off';
+let musicOff = false;
+try { musicOff = localStorage.getItem(MUSIC_KEY) === '1'; } catch { /* pas de stockage */ }
+const music = createMusic('audio/meter', { muted: musicOff });
+const soundBtn = document.getElementById('sound');
+const showSound = () => { soundBtn.textContent = music.muted ? '🔇' : '🔊'; soundBtn.setAttribute('aria-pressed', String(!music.muted)); };
+showSound();
+soundBtn.onclick = () => {
+  music.setMuted(!music.muted); showSound();
+  try { localStorage.setItem(MUSIC_KEY, music.muted ? '1' : '0'); } catch { /* tant pis */ }
+};
+// le premier geste dans la page lance la musique (regle des navigateurs)
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => music.start(), { once: true });
+let millHeard = -1e9; // le moulin reste dans la musique 20 s apres sa derniere mouture, pour ne pas clignoter
+function updateMusic(now) {
+  if (sim.s.buildings.some(b => b.type === 'mill' && b.status === 'status.working')) millHeard = now;
+  music.setMix(sim.s.report || sim.s.over ? 'blackout' : now - millHeard < 20000 ? 'mill' : 'village');
+}
 setScenery(map);
 
 let sim = Sim.newGame(defs, map);
@@ -501,6 +522,7 @@ addEventListener('keydown', e => {
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
   if (e.key === '5') document.getElementById('people').click();
+  if (e.key === 'm' || e.key === 'M') soundBtn.click(); // couper la musique, meme pendant le bilan
   // raccourci de test cache : Maj+Y saute au printemps de l'an 2 (les barils)
   if (e.key === 'Y' && e.shiftKey) { sim.skipToYear(2); toast(t('debug.year2')); }
   if (e.key === '+' || e.key === '=') zoomAt(view.cssW / 2, view.cssH / 2, 1.15);
@@ -711,6 +733,7 @@ function frame(now) {
   document.getElementById('clock').textContent = t(sea.year > 1 ? 'clock_year' : 'clock', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
   canvas.style.cursor = ui.held ? 'grabbing' : ui.hover && ui.hover.kind === 'r' && ui.tool === 'select' ? 'grab' : ui.hover && (ui.tool === 'select' || (ui.tool === 'move' && !ui.moving)) ? 'pointer' : 'default';
   placePanel();
+  updateMusic(now);
   if ((panelTimer += dt) > 0.2) { panelTimer = 0; renderPanel(); renderSide(); renderTrader(); }
   requestAnimationFrame(frame);
 }
@@ -720,4 +743,4 @@ setSpeed(1);
 saveMorning();
 renderPanel(); renderSide(); renderTrader();
 requestAnimationFrame(frame);
-window.afterUs = { get sim() { return sim; }, ui, view }; // pour les tests dans le navigateur
+window.afterUs = { get sim() { return sim; }, ui, view, music }; // pour les tests dans le navigateur
