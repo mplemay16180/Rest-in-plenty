@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191553';
+import { t } from './text.js?v=202612191556';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1136,13 +1136,7 @@ function drawAdult(ctx, sim, r, p, ui, time) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath(); ctx.ellipse(x, y + 4, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
     drawPainted(ctx, sim, r, x, y, pose);
-    if (r.carry) {
-      const g = sim.defs.goods[r.carry.good];
-      ctx.fillStyle = g ? g.color : '#fff';
-      ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.5;
-      ctx.fillRect(x - 6, y - LOOK_H - 4, 12, 9);
-      ctx.strokeRect(x - 6, y - LOOK_H - 4, 12, 9);
-    }
+    if (r.carry) drawCarry(ctx, sim, r.carry.good, x, y - LOOK_H - 8, 22);
     const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
     if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
       ctx.font = '14px "Share Tech", system-ui, sans-serif';
@@ -1170,13 +1164,7 @@ function drawAdult(ctx, sim, r, p, ui, time) {
   ctx.beginPath(); ctx.arc(x, y - 21 - bob, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = c; // un chapeau, couleur du metier
   ctx.fillRect(x - 7, y - 27 - bob, 14, 3);
-  if (r.carry) {
-    const g = sim.defs.goods[r.carry.good];
-    ctx.fillStyle = g ? g.color : '#fff';
-    ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.5;
-    ctx.fillRect(x - 6, y - 40 - bob, 12, 9);
-    ctx.strokeRect(x - 6, y - 40 - bob, 12, 9);
-  }
+  if (r.carry) drawCarry(ctx, sim, r.carry.good, x, y - 35 - bob, 20);
   const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
   if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
     ctx.font = '14px "Share Tech", system-ui, sans-serif';
@@ -1222,12 +1210,19 @@ function drawHeld(ctx, r, h, time, zoom, sim) {
   ctx.beginPath(); ctx.arc(x, y - 19, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = c;
   ctx.fillRect(x - 7, y - 25, 14, 3);
-  if (r.carry) {
-    const g = sim.defs.goods[r.carry.good];
-    ctx.fillStyle = g ? g.color : '#fff';
-    ctx.fillRect(x + 8, y - 6, 9, 7);
-  }
+  if (r.carry) drawCarry(ctx, sim, r.carry.good, x + 13, y - 2, 16);
   bubble(ctx, x, y - 30, h.cry, '#f8b579', zoom);
+}
+
+// (sa demande) ce qu'on porte : l'icone peinte de la ressource, au-dessus de la tete (centree sur x, y)
+const CARRY_ICONS = new Set(['grain', 'flour', 'wood', 'straw', 'barrel']);
+function drawCarry(ctx, sim, good, x, y, size) {
+  const img = CARRY_ICONS.has(good) && spriteOf(`art/icons/${good}.png`);
+  if (img) { ctx.drawImage(img, x - size / 2, y - size / 2, size, size); return; }
+  const g = sim.defs.goods[good];
+  ctx.fillStyle = g ? g.color : '#fff';
+  ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.5;
+  ctx.fillRect(x - 6, y - 4, 12, 9); ctx.strokeRect(x - 6, y - 4, 12, 9);
 }
 
 function drawGhost(ctx, sim, g, zoom) {
