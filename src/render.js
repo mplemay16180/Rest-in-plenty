@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191501';
+import { t } from './text.js?v=202612191514';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -462,11 +462,26 @@ function drawRocks(ctx, sim, sh) {
   if (!sh.rocks) sh.rocks = shoreRocks(sim);
   for (const r of sh.rocks) {
     if (sim.buildingAt(r.x, r.y) || sim.hasPath(r.x, r.y)) continue;
-    const img = spriteOf(`art/shore/rock${r.kind}.png`);
+    const img = fadedRock(r.kind);
     if (!img) continue;
     const w = ROCKS[r.kind][0], h = w * img.height / img.width;
+    ctx.globalAlpha = 0.85; // (sa demande) les roches se fondent mieux dans la berge
     ctx.drawImage(img, r.px - w / 2, r.py - h, w, h);
+    ctx.globalAlpha = 1;
   }
+}
+// une copie grisee de chaque roche, faite une seule fois (un filtre a chaque image serait lent)
+const fadedRocks = {};
+function fadedRock(kind) {
+  if (fadedRocks[kind]) return fadedRocks[kind];
+  const img = spriteOf(`art/shore/rock${kind}.png`);
+  if (!img) return null;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.filter = 'saturate(0.45) sepia(0.2) brightness(0.95)';
+  g.drawImage(img, 0, 0);
+  return (fadedRocks[kind] = c);
 }
 
 function drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr) {
