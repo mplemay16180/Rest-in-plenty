@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192116';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192116';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192116';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192118';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192118';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192118';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192116';
-import { createMusic } from './music.js?v=202612192116';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192116';
+import { createDream } from './dream.js?v=202612192118';
+import { createMusic } from './music.js?v=202612192118';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192118';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -145,7 +145,9 @@ document.getElementById('tools').addEventListener('click', e => {
 document.getElementById('people').onclick = () => { setTool('select'); ui.selected = { kind: 'pop' }; renderPanel(); };
 document.getElementById('speed').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b) setSpeed(+b.dataset.speed);
+  if (!b) return;
+  if (+b.dataset.speed === FAST_SPEED) return fastClick();
+  setSpeed(+b.dataset.speed);
 });
 document.getElementById('save').onclick = () => {
   try { localStorage.setItem(SAVE_KEY, sim.save()); toast(t('menu.saved')); } catch { toast(t('menu.no_storage')); }
@@ -178,10 +180,19 @@ function saveMorning() {
   try { localStorage.setItem(MORNING_KEY, morning); } catch { /* en memoire seulement */ }
 }
 
-// (sa demande) plus de Call It a Night : le bouton Fast prend sa vitesse, une heure de jeu par seconde ;
-// la nuit arrive toute seule a 20 h, comme avant
+// (sa demande) Call It a Night devient le bouton Fast : une heure de jeu par seconde jusqu'a 20 h,
+// la main et les outils bloques ; un 2e clic (Skip to the night) saute au bilan. Pause ou Play l'arretent.
 const FAST_SPEED = Math.round(rules.day.realSeconds / (rules.day.endHour - rules.day.startHour));
-document.querySelector('#speed [data-speed="3"]').dataset.speed = FAST_SPEED;
+const fastBtn = document.querySelector('#speed [data-speed="3"]');
+fastBtn.dataset.speed = FAST_SPEED;
+function fastClick() {
+  if (sim.s.report || sim.s.over) return;
+  if (ui.speed === FAST_SPEED) { setSpeed(1); sim.endDay(); return; }
+  if (ui.held) dropHeld();
+  cancel();
+  setSpeed(FAST_SPEED);
+  toast(t('night.rushing'));
+}
 
 const reportBox = document.getElementById('report');
 let reportShown = false;
@@ -515,6 +526,9 @@ function drawClock(sea, c) {
 
 function setSpeed(s) {
   ui.speed = s;
+  const fast = s === FAST_SPEED; // la course vers la nuit : outils bloques, le bouton propose de sauter au bilan
+  document.body.classList.toggle('rushing', fast);
+  fastBtn.textContent = t(fast ? 'night.skip' : 'speed.fast');
   for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', String(+b.dataset.speed === s));
 }
 
@@ -597,7 +611,7 @@ canvas.addEventListener('pointerdown', e => {
   lastPointer.x = e.clientX; lastPointer.y = e.clientY;
   if (ed && e.button === 0) return edDown(e);
   // pendant l'avance rapide du soir : on peut deplacer la vue (clic droit), mais pas toucher au village
-  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
+  drag = { button: ui.speed === FAST_SPEED && e.button === 0 ? -1 : e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
   if (drag.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
   if (drag.button === 0 && ui.tool === 'select') {
     const hit = pick(...toWorld(e.clientX, e.clientY));
@@ -1430,6 +1444,7 @@ function frame(now) {
     ctx.fillStyle = `rgba(12, 14, 40, ${sim.s.report || sim.s.over ? 0.55 : dusk * 0.45})`;
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
   }
+  if ((sim.s.report || sim.s.over) && ui.speed === FAST_SPEED) setSpeed(1); // 20 h : le bilan prend le relais
   if ((sim.s.report || sim.s.over) && !reportShown) showReport();
   const sea = sim.season();
   drawClock(sea, c);
