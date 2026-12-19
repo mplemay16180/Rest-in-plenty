@@ -4,7 +4,7 @@
 let strings = {};
 
 export async function loadText(lang = 'en') {
-  strings = await (await fetch(`text/${lang}.json`)).json();
+  strings = await (await fetch(`text/${lang}.json`, { cache: 'no-cache' })).json();
 }
 
 export function t(key, vars = {}) {

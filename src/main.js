@@ -1,17 +1,17 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js';
-import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js';
-import { loadText, t, pick as pickText, list as textList } from './text.js';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191442';
+import { drawWorld, buildingBox, residentPoint, setScenery, TW, TH } from './render.js?v=202612191442';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191442';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js';
-import { editableMap, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js';
+import { createMusic } from './music.js?v=202612191442';
+import { editableMap, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191442';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 
-const json = async p => (await fetch(p)).json();
+const json = async p => (await fetch(p, { cache: 'no-cache' })).json(); // toujours la derniere version des donnees
 const [buildings, goods, map, rules, icons, story, cutscenes] = await Promise.all([json('data/buildings.json'), json('data/goods.json'), json('data/map.json'), json('data/rules.json'), json('data/icons.json'), json('data/story.json'), json('data/cutscenes.json'), loadText('en')]);
 const defs = { buildings, goods, rules, story };
 let startMap = map; // la carte de depart (l'editeur peut la remplacer pour la session)
