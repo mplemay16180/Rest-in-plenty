@@ -22,10 +22,17 @@ small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em;
 #clock, #night { white-space: nowrap; }
 #stock b { color: #f4e8ce; font-weight: 700; }
 #stock .low { color: #e0705a; }
+#stock { align-items: center; gap: 6px; }
+#stock .kpi { font: inherit; padding: 3px 9px; border-radius: 12px; border: 1px solid #3a4a45; background: #121a1dcc; color: #dfe9e3; cursor: pointer; }
+#stock .kpi:hover { border-color: var(--sea); }
+#stock .kpi.ok { border-left: 4px solid #7fbf7a; }
+#stock .kpi.warn { border-left: 4px solid #e0a95a; color: #f0d6a8; }
+#stock .kpi.low { border-left: 4px solid #e0705a; color: #f4b3a6; background: #2a1414cc; }
+#stock .raw { margin-left: 8px; color: #8fa29b; font-weight: 500; }
 #night { border-color: #6b5a8a; color: #cbb8f0; }
 .group { display: flex; gap: 6px; }
 
-#tools { position: fixed; left: 12px; top: 84px; width: 168px; display: flex; flex-direction: column; gap: 6px;
+#tools { position: fixed; left: 12px; top: 98px; width: 168px; display: flex; flex-direction: column; gap: 6px;
   padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #tools button { text-align: left; }
 #tools hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }

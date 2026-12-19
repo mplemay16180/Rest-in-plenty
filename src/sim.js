@@ -31,7 +31,7 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false,
+      trees: {}, ruins: [], fired: false, flourMark: 0, flourYesterday: null,
       entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
@@ -85,6 +85,7 @@ export class Sim {
         if (r.task && (gone.has(r.task.src) || gone.has(r.task.dst))) { r.task = null; r.route = null; }
       }
     }
+    if (s.flourMark == null) s.flourMark = s.stats.flour || 0; // sauvegarde d'avant les indicateurs
     const sim = new Sim(defs, s);
     for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
     return sim;
@@ -226,28 +227,37 @@ export class Sim {
 
   // Enlever un batiment (le feu) : les livraisons en cours trouvent un autre endroit.
   removeBuilding(b) {
-    for (const r of this.s.residents) {
-      const t = r.task;
-      if (t && t.phase === 'pickup' && (t.src === b.id || t.dst === b.id)) { this.release(t); r.task = null; r.route = null; }
-      else if (t && t.phase === 'deliver' && t.dst === b.id) { t.dst = null; t.lostType = b.type; r.route = null; }
-      if (r.work === b.id) { r.work = null; r.job = 'hauler'; r.atWork = false; }
-    }
+    this.dropTasks(b);
+    for (const r of this.s.residents) if (r.work === b.id) { r.work = null; r.job = 'hauler'; r.atWork = false; }
     this.s.buildings = this.s.buildings.filter(o => o !== b);
     this.changed();
   }
 
-  // Deplacer garde l'identite, l'inventaire et les reservations : seule la position change.
+  // Les livraisons vers ou depuis ce batiment s'annulent ; ce qui est deja en main trouve un autre endroit.
+  dropTasks(b) {
+    for (const r of this.s.residents) {
+      const t = r.task;
+      if (t && t.phase === 'pickup' && (t.src === b.id || t.dst === b.id)) { this.release(t); r.task = null; r.route = null; }
+      else if (t && t.phase === 'deliver' && t.dst === b.id) { t.dst = null; t.lostType = b.type; r.route = null; }
+    }
+  }
+
+  // Deplacer ne coute pas de materiaux, mais le batiment redevient un chantier : il faut le remonter
+  // le soir (la moitie du temps de construction) et il ne sert a rien pendant ce temps.
+  // Il garde son identite, son inventaire et ses travailleurs. Le bois des arbres abattus arrive a la fin.
   move(id, x, y) {
     const b = this.byId.get(id);
     if (!b) return { ok: false, reason: 'place.unknown' };
     const check = this.canPlace(b.type, x, y, id);
     if (!check.ok) return check;
+    this.dropTasks(b);
     b.x = x; b.y = y;
     this.clearPaths(b);
     for (const r of this.s.residents) if (r.work === id) r.atWork = false;
-    const felled = this.clearGround(b);
+    b.felled = (b.felled || 0) + this.clearGround(b);
+    if (!b.site) { b.site = true; b.moved = true; b.overtime = false; b.prog = 0; }
+    b.build = 0;
     this.changed();
-    if (felled) this.put('wood', felled);
     return { ok: true, id };
   }
 
@@ -346,10 +356,10 @@ export class Sim {
   // ---------- inventaires ----------
 
   // Ce qu'un batiment attend qu'on lui livre : les materiaux d'un chantier, ou les ingredients d'une recette.
-  needs(b) { return b.site ? this.def(b).cost : (this.def(b).input || {}); }
+  needs(b) { return b.site ? this.siteCost(b) : (this.def(b).input || {}); }
   capacity(b, g) {
     const d = this.def(b);
-    if (b.site) return d.cost[g] || 0;
+    if (b.site) return this.siteCost(b)[g] || 0;
     return (d.input && d.input[g]) || (d.output && d.output[g]) || (d.storage && d.storage[g]) || 0;
   }
   accepts(b, g) { const d = this.def(b); return !!(this.needs(b)[g] || (!b.site && d.storage && d.storage[g])); }
@@ -411,11 +421,11 @@ export class Sim {
   produce(b) {
     const d = this.def(b);
     if (b.alert && b.alert.until < this.s.tick) b.alert = null;
-    if (d.farm && this.isWinter()) return setStatus(b, 'status.frozen', {});
     if (b.site) {
-      const missing = Object.entries(d.cost).find(([g, n]) => (b.inv[g] || 0) < n);
-      return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, 'status.site_ready', {});
+      const missing = Object.entries(this.siteCost(b)).find(([g, n]) => (b.inv[g] || 0) < n);
+      return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, b.moved ? 'status.site_moving' : 'status.site_ready', {});
     }
+    if (d.farm && this.isWinter()) return setStatus(b, 'status.frozen', {});
     if (!d.recipe) { setStatus(b, d.storage ? 'status.storing' : '', {}); return; }
     const worker = d.worker ? this.s.residents.find(r => r.work === b.id && r.atWork) : null;
     if (d.worker && !worker) return setStatus(b, 'status.no_worker', { job: d.worker });
@@ -468,7 +478,13 @@ export class Sim {
 
   // ---------- chantiers ----------
 
-  siteReady(b) { return b.site && Object.entries(this.def(b).cost).every(([g, n]) => (b.inv[g] || 0) >= n); }
+  // Un chantier deplace ne demande aucun materiau ; il se remonte en la moitie du temps.
+  siteCost(b) { return b.moved ? {} : this.def(b).cost; }
+  siteSeconds(b) {
+    const M = this.rules.move, d = this.def(b);
+    return b.moved ? (d.build || M.baseSeconds) * M.factor : d.build;
+  }
+  siteReady(b) { return b.site && Object.entries(this.siteCost(b)).every(([g, n]) => (b.inv[g] || 0) >= n); }
 
   // Le chantier pret le plus proche, si c'est le soir ou s'il est en heures supplementaires.
   siteFor(r) {
@@ -491,7 +507,7 @@ export class Sim {
     b.build += this.speedOf(r);
     // batir en plein jour, en plus de son travail, use la sante
     if (!this.isEvening()) r.health = Math.max(0, r.health - this.rules.build.overtimeHealthPerHour / this.hourTicks());
-    if (b.build >= this.def(b).build * TICKS_PER_SECOND) this.finishSite(b);
+    if (b.build >= this.siteSeconds(b) * TICKS_PER_SECOND) this.finishSite(b);
   }
 
   // Un enfant qui ne travaille pas joue autour de l'endroit ou il est.
@@ -506,9 +522,10 @@ export class Sim {
   }
 
   finishSite(b) {
-    for (const [g, n] of Object.entries(this.def(b).cost)) b.inv[g] -= n;
-    b.site = false; b.overtime = false; delete b.build;
-    this.s.stats.built = (this.s.stats.built || 0) + 1;
+    for (const [g, n] of Object.entries(this.siteCost(b))) b.inv[g] -= n;
+    if (!b.moved) this.s.stats.built = (this.s.stats.built || 0) + 1;
+    b.site = false; b.overtime = false; delete b.build; delete b.moved;
+    if (b.felled) { this.put('wood', b.felled); delete b.felled; } // les arbres abattus pour faire de la place
   }
 
   setOvertime(id, on) {
@@ -664,10 +681,52 @@ export class Sim {
     return (b.fert / 100) * (1 + bonus);
   }
 
+  // Les barils de pesticide : la marchande les apporte a partir du printemps de l'annee 2.
+  barrelsOpen(day = this.s.day) { return this.seasonOf(day).year >= this.rules.trader.fromYear; }
+
+  // Raccourci de test (cache) : sauter a l'aube d'une annee, sans bilan des jours sautes.
+  skipToYear(y) {
+    const s = this.s;
+    s.day = (y - 1) * 4 * this.rules.seasons.days + 1;
+    s.dayTick = 0;
+    s.trader = this.barrelsOpen() && s.day % this.rules.trader.everyDays === 0 ? { day: s.day } : null;
+    return s.day;
+  }
+
+  // ---------- les indicateurs : des tendances, pas seulement des stocks ----------
+
+  // Farine faite par jour : la journee en cours projetee, ou hier tant que la journee vient de commencer.
+  flourPerDay() {
+    const s = this.s, made = (s.stats.flour || 0) - (s.flourMark || 0);
+    const part = s.dayTick / this.dayTicks();
+    if (part < 0.25 && s.flourYesterday != null) return s.flourYesterday;
+    return part > 0 ? Math.round(made / part) : 0;
+  }
+
+  kpis() {
+    const s = this.s, R = this.rules;
+    const eat = s.residents.length;
+    const flour = { stock: this.stock(R.needs.food), made: this.flourPerDay(), eat };
+    // l'hiver : a l'automne, combien de nuits le bois tiendra ; en hiver, ce qu'il reste a tenir
+    let winter = null;
+    const sea = this.season();
+    if (sea.index >= 2) {
+      const huts = s.buildings.filter(b => this.def(b).beds && !b.site).length;
+      const per = huts * R.winter.heatPerHutByYear[Math.min(sea.year, R.winter.heatPerHutByYear.length) - 1];
+      const wood = this.stock('wood');
+      const left = R.seasons.days - sea.dayIn + 1;
+      winter = sea.index === 2
+        ? { in: left, nights: per ? Math.floor(wood / per) : null, need: R.seasons.days, wood, per, huts }
+        : { in: 0, nights: per ? Math.floor(wood / per) : null, need: left, wood, per, huts };
+    }
+    const idle = s.residents.filter(r => r.job === 'hauler' && r.status === 'res.idle');
+    return { flour, winter, beds: { beds: this.beds(), n: this.sleepers() }, idle: idle.length };
+  }
+
   setSpray(id, on) {
     const b = this.byId.get(id);
     if (!b || !this.def(b).farm) return false;
-    if (on && !this.s.fired) return false; // les barils arrivent apres le feu (acte 2)
+    if (on && !this.barrelsOpen()) return false; // les barils arrivent au printemps de l'annee 2 (acte 2)
     b.spray = !!on;
     return true;
   }
@@ -753,7 +812,7 @@ export class Sim {
         b.fert = Math.min(R.field.fertility, b.fert + R.field.recover);
       }
     }
-    const wells = s.buildings.filter(b => this.def(b).well);
+    const wells = s.buildings.filter(b => this.def(b).well && !b.site); // un puits en chantier ne donne pas d'eau
     const water = wells.length ? Math.min(...wells.map(w => this.waterOf(w))) : null;
     rep.water = water == null ? null : Math.round(water);
     const N = R.needs;
@@ -798,9 +857,11 @@ export class Sim {
     s.stats.eaten = (s.stats.eaten || 0) + rep.ate;
     for (const d of rep.deaths) this.bury(s.residents.find(r => r.id === d.id));
     if (!s.residents.length) { s.over = true; s.report = rep; return rep; }
+    s.flourYesterday = (s.stats.flour || 0) - (s.flourMark || 0);
+    s.flourMark = s.stats.flour || 0;
     s.day++;
     s.dayTick = 0;
-    s.trader = s.fired && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
+    s.trader = this.barrelsOpen() && s.day % R.trader.everyDays === 0 ? { day: s.day } : null;
     this.dawn(rep);
     s.report = rep;
     return rep;

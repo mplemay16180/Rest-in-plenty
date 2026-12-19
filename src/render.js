@@ -214,11 +214,11 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   }
   if (b.site) {
     // un chantier : les fondations, puis une charpente qui monte avec le travail
-    const done = b.build / (d.build * 10);
+    const done = b.build / (sim.siteSeconds(b) * 10);
     ctx.fillStyle = 'rgba(90, 70, 45, 0.6)';
     ctx.fillRect(x + 2, top + 2, W - 4, D - 4);
     let i = 0;
-    for (const [g, n] of Object.entries(d.cost)) {
+    for (const [g, n] of Object.entries(sim.siteCost(b))) {
       const have = b.inv[g] || 0;
       for (let k = 0; k < have; k++) {
         ctx.fillStyle = sim.defs.goods[g].color;

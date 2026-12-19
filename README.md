@@ -54,6 +54,16 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 - **Villagers** (touche 5) : qui travaille où, les porteurs, ceux qui n'ont rien à faire, les enfants. Cliquer un nom le sélectionne.
 - Le champ pousse plus vite (15 s au lieu de 20) et le village commence avec 12 farines, sinon on ne passe pas le premier hiver.
 
+### Étape 5 : lire le village
+
+- **Indicateurs** en haut : des tendances, pas seulement des stocks. Rouge quand ça va mal, cliquer pour le détail.
+  - **Flour 12 ▼ +4/day, eat 5** : farine en stock, farine faite par jour (la journée en cours projetée, ou hier au matin), farine mangée chaque nuit.
+  - **Winter in 3 days: wood for 2/5 nights** : à l'automne et en hiver, combien de nuits le bois chauffera les huttes.
+  - **Beds 6/8** et **Nothing to do: 3** ouvrent le menu Villagers.
+  - Les stocks bruts (grain, bois, paille, barils) restent en petit à droite.
+- **Déplacer** ne coûte pas de matériaux, mais le bâtiment redevient un chantier : on le remonte le soir en la moitié du temps de construction (30 s de travail pour ceux qui n'en ont pas), et il ne sert à rien d'ici là (un puits en chantier ne donne pas d'eau). Le bois des arbres abattus arrive à la fin, une seule fois.
+- **Les barils** et la marchande taupe arrivent au **printemps de l'an 2** (jour 21), après le premier hiver. Raccourci de test caché : **Maj+Y** saute au printemps de l'an 2.
+
 Les bulles au-dessus des bâtiments disent ce qui bloque : « Waiting for grain », « Full of flour: nobody is picking it up », « Nobody can reach the door ».
 
 ## Comment il est fait
@@ -76,7 +86,7 @@ Pas de build, pas de bibliothèque : du JavaScript en modules, un canvas 2D.
 ### Règles qui comptent
 
 - Un porteur **réserve** les marchandises à la source et la place à la destination avant de partir.
-- Ce qu'il transporte est dans sa main, pas dans un bâtiment. Si on déplace un bâtiment, il garde son identité, son inventaire et ses réservations, et les porteurs recalculent leur trajet.
+- Ce qu'il transporte est dans sa main, pas dans un bâtiment. Si on déplace un bâtiment, il garde son identité, son inventaire et ses travailleurs ; les livraisons en cours vers lui s'annulent et ce qui est déjà en main trouve un autre endroit.
 - Si la destination devient inaccessible, le porteur dépose ailleurs ; s'il n'y a nulle part où aller, il garde ses marchandises. Rien ne se perd.
 - La sauvegarde contient l'état du monde, jamais les règles : changer un chiffre dans `data/` s'applique aux parties existantes.
 

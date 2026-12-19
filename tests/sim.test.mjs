@@ -14,6 +14,8 @@ quiet.rules.travelers.swallows.arriveDay = 0;
 quiet.rules.travelers.family.fromSeason = 9;
 const run = (sim, ticks) => { for (let i = 0; i < ticks; i++) sim.tick(); };
 const find = (sim, type) => sim.s.buildings.find(b => b.type === type);
+// les barils n'arrivent qu'au printemps de l'an 2 : on y saute (sans feu pendant le test)
+const toYear2 = sim => { sim.s.fired = true; sim.skipToYear(2); };
 // grain en circulation, en comptant la farine (1 farine = 2 grains), celle qui a ete mangee,
 // et sans compter les provisions de depart : on doit retrouver exactement le grain recolte.
 const START = map.buildings.reduce((n, b) => n + 2 * ((b.inv && b.inv.flour) || 0), 0);
@@ -203,23 +205,26 @@ test('le pesticide ruisselle et la pollution descend le courant : le puits en av
   const field = find(sim, 'field'), well = find(sim, 'well');
   const [, entryY] = sim.runoffTile(field);
   assert.ok(well.y > entryY, 'le puits de depart est en aval du champ');
-  sim.s.fired = true; // les barils arrivent apres le feu
+  toYear2(sim);
   sim.put('barrel', 5);
   assert.ok(sim.setSpray(field.id, true));
   run(sim, 10 * 120); // deux minutes
   assert.ok(sim.waterOf(well) > defs.rules.needs.dirtyFrom, 'l eau du puits est polluee : ' + sim.waterOf(well));
   for (let y = 0; y < entryY; y++) for (let x = 0; x < sim.s.width; x++) assert.equal(sim.pollutionAt(x, y), 0, 'rien ne remonte le courant');
-  // un puits deplace en amont donne de l eau propre
+  // un puits deplace en amont donne de l eau propre, mais il redevient un chantier : pas d eau tant qu il n est pas remonte
   assert.ok(sim.move(well.id, 13, 0).ok);
+  assert.ok(well.site && well.moved);
   assert.ok(sim.waterOf(well) <= defs.rules.needs.dirtyFrom);
+  find(sim, 'foodstore').inv.flour = 30;
+  assert.equal(sim.endDay().water, null, 'un puits en chantier ne donne pas d eau');
 });
 
 test('le pesticide donne plus de rendement, coute un baril par jour, use la terre et rapporte moins a chaque dose', () => {
   const sim = Sim.newGame(defs, map);
   const field = find(sim, 'field');
   const plain = sim.yieldOf(field);
-  assert.equal(sim.setSpray(field.id, true), false, 'pas de pesticide avant le feu');
-  sim.s.fired = true;
+  assert.equal(sim.setSpray(field.id, true), false, 'pas de pesticide l an 1');
+  toYear2(sim);
   sim.put('barrel', 2);
   assert.ok(sim.setSpray(field.id, true));
   const first = sim.yieldOf(field);
@@ -238,7 +243,7 @@ test('la marchande taupe echange la farine contre des barils, ou refuse propreme
   const sim = Sim.newGame(defs, map);
   const T = defs.rules.trader;
   assert.equal(sim.trade().ok, false, 'pas de marchande le premier jour');
-  sim.s.fired = true; // la marchande ne vient qu'apres le feu
+  toYear2(sim);
   sim.s.trader = { day: 1 };
   find(sim, 'foodstore').inv.flour = T.give.flour - 1;
   assert.equal(sim.trade().reason, 'trade.not_enough');
@@ -256,7 +261,7 @@ test('la marchande taupe echange la farine contre des barils, ou refuse propreme
 
 test('sauvegarder en pleine pollution puis recharger donne la meme suite, sur plusieurs jours', () => {
   const a = Sim.newGame(defs, map);
-  a.s.fired = true;
+  toYear2(a);
   a.put('barrel', 6);
   assert.ok(a.setSpray(find(a, 'field').id, true));
   run(a, 3100);
@@ -376,7 +381,7 @@ test('sans lit, on dort dehors et on perd de la sante', () => {
   assert.ok(inside.every(r => r.health === defs.rules.needs.healthMax));
 });
 
-test('le feu de la nuit 3 brule deux huttes, laisse des ruines, puis les barils et la marchande arrivent', () => {
+test('le feu de la nuit 3 brule deux huttes et laisse des ruines ; ni barils ni marchande l an 1', () => {
   const sim = Sim.newGame(defs, map);
   const huts = sim.s.buildings.filter(b => b.type === 'hut').length;
   const seen = [];
@@ -385,13 +390,12 @@ test('le feu de la nuit 3 brule deux huttes, laisse des ruines, puis les barils 
     run(sim, 300); // un peu de vie dans la journee
     const rep = sim.endDay();
     seen.push({ day: rep.day, fire: rep.fire, trader: !!sim.s.trader });
-    if (rep.day < defs.rules.fire.night) assert.equal(sim.setSpray(find(sim, 'field').id, true), false);
+    assert.equal(sim.setSpray(find(sim, 'field').id, true), false);
   }
   assert.deepEqual(seen.map(s => s.fire), [0, 0, 2, 0, 0, 0]);
   assert.equal(sim.s.buildings.filter(b => b.type === 'hut').length, huts - 2);
   assert.equal(sim.s.ruins.length, 2);
-  assert.deepEqual(seen.map(s => s.trader), [false, false, false, false, true, false], 'la taupe au jour 6, apres le feu');
-  assert.ok(sim.setSpray(find(sim, 'field').id, true));
+  assert.ok(seen.every(s => !s.trader), 'pas de marchande l an 1');
   // rebatir sur les cendres efface la ruine
   const ruin = sim.s.ruins[0];
   assert.ok(sim.build('hut', ruin.x, ruin.y).ok);
@@ -544,4 +548,64 @@ test('une sauvegarde de l etape 3 se charge encore', () => {
   assert.ok(sim.s.residents.every(r => r.kind === 'villager' && r.child === false));
   nights(sim, 2);
   run(sim, 100);
+});
+
+test('les barils et la marchande arrivent au printemps de l an 2', () => {
+  const sim = Sim.newGame(quiet, map);
+  const seen = [];
+  for (let d = 1; d <= 24; d++) {
+    find(sim, 'foodstore').inv.flour = 30; find(sim, 'granary').inv.wood = 30;
+    sim.endDay(); sim.s.report = null;
+    if (sim.s.trader) seen.push(sim.s.day);
+  }
+  assert.deepEqual(seen, [21, 24], 'la taupe vient pour la premiere fois au jour 21 (printemps, an 2)');
+  assert.ok(sim.setSpray(find(sim, 'field').id, true));
+});
+
+test('deplacer : pas de materiaux, mais un chantier a remonter le soir ; le bois des arbres arrive a la fin', () => {
+  const sim = Sim.newGame(quiet, map);
+  const mill = find(sim, 'mill'), field = find(sim, 'field');
+  const wood = sim.stock('wood'), cut = () => sim.s.stats.wood || 0, cut0 = cut();
+  // le champ traverse la foret : les arbres tombent, mais le bois attend la fin du chantier
+  const forest = Object.keys(sim.s.trees).map(k => k.split(',').map(Number)).find(([x, y]) => sim.canPlace('field', x, y, field.id).ok);
+  assert.ok(forest, 'une place dans la foret pour le champ');
+  assert.ok(sim.move(field.id, ...forest).ok);
+  assert.ok(field.site && field.moved && field.felled > 0);
+  assert.equal(sim.totalGoods('wood'), wood, 'pas de bois gratuit tout de suite');
+  assert.deepEqual(sim.siteCost(field), {}, 'aucun materiau');
+  assert.equal(sim.siteSeconds(field), defs.rules.move.baseSeconds * defs.rules.move.factor);
+  const felled = field.felled;
+  // le moulin deplace ne moud plus tant qu'il est en chantier
+  assert.ok(sim.move(mill.id, 17, 12).ok);
+  mill.inv.grain = 6;
+  const flour = sim.s.stats.flour || 0;
+  run(sim, 600); // le matin : personne ne batit
+  assert.equal(sim.s.stats.flour || 0, flour, 'un moulin en chantier ne produit rien');
+  assert.ok(mill.site && field.site);
+  // le soir, on remonte les deux chantiers
+  while (sim.isEvening() === false) sim.tick();
+  run(sim, 900);
+  assert.ok(!mill.site && !field.site, 'les deux chantiers sont remontes en une soiree');
+  assert.equal(sim.totalGoods('wood'), wood + felled + cut() - cut0, 'le bois des arbres arrive une seule fois');
+  assert.equal(sim.s.stats.built || 0, 0, 'un deplacement ne compte pas comme une construction');
+});
+
+test('les indicateurs : farine par jour, bois pour l hiver, lits, sans travail', () => {
+  const sim = Sim.newGame(quiet, map);
+  let k = sim.kpis();
+  assert.equal(k.flour.eat, sim.s.residents.length);
+  assert.equal(k.winter, null, 'rien sur l hiver au printemps');
+  assert.deepEqual(k.beds, { beds: sim.beds(), n: sim.sleepers() });
+  run(sim, sim.dayTicks() / 2);
+  const made = (sim.s.stats.flour || 0);
+  assert.equal(sim.kpis().flour.made, Math.round(made / 0.5), 'la journee projetee');
+  find(sim, 'foodstore').inv.flour = 30;
+  sim.endDay(); sim.s.report = null;
+  assert.equal(sim.s.flourYesterday, sim.s.stats.flour || 0);
+  assert.equal(sim.kpis().flour.made, sim.s.flourYesterday, 'au matin, on montre hier');
+  nights(sim, 9); // jour 11 : automne
+  find(sim, 'granary').inv.wood = 7;
+  k = sim.kpis();
+  const huts = sim.s.buildings.filter(b => b.type === 'hut').length;
+  assert.deepEqual([k.winter.in, k.winter.nights, k.winter.need], [5, Math.floor(7 / huts), 5]);
 });

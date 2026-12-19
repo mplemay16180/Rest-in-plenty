@@ -155,19 +155,58 @@ traderBox.addEventListener('click', e => {
 
 // ---------- l'inventaire central ----------
 
+// Les indicateurs : des tendances qui voient venir les problemes. Un clic ouvre le detail.
 function renderStock() {
-  const flour = sim.stock('flour'), n = sim.s.residents.length;
-  const days = n ? Math.floor(10 * flour / n) / 10 : 0;
-  const beds = sim.beds();
-  const html = `<span>${esc(t('stock.grain', { n: sim.stock('grain') }))}</span>` +
-    `<span>${esc(t('stock.flour', { n: flour }))}</span>` +
-    `<span>${esc(t('stock.wood', { n: sim.stock('wood') }))}</span>` +
-    `<span>${esc(t('stock.straw', { n: sim.stock('straw') }))}</span>` +
-    (sim.s.fired ? `<span>${esc(t('stock.barrel', { n: sim.stock('barrel') }))}</span>` : '') +
-    `<span class="${beds < n ? 'low' : ''}">${esc(t('stock.beds', { beds, n }))}</span>` +
-    `<b class="${days < 1 ? 'low' : ''}">${esc(flour ? t('stock.days', { n: days }) : t('stock.days_none'))}</b>`;
+  const k = sim.kpis();
+  const chip = (id, cls, text) => `<button class="kpi ${cls}" data-kpi="${id}">${esc(text)}</button>`;
+  const f = k.flour, short = f.made < f.eat;
+  let html = chip('flour', short ? 'low' : 'ok', t('kpi.flour', { n: f.stock, made: f.made, eat: f.eat, arrow: short ? '▼' : '▲' }));
+  if (k.winter) {
+    const w = k.winter, bad = w.nights != null && w.nights < w.need;
+    const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
+    html += chip('winter', bad ? 'low' : 'ok', w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }));
+  }
+  html += chip('beds', k.beds.beds < k.beds.n ? 'low' : 'ok', t('kpi.beds', k.beds));
+  html += chip('idle', k.idle ? 'warn' : 'ok', t('kpi.idle', { n: k.idle }));
+  // les stocks bruts, en petit, pour savoir si on peut batir
+  html += `<span class="raw">${esc(t('stock.grain', { n: sim.stock('grain') }))} · ${esc(t('stock.wood', { n: sim.stock('wood') }))} · ${esc(t('stock.straw', { n: sim.stock('straw') }))}` +
+    (sim.barrelsOpen() ? ` · ${esc(t('stock.barrel', { n: sim.stock('barrel') }))}` : '') + `</span>`;
   const el = document.getElementById('stock');
   if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+document.getElementById('stock').addEventListener('click', e => {
+  const chip = e.target.closest && e.target.closest('[data-kpi]');
+  if (!chip) return;
+  setTool('select');
+  const id = chip.dataset.kpi;
+  ui.selected = id === 'beds' || id === 'idle' ? { kind: 'pop' } : { kind: 'kpi', id };
+  renderPanel();
+});
+
+function renderKpi(id) {
+  const k = sim.kpis();
+  const li = (b, extra = '') => `<li><button class="link" data-bid="${b.id}">${esc(t('building.' + b.type))}</button> · ${esc(t(b.status, b.vars))}${extra}</li>`;
+  let html = '';
+  if (id === 'flour') {
+    const f = k.flour, n = sim.s.residents.length;
+    html += `<h2>${esc(t('kpi.flour_title'))}</h2>`;
+    html += `<p class="${f.made < f.eat ? 'warn' : ''}">${esc(t('kpi.flour_line', { made: f.made, eat: f.eat }))}</p>`;
+    html += `<p class="muted">${esc(t('kpi.flour_days', { n: n ? Math.floor(10 * f.stock / n) / 10 : 0, grain: sim.stock('grain') }))}</p>`;
+    const makers = sim.s.buildings.filter(b => sim.def(b).farm || sim.def(b).input?.grain);
+    html += `<small>${esc(t('kpi.makers'))}</small><ul>${makers.map(b => li(b)).join('')}</ul>`;
+    html += `<p class="muted">${esc(t('kpi.flour_help'))}</p>`;
+  } else if (id === 'winter' && k.winter) {
+    const w = k.winter;
+    html += `<h2>${esc(t('kpi.winter_title'))}</h2>`;
+    html += `<p>${esc(t('kpi.winter_line', { huts: w.huts, per: w.per, wood: w.wood }))}</p>`;
+    const cutters = sim.s.buildings.filter(b => sim.def(b).chops);
+    html += `<small>${esc(t('kpi.cutters'))}</small><ul>${cutters.map(b => li(b)).join('')}</ul>`;
+    html += `<p class="muted">${esc(t('kpi.winter_help'))}</p>`;
+  } else {
+    ui.selected = null;
+  }
+  return html;
 }
 
 function resetView() {
@@ -431,6 +470,8 @@ addEventListener('keydown', e => {
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
   if (e.key === '5') document.getElementById('people').click();
+  // raccourci de test cache : Maj+Y saute au printemps de l'an 2 (les barils)
+  if (e.key === 'Y' && e.shiftKey) { sim.skipToYear(2); toast(t('debug.year2')); }
   if (e.key === '+' || e.key === '=') zoomAt(view.cssW / 2, view.cssH / 2, 1.15);
   if (e.key === '-') zoomAt(view.cssW / 2, view.cssH / 2, 1 / 1.15);
 });
@@ -452,6 +493,8 @@ panel.addEventListener('click', e => {
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
   const who = e.target.closest && e.target.closest('[data-rid]');
   if (who) { ui.selected = { kind: 'r', id: +who.dataset.rid }; renderPanel(); return; }
+  const bld = e.target.closest && e.target.closest('[data-bid]');
+  if (bld) { ui.selected = { kind: 'b', id: +bld.dataset.bid }; renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setOvertime(b.id, !b.overtime);
@@ -509,9 +552,9 @@ function renderPanel() {
     const d = sim.def(b);
     const key = b.alert ? b.alert.key : b.status;
     html += `<h2>${esc(t('building.' + b.type))}</h2>`;
-    if (b.site) html += `<small>${esc(t('panel.site'))}</small>`;
+    if (b.site) html += `<small>${esc(t(b.moved ? 'panel.site_moved' : 'panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
-    const goodsList = b.site ? d.cost : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
+    const goodsList = b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
     if (Object.keys(goodsList).length) {
       html += `<small>${esc(t('panel.inventory'))}</small>`;
       for (const [g, cap] of Object.entries(goodsList)) {
@@ -524,9 +567,9 @@ function renderPanel() {
       }
     }
     if (b.site) {
-      const pct = Math.round(100 * b.build / (d.build * TICKS_PER_SECOND));
+      const pct = Math.round(100 * b.build / (sim.siteSeconds(b) * TICKS_PER_SECOND));
       html += `<div class="row"><span>${esc(t('panel.work'))}</span><span class="bar"><i style="width:${pct}%;background:#c9a24a"></i></span><span>${pct}%</span></div>`;
-      html += `<p class="muted">${esc(t('panel.site_help', { hour: rules.build.eveningHour }))}</p>`;
+      html += `<p class="muted">${esc(t(b.moved ? 'panel.site_help_moved' : 'panel.site_help', { hour: rules.build.eveningHour }))}</p>`;
       html += `<button id="overtimeBtn" class="spray" aria-pressed="${b.overtime}">${esc(t(b.overtime ? 'panel.overtime_on' : 'panel.overtime_off'))}</button>`;
       html += `<p class="muted">${esc(t('panel.overtime_help', { n: rules.build.overtimeHealthPerHour }))}</p>`;
     } else if (d.beds) {
@@ -535,7 +578,7 @@ function renderPanel() {
     if (d.farm) {
       html += `<div class="row"><span>${esc(t('panel.fertility'))}</span><span class="bar"><i style="width:${b.fert}%;background:${b.fert < 40 ? '#b39a6a' : '#7d8f3a'}"></i></span><span>${b.fert}%</span></div>`;
       html += `<p class="muted">${esc(t('panel.yield', { n: Math.round(100 * sim.yieldOf(b)) }))}</p>`;
-      if (sim.s.fired) {
+      if (sim.barrelsOpen()) {
         html += `<button id="sprayBtn" class="spray" aria-pressed="${b.spray}">${esc(t(b.spray ? 'panel.spray_on' : 'panel.spray_off'))}</button>`;
         html += `<p class="muted">${esc(t('panel.spray_help', { bonus: Math.round(100 * rules.field.sprayBonus * Math.pow(rules.field.resistance, b.doses)) }))}</p>`;
       }
@@ -547,6 +590,8 @@ function renderPanel() {
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`;
+  } else if (sel && sel.kind === 'kpi') {
+    html += renderKpi(sel.id);
   } else if (sel && sel.kind === 'pop') {
     html += renderPeople();
   } else if (sel && sel.kind === 'ruin' && sim.s.ruins[sel.id]) {

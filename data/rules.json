@@ -30,6 +30,7 @@
   },
   "trader": {
     "everyDays": 3,
+    "fromYear": 2,
     "give": {
       "flour": 6
     },
@@ -40,6 +41,10 @@
   "build": {
     "eveningHour": 17,
     "overtimeHealthPerHour": 5
+  },
+  "move": {
+    "factor": 0.5,
+    "baseSeconds": 60
   },
   "sleep": {
     "outside": 15
