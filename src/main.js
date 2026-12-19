@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191830';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, TW, TH } from './render.js?v=202612191830';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191830';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191847';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, TW, TH } from './render.js?v=202612191847';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191847';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191830';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191830';
+import { createMusic } from './music.js?v=202612191847';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191847';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -938,7 +938,7 @@ const prev = new Map();
 // On peint la carte de depart elle-meme ; le jeu la reconstruit a chaque changement, donc on voit le vrai resultat.
 // Le brouillon reste dans le navigateur ; Export telecharge map.json (a m'envoyer).
 const EDIT_KEY = 'after-us-editor-map';
-const ED_BRUSHES = [['water', 'art/ground/water.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['meadow', 'art/ground/meadow.jpg'], ['ochre', 'art/ground/ochre.jpg'], ['sand', 'art/ground/sand.jpg'], ['asphalt', 'art/ground/asphalt.jpg'], ['path', 'art/ground/dirt.jpg'], ['unpath', 'art/ground/grass.jpg'], ['trees', 'art/trees/spruce.png'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg'], ['void', '']];
+const ED_BRUSHES = [['water', 'art/ground/water_shallow.jpg'], ['land', 'art/ground/grass.jpg'], ['forest', 'art/ground/forest.jpg'], ['grass', 'art/ground/grass.jpg'], ['dirt', 'art/ground/dirt.jpg'], ['meadow', 'art/ground/meadow.jpg'], ['ochre', 'art/ground/ochre.jpg'], ['sand', 'art/ground/sand.jpg'], ['asphalt', 'art/ground/asphalt.jpg'], ['path', 'art/ground/dirt.jpg'], ['unpath', 'art/ground/grass.jpg'], ['trees', 'art/trees/spruce.png'], ['cut', 'art/ground/dirt.jpg'], ['block', 'art/ground/asphalt.jpg'], ['void', '']];
 let ed = null; // { map, tool, kind, radius, undo, back, down, dirty, built, grab, lastTile }
 document.getElementById('editorBtn').onclick = () => (ed ? closeEditor(false) : openEditor());
 const edBox = document.createElement('aside');
@@ -1048,7 +1048,7 @@ function edInfoLines(x, y) {
   const m = ed.map, g = grabAt(m, defs, x, y);
   if (!g) return null;
   if (g.kind === 'obstacle') return [t('editor.obstacle.' + m.obstacles[g.i][0]), t('editor.info.obstacle')];
-  if (g.kind === 'decor') return [t('editor.decor.' + m.decor[g.i][0]), t('editor.info.decor')];
+  if (g.kind === 'decor') return [t('editor.decor.' + m.decor[g.i][0]), t(RIVER[m.decor[g.i][0]] ? 'editor.info.river' : 'editor.info.decor')];
   if (g.kind === 'border') return [t('editor.border.' + m.borders[g.i][0]), t('editor.info.border')];
   const b = m.buildings[g.i];
   if (b.type === 'memorial') return [t('building.memorial'), b.tree ? t(`memory.${b.tree}.title`) : ''].filter(Boolean);
@@ -1208,6 +1208,8 @@ function renderEditor() {
   h += Object.keys(buildings.memorial.look.trees || {}).filter(k => t(`memory.${k}.title`) !== `memory.${k}.title`).map(k => btn('memorial', k, { img: `art/memorials/${k}.png` }, t(`memory.${k}.title`))).join('');
   h += `</div><small>${esc(t('editor.things'))}</small><div class="grid">`;
   h += DECOR_KINDS.map(k => btn('decor', k, { img: `art/trees/${k}_summer.png` }, t('editor.decor.' + k))).join('');
+  h += `</div><small>${esc(t('editor.river'))}</small><div class="grid">`;
+  h += Object.keys(RIVER).map(k => btn('decor', k, { img: `art/river/${k}.png` }, t('editor.decor.' + k))).join('');
   h += `</div><small>${esc(t('editor.borders'))}</small><div class="grid">`;
   h += BORDER_KINDS.map(k => btn('border', k, { img: `art/borders/${k}.png` }, t('editor.border.' + k))).join('');
   h += `</div><small>${esc(t('editor.obstacles'))}</small><div class="grid">`;

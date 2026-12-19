@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191830';
+import { t } from './text.js?v=202612191847';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -48,7 +48,7 @@ function spriteOf(src) {
 }
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
-const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5, 'saturate(0.6) brightness(0.86) hue-rotate(6deg)'], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
+const GROUND = { water: ['art/ground/water_shallow.jpg', 0.4], deep: ['art/ground/water_deep.jpg', 0.4], meadow: ['art/ground/meadow.jpg', 0.5, 'saturate(0.6) brightness(0.86) hue-rotate(6deg)'], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
 const TREES = { spruce: ['art/trees/spruce.png', 60] };
 // les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
 const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
@@ -443,16 +443,19 @@ function drawShore(ctx, sim, waterAll, time, view) {
   if (!vr) { ctx.restore(); return; }
   if (sh.still) blitVisible(ctx, sh.still, view, ...P);
   drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr);
-  if (!sh.over) { // par-dessus l'eau, fixe : le fond plus sombre au milieu et l'ecume des rives
+  if (!sh.over && patternOf(ctx, 'deep')) { // par-dessus l'eau, fixe : l'eau profonde peinte au milieu et l'ecume des rives
     sh.over = document.createElement('canvas');
     sh.over.width = sh.layer.width; sh.over.height = sh.layer.height;
     const o = sh.over.getContext('2d');
     o.translate(SHORE_PAD * TW, SHORE_PAD * TH);
-    shoreLayer(o, sh, sh.masks.deep, g => { g.fillStyle = 'rgba(4, 28, 42, 0.42)'; all(g); });
+    shoreLayer(o, sh, sh.masks.deep, g => { // sa texture d'eau profonde, a moitie transparente : le courant passe dessous
+      g.globalAlpha = 0.6; g.fillStyle = patternOf(o, 'deep'); all(g);
+      g.globalAlpha = 1; g.fillStyle = 'rgba(4, 28, 42, 0.15)'; all(g);
+    });
     shoreLayer(o, sh, sh.masks.foam, g => { g.fillStyle = 'rgba(232, 244, 238, 0.6)'; all(g); });
   }
   ctx.globalAlpha = 0.85 + 0.15 * Math.sin(time / 700); // l'ecume respire un peu
-  blitVisible(ctx, sh.over, view, ...P);
+  if (sh.over) blitVisible(ctx, sh.over, view, ...P);
   ctx.globalAlpha = 1;
   drawGlints(ctx, sim, time, width, height);
   drawRocks(ctx, sim, sh);
@@ -708,14 +711,6 @@ export function drawWorld(ctx, sim, view, ui, time) {
     ctx.fillRect(gx - 1, gy - 9, 2, 8); ctx.fillRect(gx - 3.5, gy - 7, 7, 2);
   }
 
-  // portes : un petit seuil devant chaque batiment
-  for (const b of sim.s.buildings) { // (un petit ovale de terre, pas un rectangle qui ressemble a une ombre decalee)
-    const door = b.type !== 'memorial' && sim.doorOf(b); // un arbre n'a pas de seuil
-    if (!door) continue;
-    ctx.fillStyle = 'rgba(70, 48, 28, 0.3)';
-    ctx.beginPath(); ctx.ellipse((door[0] + 0.5) * TW, door[1] * TH + 6, TW * 0.3, 6, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
   // ---- les objets, du fond vers l'avant ----
   const items = [];
   for (const b of sim.s.buildings) items.push({ base: buildingBox(sim, b).base, b });
@@ -737,7 +732,8 @@ export function drawWorld(ctx, sim, view, ui, time) {
   for (const p of pieces) if (p.cx * TW > vx0 && p.cx * TW < vx1 && p.base > vy0 && p.base < vy1) items.push({ base: p.base, border: p });
   for (const [kind, x, y] of sceneryOf(sim).decor) {
     if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
-    items.push({ base: (y + 1) * TH - 2, decor: kind, at: [x, y] });
+    const flat = RIVER[kind] && RIVER[kind][1]; // les bancs de gravier et les rapides sont a plat : derriere tout le reste
+    items.push({ base: flat ? y * TH - 30 : (y + 1) * TH - 2, decor: kind, at: [x, y] });
   }
   for (const r of ui.editing ? [] : sim.s.residents) { // (sa demande) pas de personnages dans l'editeur
     if (r.held) continue;
@@ -753,6 +749,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     if (it.border) drawBorderPiece(ctx, it.border);
     else if (it.trace) drawTrace(ctx, it.trace, time);
     else if (it.obstacle) drawObstacle(ctx, it.obstacle);
+    else if (it.decor && RIVER[it.decor]) drawRiverPiece(ctx, it.decor, ...it.at);
     else if (it.decor) {
       const hidden = residentPts.some(p => Math.abs(p.x - (it.at[0] + 0.5) * TW) < 40 && p.y < it.base && p.y > it.base - 90);
       ctx.globalAlpha = hidden ? 0.5 : 1;
@@ -902,13 +899,13 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     const sw = (art.width || d.look.width || 1.4 * w) * TW * ART * (b.type === 'hut' ? HOME : 1), sh = sw * img.height / img.width;
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
-      // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
-      const rx = Math.max(W, sw * 0.62) * 0.5, ry = 12; // discret : une vraie base peinte viendra (prompt 6)
-      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      halo.addColorStop(0, 'rgba(140, 96, 54, 0.8)'); halo.addColorStop(0.55, 'rgba(140, 96, 54, 0.5)'); halo.addColorStop(1, 'rgba(140, 96, 54, 0)');
-      ctx.save(); ctx.translate(px, py); ctx.scale(rx, ry);
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      // (son art, suite 6) une base de terre peinte sous le batiment : petite, moyenne ou grande selon l'emprise, 3 variantes
+      const size = w <= 1 ? 'small' : w <= 2 ? 'medium' : 'large';
+      const base = spriteOf(`art/bases/base_${size}_${1 + Math.floor(hash(b.x * 3 + 1, b.y * 5 + 2) * 3)}.png`);
+      if (base) {
+        const bw = Math.max(W, sw * 0.7), bh = bw * base.height / base.width * 0.8;
+        drawFlip(ctx, base, px - bw / 2, py - bh * 0.6, bw, bh, hash(b.x + 7, b.y + 3) < 0.5);
+      }
       ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
       ctx.beginPath(); ctx.ellipse(px, py - 3, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
     }
@@ -1100,6 +1097,21 @@ function drawLongBridge(ctx, img, cx, cy, len, look) {
 }
 
 // Un arbre peint pose sur sa case ; renvoie false si l'image n'est pas encore chargee.
+// (son art, suite 7) les morceaux de riviere : [largeur en cases, a plat ?]
+export const RIVER = {
+  reeds_1: [1.4, false], reeds_2: [1.5, false], reeds_3: [1.4, false], reeds_4: [1.4, false],
+  driftwood_1: [2.4, true], driftwood_2: [2.4, true], culvert: [2.4, false],
+  gravel_bar_1: [3.2, true], gravel_bar_2: [3.2, true], gravel_bar_3: [3.2, true],
+  rapids_1: [3.4, true], rapids_2: [3.4, true], rapids_3: [3.4, true]
+};
+function drawRiverPiece(ctx, kind, x, y) {
+  const img = spriteOf(`art/river/${kind}.png`);
+  if (!img) return;
+  const [w0, flat] = RIVER[kind], w = w0 * TW * ART * (0.85 + 0.3 * hash(x * 13 + 5, y * 7 + 9)), h = w * img.height / img.width;
+  const cx = (x + 0.5) * TW, cy = flat ? (y + 0.5) * TH : (y + 1) * TH - 2; // a plat : centre sur la case ; debout : pied sur la case
+  drawFlip(ctx, img, cx - w / 2, flat ? cy - h / 2 : cy - h * 0.95, w, h, hash(x * 3 + 11, y * 17 + 4) < 0.5);
+}
+
 function drawSpriteTree(ctx, kind, x, y, season, size = 1, tone = null) {
   if (LEAFY[kind]) {
     const src = `art/trees/${kind}_${LEAFY_SEASON[season]}.png`, img = tone ? filtered(src, tone) : spriteOf(src);
