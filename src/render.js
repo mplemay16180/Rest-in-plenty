@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191826';
+import { t } from './text.js?v=202612191830';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -177,7 +177,6 @@ function drawObstacle(ctx, o) {
 // Tout est peint une fois dans une grande image, refaite seulement quand le sol ou les batiments changent.
 const GROUND_SCALE = 4, GROUND_PAD = 2;
 const GROUND_LAYERS = [['grass', 9, 0.42], ['meadow', 9, 0.42], ['ochre', 8, 0.45], ['sand', 8, 0.45], ['asphalt', 7, 0.46], ['dirt', 6, 0.47]]; // sol, flou en px (masque), seuil
-const PATH_LAYER = [3, 0.46]; // les chemins : moins flous, pour garder leur largeur
 let groundCache = null;
 function autoDirt(sim) {
   const near = new Set();
@@ -274,13 +273,22 @@ function groundImage(ctx, sim) {
   });
   // les chemins : meme rondeur que l'eau, dans une image a part (ils passent par-dessus l'asphalte)
   const paths = make();
-  // un rebord sombre un peu plus large, puis la terre battue : le chemin se lit meme sur la terre
+  // (sa remarque : « un fil sombre ») un sentier de terre tassee plus pale que le sol, aux bords fondus,
+  // avec une bande d'herbe usee/poussiere autour et quelques cailloux
   const onPath = (x, y) => sim.hasPath(x, y);
-  const rim = softMask(sim, onPath, PATH_LAYER[0], PATH_LAYER[1] - 0.16, lump), pmask = rim && softMask(sim, onPath, ...PATH_LAYER, lump);
+  const halo = softMask(sim, onPath, 6, 0.2, lump, 1), pmask = halo && softMask(sim, onPath, 4, 0.36, lump, 0.5);
   if (pmask) {
     const pg = paths.getContext('2d');
-    paintMasked(pg, 'rgba(58, 40, 22, 0.45)', rim);
+    paintMasked(pg, 'rgba(190, 160, 110, 0.22)', halo); // la poussiere et l'herbe pietinee
     paintMasked(pg, pats.dirt, pmask);
+    paintMasked(pg, 'rgba(238, 218, 182, 0.38)', pmask); // tassee : plus pale que la terre
+    for (const k of Object.keys(sim.s.paths)) { // quelques cailloux
+      const [x, y] = k.split(',').map(Number), n = hash(x * 19 + 3, y * 23 + 5);
+      if (n > 0.3) continue;
+      const px = (x + GROUND_PAD + 0.2 + 0.6 * hash(x + 1, y + 9)) * TW, py = (y + GROUND_PAD + 0.3 + 0.5 * hash(y + 4, x + 2)) * TH;
+      pg.fillStyle = 'rgba(40, 30, 20, 0.25)'; pg.beginPath(); pg.ellipse(px + 1, py + 2, 4, 2.2, 0, 0, Math.PI * 2); pg.fill();
+      pg.fillStyle = n < 0.15 ? '#9a9286' : '#b5ab98'; pg.beginPath(); pg.ellipse(px, py, 3.5, 2.2, 0, 0, Math.PI * 2); pg.fill();
+    }
   }
   groundCache = { key, sim, img, paths, hasPaths: !!pmask };
   return groundCache;
