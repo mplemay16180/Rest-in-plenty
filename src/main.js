@@ -50,11 +50,50 @@ const ui = {
 for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
 const buildBox = document.getElementById('build');
 for (const type of Object.keys(buildings)) {
+  const def = buildings[type];
+  if (def.earthwork) continue; // Dig et Fill sont des outils, pas des batiments du menu
   const b = document.createElement('button');
   b.dataset.build = type;
-  b.textContent = t('building.' + type);
+  b.title = t('building.' + type);
+  if (def.look && def.look.sprite) {
+    const img = document.createElement('img');
+    img.src = def.look.sprite; img.alt = ''; img.draggable = false;
+    b.append(img);
+  }
+  const name = document.createElement('span');
+  name.textContent = t('building.' + type);
+  b.append(name);
+  if (def.cost) {
+    const cost = document.createElement('span');
+    cost.className = 'cost';
+    cost.textContent = Object.entries(def.cost).map(([g, n]) => n + ' ' + t('good.' + g)).join(' · ');
+    b.append(cost);
+  }
   buildBox.append(b);
 }
+const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill']);
+// glisser un batiment du menu jusqu'a la carte : on le pose au relachement
+let buildDrag = null; // { sx, sy, moved }
+buildBox.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (!b || e.button !== 0) return;
+  setTool('build', b.dataset.build);
+  buildDrag = { sx: e.clientX, sy: e.clientY, moved: false };
+});
+addEventListener('pointermove', e => {
+  if (!buildDrag) return;
+  if (Math.hypot(e.clientX - buildDrag.sx, e.clientY - buildDrag.sy) > 6) buildDrag.moved = true;
+  ui.hoverTile = toTile(...toWorld(e.clientX, e.clientY));
+  updateGhost();
+});
+addEventListener('pointerup', e => {
+  const d = buildDrag; buildDrag = null;
+  if (!d || !d.moved) return; // un simple clic garde l'outil, comme avant
+  if (document.elementFromPoint(e.clientX, e.clientY) !== canvas) return setTool('select');
+  ui.hoverTile = toTile(...toWorld(e.clientX, e.clientY));
+  updateGhost();
+  click(...toWorld(e.clientX, e.clientY), e.shiftKey);
+});
 document.getElementById('tools').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -279,7 +318,7 @@ function setSpeed(s) {
 }
 
 function updateHelp() {
-  let text = t('tool.' + ui.tool + '.help');
+  let text = t('tool.' + ui.tool + '.help', { hour: rules.build.eveningHour });
   if (ui.tool === 'build') {
     text = t('tool.build.help', { building: t('building.' + ui.buildType).toLowerCase() });
     const cost = buildings[ui.buildType].cost;
@@ -308,7 +347,7 @@ function resize() {
 function centerCamera() {
   const mw = sim.s.width * TW, mh = sim.s.height * TH;
   // la zone libre entre la barre d'outils (gauche) et le panneau (droite)
-  const left = 190, right = 270;
+  const left = 226, right = 310;
   view.zoom = Math.max(0.6, Math.min(1.4, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
   view.camX = mw / 2 - (left + (view.cssW - left - right) / 2) / view.zoom;
   view.camY = mh / 2 - view.cssH / 2 / view.zoom - 10;
@@ -348,7 +387,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
-  if (e.button === 0 && (ui.tool === 'path' || ui.tool === 'erase')) paint(e);
+  if (e.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
   if (e.button === 0 && ui.tool === 'select') {
     const hit = pick(...toWorld(e.clientX, e.clientY));
     if (hit && hit.kind === 'r') drag.resident = hit.id;
@@ -366,7 +405,7 @@ canvas.addEventListener('pointermove', e => {
   if (drag.button === 2 || drag.button === 1) {
     view.camX = drag.camX - (e.clientX - drag.sx) / view.zoom;
     view.camY = drag.camY - (e.clientY - drag.sy) / view.zoom;
-  } else if (drag.button === 0 && (ui.tool === 'path' || ui.tool === 'erase')) paint(e);
+  } else if (drag.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
 });
 canvas.addEventListener('pointerup', e => {
   const d = drag; drag = null;
@@ -487,6 +526,9 @@ function updateGhost() {
     const x = tx - Math.floor((w - 1) / 2), y = ty - Math.floor((h - 1) / 2);
     const c = sim.canPlace(ui.buildType, x, y);
     ui.ghost = { type: ui.buildType, x, y, ok: c.ok, reason: c.reason };
+  } else if (ui.tool === 'dig' || ui.tool === 'fill') {
+    const c = sim.canPlace(ui.tool, tx, ty);
+    ui.ghost = { type: ui.tool, x: tx, y: ty, ok: c.ok, reason: c.reason };
   } else if (ui.moving) {
     const b = sim.byId.get(ui.moving);
     const x = tx - ui.grab[0], y = ty - ui.grab[1];
@@ -500,13 +542,21 @@ function paint(e) {
   const tile = toTile(...toWorld(e.clientX, e.clientY));
   const from = drag.lastTile || tile;
   let [x, y] = from;
-  const on = ui.tool === 'path';
-  sim.setPath(x, y, on);
+  paintTile(x, y, !drag.lastTile);
   while (x !== tile[0] || y !== tile[1]) {
     if (x !== tile[0]) x += Math.sign(tile[0] - x); else y += Math.sign(tile[1] - y);
-    sim.setPath(x, y, on);
+    paintTile(x, y, false);
   }
   drag.lastTile = tile;
+}
+
+// une case peinte : chemin, effacement, ou petit chantier pour creuser / remblayer
+function paintTile(x, y, first) {
+  if (!sim.inBounds(x, y)) return;
+  if (ui.tool === 'path') return sim.setPath(x, y, true);
+  if (ui.tool === 'erase') { if (!sim.cancelEarthwork(x, y)) sim.setPath(x, y, false); return; }
+  const res = sim.build(ui.tool, x, y);
+  if (!res.ok && first && res.reason !== 'place.blocked') toast(t(res.reason)); // seulement pour la premiere case
 }
 
 // ---------- clavier ----------
@@ -521,6 +571,8 @@ addEventListener('keydown', e => {
   if (e.key === '2') setTool('move');
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
+  if (e.key === '6') setTool('dig');
+  if (e.key === '7') setTool('fill');
   if (e.key === '5') document.getElementById('people').click();
   if (e.key === 'm' || e.key === 'M') soundBtn.click(); // couper la musique, meme pendant le bilan
   // raccourci de test cache : Maj+Y saute au printemps de l'an 2 (les barils)
@@ -621,7 +673,7 @@ function placePanel() {
   } else {
     left = side.left - pw - 12; top = side.top;
   }
-  left = Math.max(190, Math.min(left, side.left - pw - 10));
+  left = Math.max(226, Math.min(left, side.left - pw - 10));
   top = Math.max(60, Math.min(top, innerHeight - ph - 48));
   panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px';
 }

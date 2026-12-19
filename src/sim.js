@@ -31,7 +31,7 @@ export class Sim {
       start: map.start, paths: {}, buildings: [], residents: [],
       stats: {}, day: map.start.day, dayTick: 0,
       pollution: {}, graves: [], trader: null, report: null, over: false,
-      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null,
+      trees: {}, ruins: [], fired: false, dayMark: {}, madeYesterday: null, dug: {},
       entry: map.entry || [0, 0], nameIndex: 0, familyJoined: false
     };
     const sim = new Sim(defs, s);
@@ -86,6 +86,7 @@ export class Sim {
       }
     }
     if (s.dayMark == null) s.dayMark = { ...s.stats }; // sauvegarde d'avant les indicateurs
+    if (s.dug == null) s.dug = {}; // sauvegarde d'avant les outils Dig et Fill
     delete s.flourMark; delete s.flourYesterday;
     const sim = new Sim(defs, s);
     for (const r of s.residents) if (r.held) sim.dropResident(r.id, Math.round(r.x), Math.round(r.y));
@@ -118,6 +119,14 @@ export class Sim {
 
   doorOf(b) {
     const d = this.def(b);
+    if (d.earthwork) { // on creuse ou on remblaie depuis une case de terre voisine
+      for (const [x, y] of [[b.x, b.y + 1], [b.x - 1, b.y], [b.x + 1, b.y], [b.x, b.y - 1]]) {
+        if (!this.inBounds(x, y) || this.terrain(x, y) !== '.') continue;
+        const o = this.buildingAt(x, y);
+        if (!o || this.def(o).walkable) return [x, y];
+      }
+      return [b.x, b.y + 1];
+    }
     return d.door ? [b.x + d.door[0], b.y + d.door[1]] : null;
   }
 
@@ -181,6 +190,10 @@ export class Sim {
       });
       if (!wet) return { ok: false, reason: 'place.needs_water_edge' };
     }
+    if (d.earthwork) {
+      const r = this.earthworkProblem(d.earthwork, x, y);
+      if (r) return { ok: false, reason: r };
+    }
     if (d.spansWater) {
       for (let j = 0; j < h; j++) {
         const l = [x - 1, y + j], r = [x + w, y + j];
@@ -190,6 +203,44 @@ export class Sim {
       }
     }
     return { ok: true };
+  }
+
+  // Creuser ne doit pas casser un pont ; remblayer ne touche que l'eau creusee
+  // et ne doit pas laisser un moulin ou un puits sans eau.
+  earthworkProblem(kind, x, y) {
+    if (kind === 'dig') {
+      for (const nx of [x - 1, x + 1]) {
+        const o = this.buildingAt(nx, y);
+        if (o && this.def(o).spansWater) return 'place.bridge_end';
+      }
+      return null;
+    }
+    if (!this.s.dug[x + ',' + y]) return 'place.only_dug';
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      const o = this.buildingAt(nx, ny);
+      if (!o || !this.def(o).touchWater) continue;
+      let wet = 0;
+      this.forFootprint(o.type, o.x, o.y, (cx, cy) => {
+        for (const [ax, ay] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+          if ((ax !== x || ay !== y) && this.inBounds(ax, ay) && this.terrain(ax, ay) === '~') wet++;
+        }
+      });
+      if (!wet) return 'place.keeps_water';
+    }
+    return null;
+  }
+
+  // Enlever un chantier de terrassement pas encore fini (outil Erase).
+  cancelEarthwork(x, y) {
+    const b = this.buildingAt(x, y);
+    if (!b || !b.site || !this.def(b).earthwork) return false;
+    this.removeBuilding(b);
+    return true;
+  }
+
+  setTerrain(x, y, t) {
+    const row = this.s.terrain[y];
+    this.s.terrain[y] = row.slice(0, x) + t + row.slice(x + 1);
   }
 
   place(type, x, y) {
@@ -523,6 +574,15 @@ export class Sim {
   }
 
   finishSite(b) {
+    const work = this.def(b).earthwork;
+    if (work) { // la case change de nature, et le chantier disparait
+      const k = b.x + ',' + b.y;
+      this.removeBuilding(b);
+      if (work === 'dig') { this.setTerrain(b.x, b.y, '~'); this.s.dug[k] = 1; }
+      else { this.setTerrain(b.x, b.y, '.'); delete this.s.dug[k]; delete this.s.pollution[k]; }
+      this.changed();
+      return;
+    }
     for (const [g, n] of Object.entries(this.siteCost(b))) b.inv[g] -= n;
     if (!b.moved) this.s.stats.built = (this.s.stats.built || 0) + 1;
     b.site = false; b.overtime = false; delete b.build; delete b.moved;
@@ -779,6 +839,17 @@ export class Sim {
       const moving = p * R.river.flow;
       next[k] = (next[k] || 0) + (p - moving) * (1 - R.river.decay);
       for (const d of down) next[d] = (next[d] || 0) + moving / down.length;
+    }
+    // l'eau creusee vient de la nappe souterraine, contaminee elle aussi : au moins la moyenne de la riviere
+    const dug = Object.keys(this.s.dug);
+    if (dug.length) {
+      let sum = 0, n = 0;
+      for (let y = 0; y < this.s.height; y++) for (let x = 0; x < this.s.width; x++) {
+        const k = x + ',' + y;
+        if (this.terrain(x, y) === '~' && !this.s.dug[k]) { sum += next[k] || 0; n++; }
+      }
+      const ground = n ? sum / n : 0;
+      for (const k of dug) next[k] = Math.max(next[k] || 0, ground);
     }
     this.s.pollution = {};
     for (const k of Object.keys(next).sort()) {

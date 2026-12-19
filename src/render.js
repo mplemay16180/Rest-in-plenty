@@ -67,6 +67,111 @@ export function residentPoint(r, pos) {
   return { x: (p.x + 0.5) * TW, y: (p.y + 0.5) * TH };
 }
 
+// ---- l'eau, le sable et la berge aux contours arrondis ----
+// On peint les cases d'eau en petit, on les floute, puis on garde ce qui depasse un seuil :
+// un seuil haut donne l'eau, un plus bas le sable autour, un encore plus bas la berge.
+// Refait seulement quand le terrain change (creuser, remblayer, charger une partie).
+const SHORE_SCALE = 4, SHORE_PAD = 2; // masques 4 fois plus petits que la carte ; 2 cases de marge
+const SHORE_LAYERS = { bank: [10, 0.05], sand: [5, 0.16], water: [3, 0.5] }; // flou en px, seuil
+let shore = null; // { key, masks: { bank, sand, water }, layer }
+
+function shoreMasks(sim) {
+  const { width, height } = sim.s;
+  const key = sim.s.terrain.join('');
+  if (shore && shore.key === key) return shore;
+  const W = Math.ceil((width + 2 * SHORE_PAD) * TW / SHORE_SCALE), H = Math.ceil((height + 2 * SHORE_PAD) * TH / SHORE_SCALE);
+  const tw = TW / SHORE_SCALE, th = TH / SHORE_SCALE;
+  const tiles = document.createElement('canvas'); tiles.width = W; tiles.height = H;
+  const t = tiles.getContext('2d');
+  t.fillStyle = '#fff';
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (sim.terrain(x, y) !== '~') continue;
+    // au bord de la carte, l'eau continue hors champ (sinon le flou l'arrondit au bord)
+    const ex0 = x === 0 ? -SHORE_PAD : x, ex1 = x === width - 1 ? width + SHORE_PAD : x + 1;
+    const ey0 = y === 0 ? -SHORE_PAD : y, ey1 = y === height - 1 ? height + SHORE_PAD : y + 1;
+    t.fillRect((ex0 + SHORE_PAD) * tw, (ey0 + SHORE_PAD) * th, (ex1 - ex0) * tw, (ey1 - ey0) * th);
+  }
+  const masks = {};
+  for (const [name, [blur, cut]] of Object.entries(SHORE_LAYERS)) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.filter = `blur(${blur}px)`;
+    g.drawImage(tiles, 0, 0);
+    g.filter = 'none';
+    const img = g.getImageData(0, 0, W, H), p = img.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const v = p[i + 3] / 255; // bord doux de 0,06 autour du seuil
+      const a = Math.max(0, Math.min(1, (v - cut) / 0.06 + 0.5));
+      p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
+    }
+    g.putImageData(img, 0, 0);
+    masks[name] = c;
+  }
+  const layer = document.createElement('canvas');
+  layer.width = (width + 2 * SHORE_PAD) * TW; layer.height = (height + 2 * SHORE_PAD) * TH;
+  shore = { key, masks, layer };
+  return shore;
+}
+
+// une couche : on peint la couleur ou la texture, puis on ne garde que la forme du masque
+function shoreLayer(ctx, sh, mask, paint) {
+  const L = sh.layer, g = L.getContext('2d');
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, L.width, L.height);
+  g.save(); g.translate(SHORE_PAD * TW, SHORE_PAD * TH); paint(g); g.restore();
+  g.globalCompositeOperation = 'destination-in';
+  g.imageSmoothingEnabled = true;
+  g.drawImage(mask, 0, 0, L.width, L.height);
+  g.globalCompositeOperation = 'source-over';
+  ctx.drawImage(L, -SHORE_PAD * TW, -SHORE_PAD * TH);
+}
+
+function drawShore(ctx, sim, waterAll, time) {
+  const sh = shoreMasks(sim), { width, height } = sim.s;
+  const all = g => g.fillRect(-SHORE_PAD * TW, -SHORE_PAD * TH, (width + 2 * SHORE_PAD) * TW, (height + 2 * SHORE_PAD) * TH);
+  if (!sh.still) { // la berge et le sable ne bougent pas : peints une fois par forme du terrain
+    sh.still = document.createElement('canvas');
+    sh.still.width = sh.layer.width; sh.still.height = sh.layer.height;
+    const s = sh.still.getContext('2d');
+    s.translate(SHORE_PAD * TW, SHORE_PAD * TH);
+    drawStill(s, sh, all, width, height);
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
+  ctx.drawImage(sh.still, -SHORE_PAD * TW, -SHORE_PAD * TH);
+  drawWater(ctx, sh, all, sim, waterAll, time, width, height);
+  ctx.restore();
+}
+
+function drawStill(ctx, sh, all, width, height) {
+  // la berge : herbe plus sombre et humide
+  shoreLayer(ctx, sh, sh.masks.bank, g => { g.fillStyle = 'rgba(46, 64, 22, 0.55)'; all(g); });
+  // le sable
+  shoreLayer(ctx, sh, sh.masks.sand, g => {
+    g.fillStyle = '#b9a272'; all(g);
+    g.fillStyle = 'rgba(90, 70, 40, 0.18)'; // quelques grains plus sombres
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const n = hash(x, y);
+      g.fillRect(x * TW + n * 40, y * TH + ((n * 97) % 1) * 26, 3, 2);
+      g.fillRect(x * TW + ((n * 53) % 1) * 40, y * TH + n * 26, 2, 2);
+    }
+  });
+}
+
+function drawWater(ctx, sh, all, sim, waterAll, time, width, height) {
+  // l'eau qui coule, et qui vire au vert jaunatre quand elle est polluee
+  shoreLayer(ctx, sh, sh.masks.water, g => {
+    waterAll.setTransform(new DOMMatrix().translate(0, (time / 40) % 256).scale(0.5)); // le courant descend
+    g.fillStyle = waterAll; all(g);
+    g.filter = 'blur(12px)'; // la pollution se fond dans l'eau, sans cases visibles
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const dirt = sim.terrain(x, y) === '~' ? Math.min(1, sim.pollutionAt(x, y) / 40) : 0;
+      if (dirt > 0.02) { g.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; g.fillRect(x * TW - 4, y * TH - 4, TW + 8, TH + 8); }
+    }
+    g.filter = 'none';
+  });
+}
+
 export function drawWorld(ctx, sim, view, ui, time) {
   const { width, height } = sim.s;
   ctx.fillStyle = '#0b1013';
@@ -81,11 +186,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   if (meadowAll && waterAll) {
     ctx.fillStyle = meadowAll;
     ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
-    waterAll.setTransform(new DOMMatrix().translate(0, (time / 40) % 256).scale(0.5)); // le courant descend
-    ctx.fillStyle = waterAll;
-    ctx.beginPath();
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.terrain(x, y) === '~') ctx.rect(x * TW, y * TH, TW, TH);
-    ctx.fill();
+    drawShore(ctx, sim, waterAll, time);
   }
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
@@ -94,7 +195,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
         const water = waterAll && meadowAll;
         if (!water) { ctx.fillStyle = n < 0.5 ? '#1f4b57' : '#22515d'; ctx.fillRect(px, py, TW, TH); }
         // l'eau polluee vire au vert jaunatre
-        const dirt = Math.min(1, sim.pollutionAt(x, y) / 40);
+        const dirt = water ? 0 : Math.min(1, sim.pollutionAt(x, y) / 40);
         if (dirt > 0.02) { ctx.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; ctx.fillRect(px, py, TW, TH); }
         if (!water) {
           const wave = (time / 900 + n * 6 + y * 0.35) % 1;
@@ -107,8 +208,8 @@ export function drawWorld(ctx, sim, view, ui, time) {
         if (!meadow && n > 0.85) { ctx.fillStyle = 'rgba(200, 220, 140, 0.25)'; ctx.fillRect(px + n * 30, py + 10, 2, 5); }
         // berge : une bordure plus sombre du cote de l'eau
         ctx.fillStyle = 'rgba(20, 30, 20, 0.55)';
-        if (x > 0 && sim.terrain(x - 1, y) === '~') ctx.fillRect(px, py, 3, TH);
-        if (x < width - 1 && sim.terrain(x + 1, y) === '~') ctx.fillRect(px + TW - 3, py, 3, TH);
+        if (!meadow && x > 0 && sim.terrain(x - 1, y) === '~') ctx.fillRect(px, py, 3, TH);
+        if (!meadow && x < width - 1 && sim.terrain(x + 1, y) === '~') ctx.fillRect(px + TW - 3, py, 3, TH);
       }
     }
   }
@@ -348,7 +449,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
       ctx.fillStyle = shade(color, -0.1);
       ctx.fillRect(x + 6, top + D - 4 - hgt, W - 12, hgt);
     }
-    if (b.overtime) { ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⏱', x + W - 10, top + 8); }
+    if (b.overtime) { ctx.font = '14px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⏱', x + W - 10, top + 8); }
     return;
   }
   if (b.type === 'bridge') {
@@ -398,7 +499,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     }
   }
   if (d.look.icon) {
-    ctx.font = '18px system-ui, sans-serif';
+    ctx.font = '18px "Share Tech", system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(d.look.icon, x + W / 2, top - H + D / 2 - 6);
   }
@@ -476,7 +577,7 @@ function drawAdult(ctx, sim, r, p, ui, time) {
   }
   const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
   if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
-    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.font = '14px "Share Tech", system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = '#f4e8ce';
     ctx.fillText(r.name, x, y - 42 - bob);
@@ -537,7 +638,7 @@ function bubble(ctx, x, y, text, color, zoom) {
   const s = 1 / Math.max(0.75, Math.min(zoom, 1.4)); // texte lisible a tous les zooms
   ctx.save();
   ctx.translate(x, y); ctx.scale(s, s);
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.font = '15px "Share Tech", system-ui, sans-serif';
   const w = ctx.measureText(text).width + 22;
   ctx.fillStyle = 'rgba(14, 20, 22, 0.92)';
   roundRect(ctx, -w / 2, -24, w, 20, 6); ctx.fill();

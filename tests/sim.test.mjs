@@ -611,3 +611,46 @@ test('les indicateurs : farine par jour, bois pour l hiver, lits, sans travail',
   const huts = sim.s.buildings.filter(b => b.type === 'hut').length;
   assert.deepEqual([k.winter.in, k.winter.nights, k.winter.need], [5, Math.floor(7 / huts), 5]);
 });
+
+test('creuser et remblayer : petits chantiers du soir, eau de la nappe contaminee', () => {
+  const sim = Sim.newGame(defs, map);
+  // une case de pre libre, loin de la riviere
+  let spot = null;
+  for (let y = 10; y < 16 && !spot; y++) for (let x = 20; x < 28 && !spot; x++) if (sim.canPlace('dig', x, y).ok) spot = [x, y];
+  assert.ok(spot, 'une case a creuser');
+  const [x, y] = spot;
+  assert.equal(sim.canPlace('fill', 14, 0).reason, 'place.only_dug', 'la vieille riviere ne se remblaie pas');
+  const res = sim.build('dig', x, y);
+  assert.ok(res.ok);
+  assert.ok(sim.byId.get(res.id).site, 'c est un chantier');
+  assert.ok(!sim.byId.get(res.id).cost, 'sans materiaux');
+  assert.equal(sim.terrain(x, y), '.', 'rien ne change avant le soir');
+  let n = 0;
+  while (sim.terrain(x, y) !== '~' && n++ < 10 * 60 * 8) sim.tick();
+  assert.equal(sim.terrain(x, y), '~', 'creuse le soir');
+  assert.ok(sim.isEvening(), 'creuse apres 17 h');
+  assert.ok(!sim.byId.get(res.id), 'le chantier a disparu');
+  assert.equal(sim.s.stats.built || 0, 0, 'creuser ne compte pas comme un batiment');
+  // la riviere polluee : l'etang creuse loin d'elle se salit quand meme
+  for (let j = 0; j < sim.s.height; j++) sim.s.pollution['14,' + j] = 30;
+  sim.flow();
+  assert.ok(sim.pollutionAt(x, y) > 1, 'la nappe souterraine contamine l etang');
+  // remblayer
+  const f = sim.build('fill', x, y);
+  assert.ok(f.ok, f.reason);
+  n = 0;
+  while (sim.terrain(x, y) !== '.' && n++ < 10 * 60 * 30) sim.tick();
+  assert.equal(sim.terrain(x, y), '.', 'remblaye');
+  assert.ok(!sim.s.dug[x + ',' + y]);
+  // et la sauvegarde garde le terrain change
+  const again = Sim.load(defs, sim.save());
+  assert.equal(again.terrain(x, y), '.');
+});
+
+test('on ne casse ni un pont ni l eau d un moulin', () => {
+  const sim = Sim.newGame(defs, map);
+  const bridge = find(sim, 'bridge');
+  assert.equal(sim.canPlace('dig', bridge.x - 1, bridge.y).reason, 'place.bridge_end');
+  const erase = sim.build('dig', 3, 10);
+  if (erase.ok) assert.ok(sim.cancelEarthwork(3, 10), 'Erase enleve un chantier pas fini');
+});

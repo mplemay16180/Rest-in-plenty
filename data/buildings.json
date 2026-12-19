@@ -224,5 +224,35 @@
       ],
       "width": 2.43
     }
+  },
+  "dig": {
+    "size": [
+      1,
+      1
+    ],
+    "on": "land",
+    "earthwork": "dig",
+    "cost": {},
+    "build": 20,
+    "look": {
+      "color": "#7a5a36",
+      "height": 6,
+      "icon": "⛏"
+    }
+  },
+  "fill": {
+    "size": [
+      1,
+      1
+    ],
+    "on": "water",
+    "earthwork": "fill",
+    "cost": {},
+    "build": 20,
+    "look": {
+      "color": "#8a6a3f",
+      "height": 6,
+      "icon": "🪣"
+    }
   }
 }

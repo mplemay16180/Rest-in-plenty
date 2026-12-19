@@ -1,71 +1,75 @@
+@font-face { font-family: 'Share Tech'; src: url(fonts/ShareTech.woff2) format('woff2'); font-display: swap; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1013; color: #f4e8ce; font: 14px system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1013; color: #f4e8ce; font: 17px 'Share Tech', system-ui, sans-serif; }
 :root { --rust: #f8b579; --sea: #81d9cf; --line: #3d4646; --panel: rgba(14, 22, 25, 0.88); }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
-button { font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase;
+button { font: 14px 'Share Tech', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase;
   background: #192427; border: 1px solid #435153; color: #c3d0c9; border-radius: 4px; cursor: pointer; min-height: 32px; padding: 0 11px; }
 button:hover { background: #293433; color: #fff3de; }
 button[aria-pressed=true] { color: var(--rust); background: #352c24; border-color: #ac7952; }
 button:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
 kbd { font: inherit; color: #7d8c88; margin-right: 6px; }
-small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em; text-transform: uppercase; color: var(--rust); }
+small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; text-transform: uppercase; color: var(--rust); }
 
 #top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 18px; padding: 10px 16px;
   background: linear-gradient(#0b1013ee, #0b101300); pointer-events: none; }
 #top > * { pointer-events: auto; }
-.brand h1 { font: normal 24px/1 Georgia, serif; margin: 0 0 3px; letter-spacing: -.02em; }
-#clock { font: 600 13px ui-monospace, Consolas, monospace; color: var(--sea); }
+.brand h1 { font: normal 28px/1 'Share Tech', system-ui, sans-serif; margin: 0 0 3px; letter-spacing: -.02em; }
+#clock { font: 16px 'Share Tech', system-ui, sans-serif; color: var(--sea); }
 #clock { margin-left: auto; }
 .brand { white-space: nowrap; }
 #clock, #night { white-space: nowrap; }
 #night { border-color: #6b5a8a; color: #cbb8f0; }
 .group { display: flex; gap: 6px; }
 
-#tools { position: fixed; left: 12px; top: 98px; width: 168px; display: flex; flex-direction: column; gap: 6px;
+#tools { position: fixed; left: 12px; top: 104px; width: 204px; display: flex; flex-direction: column; gap: 6px;
   padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #tools button { text-align: left; }
 #tools hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
-#build { display: flex; flex-direction: column; gap: 6px; }
+#build { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#build button { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 0; text-align: center; text-transform: none; letter-spacing: 0; touch-action: none; }
+#build img { width: 100%; height: 50px; object-fit: contain; pointer-events: none; }
+#build .cost { font-size: 13px; color: #93a29e; }
 
-#panel { position: fixed; left: 0; top: 0; width: 280px; max-height: calc(100% - 140px); overflow: auto; z-index: 5;
+#panel { position: fixed; left: 0; top: 0; width: 330px; max-height: calc(100% - 140px); overflow: auto; z-index: 5;
   padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; line-height: 1.45;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }
-#panel button.close { position: absolute; right: 8px; top: 6px; width: auto; margin: 0; padding: 0 6px; background: none; border: 0; font-size: 20px; color: #93a29e; }
+#panel button.close { position: absolute; right: 8px; top: 6px; width: auto; margin: 0; padding: 0 6px; background: none; border: 0; font-size: 24px; color: #93a29e; }
 
-#side { position: fixed; right: 12px; top: 84px; width: 236px; max-height: calc(100% - 140px); overflow: auto;
-  padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
-#side h3 { font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #f8b579; margin: 8px 0 6px; }
+#side { position: fixed; right: 12px; top: 92px; width: 280px; max-height: calc(100% - 140px); overflow: auto;
+  padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 16px; }
+#side h3 { font: 14px 'Share Tech', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #f8b579; margin: 8px 0 6px; }
 #side h3:first-child { margin-top: 0; }
 #side button { display: grid; width: 100%; text-align: left; font: inherit; color: inherit; background: #121a1d; border: 1px solid #2b3836; border-radius: 5px; padding: 5px 8px; margin: 0 0 5px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 #side button:hover { border-color: var(--sea); }
-#side .ico { font-size: 16px; line-height: 1; width: 20px; height: 20px; object-fit: contain; }
-#side .gauge { grid-template-columns: 24px 1fr auto; grid-template-areas: "i n v" "b b b" "t t t"; row-gap: 3px; align-items: center; }
-#side .gauge .ico { grid-area: i; } #side .gauge .name { grid-area: n; } #side .gauge .num { grid-area: v; font-weight: 700; }
+#side .ico { font-size: 22px; line-height: 1; width: 26px; height: 26px; object-fit: contain; }
+#side .gauge { grid-template-columns: 30px 1fr auto; grid-template-areas: "i n v" "b b b" "t t t"; row-gap: 3px; align-items: center; }
+#side .gauge .ico { grid-area: i; } #side .gauge .name { grid-area: n; } #side .gauge .num { grid-area: v; font-weight: 400; }
 #side .gauge .num small { color: #7d8c88; font-weight: 400; }
 #side .gauge .bar { grid-area: b; height: 6px; background: #26302f; border-radius: 3px; overflow: hidden; }
 #side .gauge .bar i { display: block; height: 100%; }
-#side .gauge .trend { grid-area: t; font-size: 11px; color: #9fd39a; }
+#side .gauge .trend { grid-area: t; font-size: 14px; color: #9fd39a; }
 #side .low { border-color: #8a3a2e; background: #2a1414; }
 #side .low .trend, #side .line.low span { color: #f4b3a6; }
-#side .line { grid-template-columns: 24px 1fr; align-items: center; }
+#side .line { grid-template-columns: 30px 1fr; align-items: center; }
 #side .jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 #side .job { grid-template-columns: 1fr; justify-items: center; padding: 5px 2px; margin: 0; }
-#side .job b { font-size: 14px; } #side .job small { font-size: 10px; color: #93a29e; }
+#side .job b { font-size: 17px; } #side .job small { font-size: 13px; color: #93a29e; }
 #side .job.warn { border-color: #8a6a2e; background: #2a2214; }
-#side .muted { color: #7d8c88; font-size: 11px; margin: 8px 0 0; }
-#panel h2 { font: normal 20px Georgia, serif; margin: 0 0 2px; }
+#side .muted { color: #7d8c88; font-size: 14px; margin: 8px 0 0; }
+#panel h2 { font: normal 24px 'Share Tech', system-ui, sans-serif; margin: 0 0 2px; }
 #panel .status { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 12px; }
 #panel .dot { width: 9px; height: 9px; border-radius: 9px; flex: none; transform: translateY(1px); }
-#panel .row { display: grid; grid-template-columns: 64px 1fr 52px; gap: 8px; align-items: center; margin: 5px 0; font-size: 13px; }
+#panel .row { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; align-items: center; margin: 5px 0; font-size: 16px; }
 #panel .bar { height: 7px; background: #26302f; border-radius: 4px; overflow: hidden; display: flex; }
 #panel .bar i { display: block; height: 100%; }
-#panel .muted { color: #93a29e; font-size: 12px; }
+#panel .muted { color: #93a29e; font-size: 15px; }
 #panel button { margin-top: 12px; width: 100%; }
 #panel ul { margin: 4px 0; padding-left: 18px; }
 
 #hint { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 20px;
-  padding: 10px 16px; font-size: 13px; color: #c1cec5; background: linear-gradient(#0b101300, #0b1013ee); pointer-events: none; }
+  padding: 10px 16px; font-size: 16px; color: #c1cec5; background: linear-gradient(#0b101300, #0b1013ee); pointer-events: none; }
 #cameraHelp { color: #7d8c88; }
 #toast { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); padding: 9px 16px; border-radius: 6px;
   background: #1d2a2c; border: 1px solid var(--sea); color: #f4e8ce; }
@@ -76,17 +80,17 @@ small { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .11em;
 
 #trader { position: fixed; left: 12px; bottom: 48px; width: 300px; padding: 12px 14px; background: var(--panel);
   border: 1px solid #8a7556; border-radius: 6px; line-height: 1.45; }
-#trader h3 { font: normal 17px Georgia, serif; margin: 0 0 4px; }
-#trader p { margin: 4px 0 10px; font-size: 13px; }
+#trader h3 { font: normal 21px 'Share Tech', system-ui, sans-serif; margin: 0 0 4px; }
+#trader p { margin: 4px 0 10px; font-size: 16px; }
 #trader .buttons { display: flex; gap: 8px; }
 
 #report { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6, 8, 18, 0.72); }
 #report .card { width: min(440px, 92vw); padding: 22px 24px; background: #121a1d; border: 1px solid #4c5a5a; border-radius: 8px; line-height: 1.5; }
-#report h2 { font: normal 26px Georgia, serif; margin: 0 0 4px; }
+#report h2 { font: normal 30px 'Share Tech', system-ui, sans-serif; margin: 0 0 4px; }
 #report ul { margin: 12px 0; padding-left: 18px; }
 #report li.bad { color: #e0a95a; }
 #report li.dead { color: #e0705a; }
-#report .margin { font: italic 14px Georgia, serif; color: #a9b8b2; border-left: 2px solid #4c5a5a; padding-left: 10px; margin: 14px 0; }
+#report .margin { font: italic 17px 'Share Tech', system-ui, sans-serif; color: #a9b8b2; border-left: 2px solid #4c5a5a; padding-left: 10px; margin: 14px 0; }
 #report .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 #panel button.link { width: auto; margin: 0; padding: 0; background: none; border: 0; color: #f8b579; font: inherit; text-decoration: underline; cursor: pointer; }
 #side .gauge .name { text-transform: capitalize; }
