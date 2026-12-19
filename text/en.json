@@ -338,5 +338,7 @@
   "tool.dirt": "Dirt",
   "tool.forest.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
   "tool.grass.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
-  "tool.dirt.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks."
+  "tool.dirt.help": "Drag to paint the ground. Free and instant: it only changes how the valley looks.",
+  "night.skip": "Skip to the night",
+  "night.rushing": "Finishing the day… Evening work goes on until 20:00."
 }

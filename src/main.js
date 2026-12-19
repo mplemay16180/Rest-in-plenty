@@ -155,10 +155,28 @@ function saveMorning() {
   try { localStorage.setItem(MORNING_KEY, morning); } catch { /* en memoire seulement */ }
 }
 
-document.getElementById('night').onclick = () => {
+// Call It a Night : la journee file en avance rapide jusqu'a 20 h (on voit les chantiers du soir se faire),
+// la main et les outils sont bloques ; un 2e clic saute directement au bilan.
+const RUSH_SPEED = 10;
+const nightBtn = document.getElementById('night');
+function stopRush() {
+  if (!ui.nightRush) return;
+  ui.nightRush = false;
+  document.body.classList.remove('rushing');
+  nightBtn.textContent = t('night.call');
+  setSpeed(ui.rushFrom || 1);
+}
+nightBtn.onclick = () => {
   if (sim.s.report || sim.s.over) return;
+  if (ui.nightRush) { stopRush(); sim.endDay(); return; }
   if (ui.held) dropHeld();
-  sim.endDay();
+  cancel();
+  ui.rushFrom = ui.speed || 1;
+  setSpeed(RUSH_SPEED);
+  ui.nightRush = true;
+  document.body.classList.add('rushing');
+  nightBtn.textContent = t('night.skip');
+  toast(t('night.rushing'));
 };
 
 const reportBox = document.getElementById('report');
@@ -347,6 +365,7 @@ function renderKpi(id) {
 }
 
 function resetView() {
+  stopRush(); // une autre partie : plus d'avance rapide
   ui.selected = null; ui.moving = null; ui.ghost = null; ui.positions.clear();
   setTool('select');
 }
@@ -361,6 +380,7 @@ function setTool(tool, buildType = null) {
 }
 
 function setSpeed(s) {
+  if (ui.nightRush && s !== RUSH_SPEED) return; // pendant l'avance rapide, la vitesse ne change pas
   ui.speed = s;
   for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', String(+b.dataset.speed === s));
 }
@@ -438,9 +458,10 @@ let drag = null; // { button, sx, sy, camX, camY, moved, lastTile }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
-  drag = { button: e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
-  if (e.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
-  if (e.button === 0 && ui.tool === 'select') {
+  // pendant l'avance rapide du soir : on peut deplacer la vue (clic droit), mais pas toucher au village
+  drag = { button: ui.nightRush && e.button === 0 ? -1 : e.button, sx: e.clientX, sy: e.clientY, camX: view.camX, camY: view.camY, moved: false, lastTile: null, resident: null };
+  if (drag.button === 0 && PAINT_TOOLS.has(ui.tool)) paint(e);
+  if (drag.button === 0 && ui.tool === 'select') {
     const hit = pick(...toWorld(e.clientX, e.clientY));
     if (hit && hit.kind === 'r') drag.resident = hit.id;
   }
@@ -867,6 +888,7 @@ function frame(now) {
     ctx.fillStyle = `rgba(12, 14, 40, ${sim.s.report || sim.s.over ? 0.55 : dusk * 0.45})`;
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
   }
+  if (sim.s.report || sim.s.over) stopRush(); // 20 h : le bilan prend le relais
   if ((sim.s.report || sim.s.over) && !reportShown) showReport();
   const sea = sim.season();
   document.getElementById('clock').textContent = t(sea.year > 1 ? 'clock_year' : 'clock', { season: t('season.' + sea.name), day: sea.dayIn, year: sea.year, time: String(c.hour).padStart(2, '0') + ':' + String(c.minute).padStart(2, '0') });
