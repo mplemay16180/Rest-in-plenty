@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192118';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192118';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192118';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612192123';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612192123';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612192123';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612192118';
-import { createMusic } from './music.js?v=202612192118';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192118';
+import { createDream } from './dream.js?v=202612192123';
+import { createMusic } from './music.js?v=202612192123';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612192123';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -393,7 +393,7 @@ function renderSide() {
     const bad = g === rules.needs.food ? made < eat : g === 'wood' && k.winter && k.winter.nights != null && k.winter.nights < k.winter.need;
     const trend = eat ? t('side.trend_eat', { made, eat }) : t('side.trend', { made });
     const net = made - eat; // une seule ligne : l'icone, la jauge, le stock, la tendance du jour
-    html += `<button class="gauge ${bad ? 'low' : ''}" data-kpi="${g}" title="${esc(t('good.' + g))} : ${esc(trend)}">${icon(g)}` +
+    html += `<button class="gauge ${bad ? 'low' : ''}" data-kpi="${g}" title="${esc(t('side.gauge_tip', { good: t('good.' + g), n, cap, trend }))}">${icon(g)}` +
       `<span class="bar"><i style="width:${Math.min(100, 100 * n / cap)}%;background:${goods[g].color}"></i></span>` +
       `<span class="num">${n}<small>/${cap}</small></span>` +
       `<span class="trend">${net < 0 ? '▼' : '▲'} ${net < 0 ? '−' + -net : '+' + net}</span></button>`;

@@ -318,3 +318,10 @@ body.no-side #hint { right: 0; }
 body.rushing #tools { pointer-events: none; }
 body.rushing #tools > * { opacity: 0.4; }
 body.rushing #speed [aria-pressed=true] { box-shadow: 0 0 0 2px #f8b579 inset; }
+
+/* (retour de jeu) petits textes plus lisibles sur les bandes sombres */
+#build .cost { font-size: 13px; color: #d6c8ad; }
+#side .job small { font-size: 13px; color: #cfc2a8; }
+#side .gauge .num small, #side h3 span, #side .muted, #panel .muted, kbd { color: #c4b79c; }
+#side .muted { font-size: 15px; }
+#hint, #cameraHelp, #toolHelp { font-size: 15px; color: #d6c8ad; }

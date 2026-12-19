@@ -240,6 +240,7 @@
   "side.resources": "Resources",
   "side.village": "Village",
   "side.workers": "Workers",
+  "side.gauge_tip": "{good}: {n} / {cap} in store. {trend}",
   "side.trend": "+{made} a day",
   "side.trend_eat": "+{made} a day, {eat} eaten",
   "side.job.farmer": "Farmers",

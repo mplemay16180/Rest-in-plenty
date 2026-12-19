@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612192118';
+import { t } from './text.js?v=202612192123';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -175,6 +175,20 @@ function drawTrace(ctx, tr, time) {
   const k = (time / 1600 + tr.x * 0.37) % 1; // une etincelle qui monte doucement
   ctx.fillStyle = `rgba(255, 236, 170, ${0.8 * Math.sin(k * Math.PI)})`;
   ctx.beginPath(); ctx.arc(cx + 8 * Math.sin(k * 5), cy - 18 - k * 18, 2.2, 0, Math.PI * 2); ctx.fill();
+}
+// les bases de terre, un peu plus foncees que les chemins (calculees une seule fois : un filtre a chaque image coute cher)
+const darkBases = new Map();
+function darkBase(src) {
+  if (darkBases.has(src)) return darkBases.get(src);
+  const img = spriteOf(src);
+  if (!img) return null;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.filter = 'brightness(0.72) saturate(0.85)';
+  g.drawImage(img, 0, 0);
+  darkBases.set(src, c);
+  return c;
 }
 // (sa demande) une image retournee en miroir au besoin, autour de son milieu
 function drawFlip(ctx, img, x, y, w, h, flip) {
@@ -1003,13 +1017,16 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     if (!d.walkable && !d.farm) {
       // (son art, suite 6) une base de terre peinte sous le batiment : petite, moyenne ou grande selon l'emprise, 3 variantes
       const size = w <= 1 ? 'small' : w <= 2 ? 'medium' : 'large';
-      const base = spriteOf(`art/bases/base_${size}_${1 + Math.floor(hash(b.x * 3 + 1, b.y * 5 + 2) * 3)}.png`);
+      const base = darkBase(`art/bases/base_${size}_${1 + Math.floor(hash(b.x * 3 + 1, b.y * 5 + 2) * 3)}.png`);
       if (base) {
         const bw = Math.max(W, sw * 0.7), bh = bw * base.height / base.width * 0.8;
         drawFlip(ctx, base, px - bw / 2, py - bh * 0.6, bw, bh, hash(b.x + 7, b.y + 3) < 0.5);
       }
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-      ctx.beginPath(); ctx.ellipse(px, py - 3, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // (retour de jeu : les batiments se fondaient dans les chemins) une ombre de contact au pied des murs
+      ctx.fillStyle = 'rgba(10, 8, 20, 0.22)';
+      ctx.beginPath(); ctx.ellipse(px, py - 2, sw * 0.46, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(10, 8, 20, 0.42)';
+      ctx.beginPath(); ctx.ellipse(px, py - 3, sw * 0.38, 5, 0, 0, Math.PI * 2); ctx.fill();
     }
     // le moulin peint a sa roue a droite : s'il est sur la rive droite, on le retourne
     const flip = b.type === 'mill' && b.x > 0 && sim.terrain(b.x - 1, b.y + h - 1) === '~';
