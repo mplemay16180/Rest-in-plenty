@@ -77,7 +77,7 @@ export function residentPoint(r, pos) {
 // Refait seulement quand le terrain change (creuser, remblayer, charger une partie).
 const SHORE_SCALE = 4, SHORE_PAD = 2; // masques 4 fois plus petits que la carte ; 2 cases de marge
 // flou en px, seuil (et un 2e seuil pour une bande : l'ecume au ras de l'eau)
-const SHORE_LAYERS = { bank: [12, 0.04], sand: [7, 0.1], wet: [4, 0.3], water: [3, 0.5], deep: [8, 0.68], foam: [2, 0.45, 0.58] };
+const SHORE_LAYERS = { bank: [15, 0.04], sand: [11, 0.1], wet: [8, 0.27], water: [6, 0.42], deep: [10, 0.7], foam: [5, 0.38, 0.5] };
 let shore = null; // { key, masks: { bank, sand, water }, layer }
 
 function shoreMasks(sim) {
@@ -106,6 +106,15 @@ function shoreMasks(sim) {
   const sg = soft.getContext('2d', { willReadFrequently: true });
   sg.filter = 'blur(2px)'; sg.drawImage(noise, 0, 0);
   const wob = sg.getImageData(0, 0, W, H).data;
+  const cw = Math.ceil(W / 7), ch = Math.ceil(H / 7);
+  const coarse = document.createElement('canvas'); coarse.width = cw; coarse.height = ch;
+  const cg = coarse.getContext('2d'), craw = cg.createImageData(cw, ch);
+  for (let i = 0; i < cw * ch; i++) craw.data[i * 4 + 3] = Math.floor(hash(i % cw + 91, Math.floor(i / cw) * 13 + 5) * 255);
+  cg.putImageData(craw, 0, 0);
+  const big = document.createElement('canvas'); big.width = W; big.height = H;
+  const bg = big.getContext('2d', { willReadFrequently: true });
+  bg.imageSmoothingEnabled = true; bg.filter = 'blur(3px)'; bg.drawImage(coarse, 0, 0, W, H);
+  const lump = bg.getImageData(0, 0, W, H).data;
   const masks = {};
   for (const [name, [blur, cut, high]] of Object.entries(SHORE_LAYERS)) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -116,7 +125,8 @@ function shoreMasks(sim) {
     const img = g.getImageData(0, 0, W, H), p = img.data;
     for (let i = 0; i < p.length; i += 4) {
       const v = p[i + 3] / 255; // bord doux de 0,06 autour du seuil
-      const jitter = name === 'bank' || name === 'sand' || name === 'wet' ? (wob[i + 3] / 255 - 0.5) * cut * 3 : 0;
+      const fine = name === 'bank' || name === 'sand' || name === 'wet' ? (wob[i + 3] / 255 - 0.5) * cut * 3 : 0;
+      const jitter = fine + (lump[i + 3] / 255 - 0.5) * 0.3; // toutes les couches suivent les memes bosses
       let a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.06 + 0.5));
       if (high) a *= 1 - Math.max(0, Math.min(1, (v - high) / 0.08 + 0.5));
       p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
@@ -252,6 +262,18 @@ function drawWater(ctx, sh, all, sim, waterAll, time, width, height) {
   });
 }
 
+// des bouts de vieille route humaine sous la mousse, et sous les cendres du feu (sous l'eau et le sable)
+function drawAsphalt(ctx, sim) {
+  const asphalt = patternOf(ctx, 'asphalt');
+  if (!asphalt) return;
+  ctx.fillStyle = asphalt;
+  const blob = (cx, cy, rx, ry) => { ctx.beginPath(); ctx.ellipse(cx * TW, cy * TH, rx * TW, ry * TH, 0, 0, Math.PI * 2); ctx.fill(); };
+  ctx.globalAlpha = 0.75;
+  for (const [cx, cy, rx, ry] of scenery.asphalt) blob(cx, cy, rx, ry);
+  for (const r of sim.s.ruins) blob(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.75, r.h * 0.75);
+  ctx.globalAlpha = 1;
+}
+
 export function drawWorld(ctx, sim, view, ui, time) {
   const { width, height } = sim.s;
   ctx.fillStyle = '#0b1013';
@@ -266,6 +288,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   if (meadowAll && waterAll) {
     ctx.fillStyle = meadowAll;
     ctx.fillRect(x0 * TW, y0 * TH, (x1 - x0 + 1) * TW, (y1 - y0 + 1) * TH);
+    drawAsphalt(ctx, sim);
     drawShore(ctx, sim, waterAll, time);
   }
   for (let y = y0; y <= y1; y++) {
@@ -294,16 +317,6 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
   }
 
-  // des bouts de vieille route humaine sous la mousse, et sous les cendres du feu
-  const asphalt = patternOf(ctx, 'asphalt');
-  if (asphalt) {
-    ctx.fillStyle = asphalt;
-    const blob = (cx, cy, rx, ry) => { ctx.beginPath(); ctx.ellipse(cx * TW, cy * TH, rx * TW, ry * TH, 0, 0, Math.PI * 2); ctx.fill(); };
-    ctx.globalAlpha = 0.75;
-    for (const [cx, cy, rx, ry] of scenery.asphalt) blob(cx, cy, rx, ry);
-    for (const r of sim.s.ruins) blob(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.75, r.h * 0.75);
-    ctx.globalAlpha = 1;
-  }
   // les chemins de terre, par-dessus
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sim.hasPath(x, y)) drawPathTile(ctx, sim, x, y, hash(x, y));
 
