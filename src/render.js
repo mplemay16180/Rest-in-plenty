@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191638';
+import { t } from './text.js?v=202612191659';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -48,15 +48,15 @@ function spriteOf(src) {
 }
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
-const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
+const GROUND = { water: ['art/ground/water.jpg', 0.5], meadow: ['art/ground/meadow.jpg', 0.5, 'saturate(0.6) brightness(0.86) hue-rotate(6deg)'], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
 const TREES = { spruce: ['art/trees/spruce.png', 60] };
 // les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
 const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
 const LEAFY_SEASON = ['summer', 'summer', 'autumn', 'winter'];
 const patterns = new Map();
 function patternOf(ctx, key) {
-  const [src, scale] = GROUND[key];
-  const img = spriteOf(src);
+  const [src, scale, tone] = GROUND[key]; // tone : (sa remarque) la prairie etait trop lime, on l'eteint
+  const img = tone ? filtered(src, tone) : spriteOf(src);
   if (!img) return null;
   let p = patterns.get(key);
   if (!p) { p = ctx.createPattern(img, 'repeat'); p.setTransform(new DOMMatrix().scale(scale)); patterns.set(key, p); }
@@ -182,7 +182,7 @@ function autoDirt(sim) {
   return near;
 }
 // un masque doux : les cases choisies en blanc, floutees, coupees a un seuil qui ondule avec le bruit
-function softMask(sim, keep, blur, cut, lump) {
+function softMask(sim, keep, blur, cut, lump, soft = 0) {
   const { width, height } = sim.s;
   const W = Math.ceil((width + 2 * GROUND_PAD) * TW / GROUND_SCALE), H = Math.ceil((height + 2 * GROUND_PAD) * TH / GROUND_SCALE);
   const tw = TW / GROUND_SCALE, th = TH / GROUND_SCALE;
@@ -204,8 +204,10 @@ function softMask(sim, keep, blur, cut, lump) {
   mg.filter = `blur(${blur}px)`; mg.drawImage(tiles, 0, 0); mg.filter = 'none';
   const data = mg.getImageData(0, 0, W, H), p = data.data;
   for (let i = 0; i < p.length; i += 4) {
-    const v = p[i + 3] / 255, jitter = (lump[i + 3] / 255 - 0.5) * 0.34;
-    const a = Math.max(0, Math.min(1, (v - cut - jitter) / 0.12 + 0.5));
+    // soft : un bord plus large et grenu (deux sols se melangent au lieu de se toucher) ; 0 = net (les chemins)
+    const grain = soft ? (hash(i >> 2, 7) - 0.5) * 0.3 * soft : 0;
+    const v = p[i + 3] / 255, jitter = (lump[i + 3] / 255 - 0.5) * 0.34 + grain;
+    const a = Math.max(0, Math.min(1, (v - cut - jitter) / (0.12 + 0.3 * soft) + 0.5));
     p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
   }
   mg.putImageData(data, 0, 0);
@@ -257,7 +259,7 @@ function groundImage(ctx, sim) {
   g.fillStyle = pats.forest; g.fillRect(0, 0, img.width, img.height);
   GROUND_LAYERS.forEach(([name, blur, cut], li) => {
     const higher = GROUND_LAYERS.slice(li).map(l => l[0]); // la terre compte aussi dans le masque de l'herbe : pas de trou entre les deux
-    const mask = softMask(sim, (x, y) => higher.includes(kindAt(x, y)), blur, cut, lump);
+    const mask = softMask(sim, (x, y) => higher.includes(kindAt(x, y)), blur * 1.4, cut, lump, 1);
     if (mask) paintMasked(g, pats[name], mask);
   });
   // les chemins : meme rondeur que l'eau, dans une image a part (ils passent par-dessus l'asphalte)
