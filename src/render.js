@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191906';
+import { t } from './text.js?v=202612191917';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -120,13 +120,25 @@ function borderPieces(sim) {
   }
   return out;
 }
+const halfBorders = new Map();
+let smallView = false; // la vue est assez loin pour les copies reduites
 function drawBorderPiece(ctx, p) {
   const img = spriteOf(`art/borders/${p.kind}.png`);
   if (!img) return;
   // (sa demande) chaque morceau a sa teinte, sa taille (0,9 a 1,1) et parfois son miroir, tires de sa place
   const n = hash(Math.round(p.cx * 2) + 13, Math.round(p.base) + 5);
   const tone = BORDER_TONES[Math.floor(n * BORDER_TONES.length)];
-  const art = tone ? filtered(`art/borders/${p.kind}.png`, tone) : img;
+  let art = tone ? filtered(`art/borders/${p.kind}.png`, tone) : img;
+  // (optimisation) vue de loin : une copie deux fois plus petite suffit, et se pose bien plus vite
+  if (smallView && typeof document !== 'undefined') {
+    const key = p.kind + '|' + (tone || '');
+    if (!halfBorders.has(key)) {
+      const c = document.createElement('canvas'); c.width = Math.ceil(img.width / 2); c.height = Math.ceil(img.height / 2);
+      c.getContext('2d').drawImage(art, 0, 0, c.width, c.height);
+      halfBorders.set(key, c);
+    }
+    art = halfBorders.get(key);
+  }
   const w = BORDER.width * TW * (0.9 + 0.2 * hash(Math.round(p.cx * 2), 3)), h = w * img.height / img.width * (0.85 + 0.3 * hash(Math.round(p.base) + 2, Math.round(p.cx * 2) + 7)); // aussi plus haut ou plus bas
   drawFlip(ctx, art, p.cx * TW - w / 2, p.base - BORDER.anchor * h, w, h, hash(Math.round(p.cx * 2) + 1, Math.round(p.base) + 9) < 0.5);
 }
@@ -427,7 +439,7 @@ function blitVisible(ctx, img, view, padX, padY) {
   if (r) ctx.drawImage(img, r.x, r.y, r.w, r.h, r.x - padX, r.y - padY, r.w, r.h);
 }
 
-function drawShore(ctx, sim, waterAll, time, view) {
+function drawShore(ctx, sim, waterAll, time, view, ground) {
   const sh = shoreMasks(sim), { width, height } = sim.s;
   const all = g => g.fillRect(-SHORE_PAD * TW, -SHORE_PAD * TH, (width + 2 * SHORE_PAD) * TW, (height + 2 * SHORE_PAD) * TH);
   if (!sh.still && patternOf(ctx, 'sand')) { // la berge et le sable ne bougent pas : peints une fois, sa texture chargee
@@ -437,12 +449,8 @@ function drawShore(ctx, sim, waterAll, time, view) {
     s.translate(SHORE_PAD * TW, SHORE_PAD * TH);
     drawStill(s, sh, all, width, height);
   }
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
   const P = [SHORE_PAD * TW, SHORE_PAD * TH], vr = visibleRect(sh.layer, view, ...P);
-  if (!vr) { ctx.restore(); return; }
-  if (sh.still) blitVisible(ctx, sh.still, view, ...P);
-  drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr);
+  if (!vr) return;
   if (!sh.over && patternOf(ctx, 'deep')) { // par-dessus l'eau, fixe : l'eau profonde peinte au milieu et l'ecume des rives
     sh.over = document.createElement('canvas');
     sh.over.width = sh.layer.width; sh.over.height = sh.layer.height;
@@ -454,10 +462,40 @@ function drawShore(ctx, sim, waterAll, time, view) {
     });
     shoreLayer(o, sh, sh.masks.foam, g => { g.fillStyle = 'rgba(232, 244, 238, 0.6)'; all(g); });
   }
-  ctx.globalAlpha = 0.85 + 0.15 * Math.sin(time / 700); // l'ecume respire un peu
-  if (sh.over) blitVisible(ctx, sh.over, view, ...P);
-  ctx.globalAlpha = 1;
-  drawGlints(ctx, sim, time, width, height);
+  // (optimisation) sol + chemins + berge + eau + ecume assembles dans UNE image, refaite 10 fois par seconde seulement
+  // (le courant est lent) ou des que la vue sort du morceau deja pret ; a chaque image on ne pose que celle-la.
+  if (!sh.comp) { sh.comp = document.createElement('canvas'); sh.comp.width = sh.layer.width; sh.comp.height = sh.layer.height; sh.compRect = null; }
+  const cr = sh.compRect, inside = cr && vr.x >= cr.x && vr.y >= cr.y && vr.x + vr.w <= cr.x + cr.w && vr.y + vr.h <= cr.y + cr.h;
+  sh.compAge = (sh.compAge || 0) + 1; // et jamais plus d'une image sur trois : sur un PC lent, l'eau ne doit pas tout ralentir
+  if (!inside || (time - sh.compTime > 100 && sh.compAge >= 3) || sh.compParts !== (sh.still ? 1 : 0) + (sh.over ? 2 : 0) || sh.compGround !== ground.img) {
+    const M = 96; // une marge : on peut se promener un peu sans tout refaire
+    const r = { x: Math.max(0, vr.x - M), y: Math.max(0, vr.y - M) };
+    r.w = Math.min(sh.comp.width, vr.x + vr.w + M) - r.x; r.h = Math.min(sh.comp.height, vr.y + vr.h + M) - r.y;
+    const c = sh.comp.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(r.x, r.y, r.w, r.h);
+    c.drawImage(ground.img, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h); // meme taille et meme marge que la berge
+    c.save(); c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); c.translate(P[0], P[1]); drawAsphalt(c, sim); c.restore();
+    if (ground.hasPaths) c.drawImage(ground.paths, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+    c.save();
+    c.beginPath(); c.rect(Math.max(r.x, P[0]), Math.max(r.y, P[1]), Math.min(r.x + r.w, P[0] + width * TW) - Math.max(r.x, P[0]), Math.min(r.y + r.h, P[1] + height * TH) - Math.max(r.y, P[1])); c.clip(); // la berge ne deborde pas de la carte
+    if (sh.still) c.drawImage(sh.still, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+    c.translate(P[0], P[1]);
+    drawWater(c, sh, all, sim, waterAll, time, width, height, r);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (sh.over) {
+      c.globalAlpha = 0.85 + 0.15 * Math.sin(time / 700); // l'ecume respire un peu
+      c.drawImage(sh.over, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+      c.globalAlpha = 1;
+    }
+    c.restore();
+    sh.compGround = ground.img;
+    sh.compRect = r; sh.compTime = time; sh.compAge = 0; sh.compParts = (sh.still ? 1 : 0) + (sh.over ? 2 : 0);
+  }
+  blitVisible(ctx, sh.comp, view, ...P);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, width * TW, height * TH); ctx.clip(); // rien ne deborde de la carte
+  drawGlints(ctx, sim, time, width, height, view);
   drawRocks(ctx, sim, sh);
   ctx.restore();
 }
@@ -482,20 +520,30 @@ function drawStill(ctx, sh, all, width, height) {
 }
 
 // Des reflets qui scintillent et descendent avec le courant, au milieu des cases d'eau seulement.
-function drawGlints(ctx, sim, time, width, height) {
+function drawGlints(ctx, sim, time, width, height, view) {
   ctx.fillStyle = 'rgba(235, 250, 245, 0.7)';
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+  // (optimisation) seulement les cases a l'ecran
+  const gx0 = Math.max(0, Math.floor(view.camX / TW)), gx1 = Math.min(width - 1, Math.ceil((view.camX + view.cssW / view.zoom) / TW));
+  const gy0 = Math.max(0, Math.floor(view.camY / TH)), gy1 = Math.min(height - 1, Math.ceil((view.camY + view.cssH / view.zoom) / TH));
+  // (optimisation) 4 forces de brillance, un seul trace par force (changer la transparence a chaque reflet coute cher)
+  const lots = [[], [], [], []];
+  for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) {
     if (sim.terrain(x, y) !== '~') continue;
     for (let i = 0; i < 2; i++) {
       const n = hash(x * 5 + i, y * 3 - i);
       const life = (time / (2600 + n * 1800) + n) % 1; // chaque reflet nait, brille, puis s'efface
       const a = Math.sin(life * Math.PI);
       if (a < 0.35) continue;
-      const px = x * TW + 10 + n * (TW - 20), py = y * TH + 6 + ((n * 7 + life * 0.6) % 1) * (TH - 12);
-      ctx.globalAlpha = (a - 0.35) * 0.9;
-      ctx.fillRect(px, py, 5 + n * 5, 1.5);
+      lots[Math.min(3, Math.floor((a - 0.35) / 0.65 * 4))].push(x * TW + 10 + n * (TW - 20), y * TH + 6 + ((n * 7 + life * 0.6) % 1) * (TH - 12), 5 + n * 5);
     }
   }
+  lots.forEach((lot, k) => {
+    if (!lot.length) return;
+    ctx.globalAlpha = (k + 0.5) / 4 * 0.65 * 0.9;
+    ctx.beginPath();
+    for (let i = 0; i < lot.length; i += 3) ctx.rect(lot[i], lot[i + 1], lot[i + 2], 1.5);
+    ctx.fill();
+  });
   ctx.globalAlpha = 1;
 }
 
@@ -547,12 +595,17 @@ function drawWater(ctx, sh, all, sim, waterAll, time, width, height, vr) {
   shoreLayer(ctx, sh, sh.masks.water, g => {
     waterAll.setTransform(new DOMMatrix().translate(0, (time / 40) % 256).scale(0.5)); // le courant descend
     g.fillStyle = waterAll; all(g);
-    g.filter = 'blur(12px)'; // la pollution se fond dans l'eau, sans cases visibles
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    // la pollution se fond dans l'eau, sans cases visibles ; (optimisation) seulement les cases du morceau refait
+    const cx0 = Math.max(0, Math.floor(vr.x / TW) - SHORE_PAD - 1), cx1 = Math.min(width - 1, Math.ceil((vr.x + vr.w) / TW) - SHORE_PAD + 1);
+    const cy0 = Math.max(0, Math.floor(vr.y / TH) - SHORE_PAD - 1), cy1 = Math.min(height - 1, Math.ceil((vr.y + vr.h) / TH) - SHORE_PAD + 1);
+    let blurred = false;
+    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) {
       const dirt = sim.terrain(x, y) === '~' ? Math.min(1, sim.pollutionAt(x, y) / 40) : 0;
-      if (dirt > 0.02) { g.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; g.fillRect(x * TW - 4, y * TH - 4, TW + 8, TH + 8); }
+      if (dirt <= 0.02) continue;
+      if (!blurred) { g.filter = 'blur(12px)'; blurred = true; }
+      g.fillStyle = `rgba(150, 160, 40, ${0.6 * dirt})`; g.fillRect(x * TW - 4, y * TH - 4, TW + 8, TH + 8);
     }
-    g.filter = 'none';
+    if (blurred) g.filter = 'none';
   }, vr);
 }
 
@@ -607,6 +660,7 @@ function drawVoid(ctx, sim) {
 }
 
 export function drawWorld(ctx, sim, view, ui, time) {
+  smallView = view.zoom * (view.dpr || 1) <= 0.85; // une bordure fait 432 px a l'echelle 1, sa copie reduite 450 px
   const { width, height } = sim.s;
   ctx.fillStyle = '#0b1013';
   ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
@@ -629,11 +683,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const meadowAll = groundAll; // le sol peint est pret (sinon : les cases de couleur)
   if (groundAll && waterAll) {
     // seulement le morceau visible de la grande image (la poser en entier a chaque image est lent)
-    const vis = img => blitVisible(ctx, img, view, GROUND_PAD * TW, GROUND_PAD * TH);
-    vis(groundAll.img);
-    drawAsphalt(ctx, sim);
-    if (groundAll.hasPaths) vis(groundAll.paths);
-    drawShore(ctx, sim, waterAll, time, view);
+    drawShore(ctx, sim, waterAll, time, view, groundAll); // le sol, les chemins et la riviere : une seule image a poser
   }
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
