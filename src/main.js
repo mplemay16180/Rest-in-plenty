@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191919';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191919';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191919';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191930';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191930';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191930';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191919';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191919';
+import { createMusic } from './music.js?v=202612191930';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191930';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -764,6 +764,19 @@ function panKeys(dt) {
 // ---------- panneau d'inspection ----------
 
 const panel = document.getElementById('panel');
+panel.addEventListener('change', e => {
+  if (e.target.id !== 'jobSel' || !ui.selected || ui.selected.kind !== 'r') return;
+  const id = ui.selected.id, r = sim.s.residents.find(x => x.id === id), v = e.target.value;
+  const res = v === 'rest' ? sim.restResident(id) : sim.assignResident(id, +v);
+  e.target.blur();
+  if (res.ok && r) {
+    let msg = res.job === 'child' ? t('hand.to_play', { name: r.name }) : t('hand.assigned', { name: r.name, job: res.job });
+    const other = res.replaced != null && sim.s.residents.find(x => x.id === res.replaced);
+    if (other) msg += ' ' + t('hand.replaced', { name: other.name });
+    toast(msg);
+  }
+  renderPanel();
+});
 panel.addEventListener('click', e => {
   if (e.target.classList.contains('close')) { ui.selected = null; renderPanel(); return; }
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
@@ -924,8 +937,18 @@ function renderPanel() {
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
     html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${Math.round(r.health)}</span></div>`;
     if (r.health < rules.needs.sickBelow) html += `<p class="warn">${esc(t('panel.sick'))}</p>`;
+    // le metier, a changer a la main : sans poste (porteur), ou un des postes du village
+    const cap = x => x[0].toUpperCase() + x.slice(1);
+    const posts = sim.s.buildings.filter(x => sim.def(x).worker && !x.site);
+    html += `<div class="row"><span>${esc(t('panel.job'))}</span><select id="jobSel">` +
+      `<option value="rest"${r.work == null ? ' selected' : ''}>${esc(cap(t('job.' + sim.restJob(r))))}</option>` +
+      posts.map(x => {
+        const w = sim.s.residents.find(y => y.work === x.id);
+        return `<option value="${x.id}"${r.work === x.id ? ' selected' : ''}>${esc(t('building.' + x.type))} · ${esc(w ? w.name : t('panel.job_free'))}</option>`;
+      }).join('') + `</select></div>`;
   }
   if (html) html = `<button class="close" aria-label="Close">×</button>` + html;
+  if (document.activeElement && document.activeElement.id === 'jobSel' && html.includes('jobSel')) return; // le menu Job est ouvert : on n'y touche pas
   if (panel.innerHTML !== html) panel.innerHTML = html;
   panel.hidden = !html;
 }
@@ -1276,6 +1299,10 @@ goalEl.onclick = () => {
   view.camX = p.x - view.cssW / 2 / view.zoom; view.camY = p.y - view.cssH / 2 / view.zoom;
 };
 
+// l'ecran titre (son panorama) : le temps attend qu'on commence
+let titleUp = true;
+document.getElementById('titleBegin').onclick = () => { titleUp = false; document.getElementById('title').hidden = true; };
+
 function frame(now) {
   updateGoal(now);
   const dt = Math.min(0.25, (now - last) / 1000);
@@ -1283,7 +1310,7 @@ function frame(now) {
   panKeys(dt);
   acc += dt * 1000 * ui.speed;
   let steps = 0;
-  if (sim.s.report || sim.s.over || ed) acc = 0; // la nuit (ou l'editeur) : le temps ne passe pas
+  if (sim.s.report || sim.s.over || ed || titleUp) acc = 0; // la nuit (ou l'editeur) : le temps ne passe pas
   if (ed && ed.dirty && !ed.down) edRebuild(); // redessiner coute cher : a la fin du coup de pinceau (un apercu le montre en attendant)
   while (acc >= STEP_MS && steps < 40) {
     for (const r of sim.s.residents) prev.set(r.id, [r.x, r.y]);

@@ -866,3 +866,18 @@ test('le pont s allonge tout seul d une rive a l autre (2 a 8 cases)', () => {
   sim.rebuild();
   assert.equal(sim.canPlace('bridge', 4, y + 1).reason, 'place.bridge_long');
 });
+
+test('menu Job : sans poste = porteur, et un poste pris renvoie l\'autre porter', async () => {
+  const { Sim } = await import('../src/sim.js');
+  const fs = await import('node:fs');
+  const j = f => JSON.parse(fs.readFileSync(new URL('../data/' + f, import.meta.url)));
+  const sim = Sim.newGame({ buildings: j('buildings.json'), goods: j('goods.json'), rules: j('rules.json'), story: j('story.json') }, j('map.json'));
+  const juniper = sim.s.residents.find(r => r.name === 'Juniper'), marta = sim.s.residents.find(r => r.name === 'Marta');
+  const mill = marta.work;
+  assert.equal(sim.restResident(juniper.id).job, 'hauler');
+  assert.equal(juniper.work, null);
+  const res = sim.assignResident(juniper.id, mill);
+  assert.equal(res.replaced, marta.id);
+  assert.equal(marta.job, 'hauler');
+  assert.equal(juniper.job, 'miller');
+});

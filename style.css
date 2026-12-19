@@ -166,3 +166,13 @@ body.editing #tools, body.editing #side, body.editing #panel, body.editing #spee
 #edInfo { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 7px 11px; border-radius: 6px;
   background: rgba(16, 22, 28, 0.92); border: 1px solid #c9a24a; color: #f1e6cf; font-size: 15px; line-height: 1.35; }
 #edInfo b { color: #e8c26a; font-weight: 600; }
+
+/* ecran titre : son panorama en plein ecran */
+#title { position: fixed; inset: 0; z-index: 50; background: #0b1013 url(art/frame/title.jpg) center / cover no-repeat; display: flex; align-items: flex-end; justify-content: center; }
+#title[hidden] { display: none; }
+#title .in { text-align: center; padding: 28px 48px 56px; width: 100%; background: linear-gradient(transparent, rgba(8, 14, 16, 0.82) 55%); }
+#title h1 { font: 72px 'Share Tech', sans-serif; color: #fff4dc; margin: 0; letter-spacing: 3px; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8); }
+#title p { color: var(--sea); font: 20px 'Share Tech', sans-serif; margin: 6px 0 22px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
+#title button { font: 22px 'Share Tech', sans-serif; padding: 12px 34px; color: #1a1208; background: var(--rust); border: 0; border-radius: 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
+#title button:hover { filter: brightness(1.1); }
+#panel select { grid-column: 2 / 4; background: #10181b; color: #e8e4d8; border: 1px solid #3a4a4c; border-radius: 4px; padding: 5px 6px; font: inherit; cursor: pointer; }

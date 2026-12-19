@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191919';
+import { t } from './text.js?v=202612191930';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -627,6 +627,7 @@ function drawVoid(ctx, sim) {
   const { width, height } = sim.s;
   const key = sim.s.terrain.join('');
   if (!key.includes('V')) return;
+  if (width >= 40) return; // avec le cadre peint, les bords sont caches par les paysages : pas de vide sombre
   if (!voidCache || voidCache.key !== key) {
     const k = 4, pad = 5; // petite image : les cases, puis floutees et coupees a mi-hauteur = un contour rond et lisse
     const tiles = document.createElement('canvas');
@@ -659,6 +660,33 @@ function drawVoid(ctx, sim) {
   ctx.drawImage(c, -pad * TW, -pad * TH, (width + 2 * pad) * TW, (height + 2 * pad) * TH);
 }
 
+// (ses paysages, 2026-12-19, en attendant la version a l'echelle du jeu : prompt 9) le cadre de la vallee :
+// les montagnes au nord, les forets sur les cotes, le lac au sud. Tailles en px du monde, d'apres la largeur de la carte.
+function frameBox(sim) {
+  const MW = sim.s.width * TW, MH = sim.s.height * TH;
+  const northH = MW * 724 / 2172, southH = MW * 793 / 1983, over = southH * 0.31; // le lac mord sur le bas de la carte
+  return { MW, MH, northH, southH, over, top: -northH + 2 * TH, bottom: MH - over + southH, sideW: MW * 0.2, sideIn: MW * 0.07 };
+}
+const seen = (view, x, y, w, h) => x < view.camX + view.cssW / view.zoom && x + w > view.camX && y < view.camY + view.cssH / view.zoom && y + h > view.camY;
+function drawFrameBack(ctx, sim, view) { // derriere la carte : les montagnes
+  const f = frameBox(sim), img = spriteOf('art/frame/north.jpg');
+  if (!img) return;
+  if (seen(view, 0, f.top, f.MW, f.northH)) ctx.drawImage(img, 0, f.top, f.MW, f.northH);
+  // derriere les forets des cotes : la meme image en miroir, pour que le ciel continue sans couture
+  for (const x of [0, 2 * f.MW]) {
+    if (!seen(view, x - f.MW, f.top, f.MW, f.northH)) continue;
+    ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, f.top, f.MW, f.northH); ctx.restore();
+  }
+}
+function drawFrameFront(ctx, sim, view) { // par-dessus les bords de la carte : le lac, puis les deux forets
+  const f = frameBox(sim);
+  const south = spriteOf('art/frame/south.png'), west = spriteOf('art/frame/west.png'), east = spriteOf('art/frame/east.png');
+  if (south && seen(view, 0, f.MH - f.over, f.MW, f.southH)) ctx.drawImage(south, 0, f.MH - f.over, f.MW, f.southH);
+  const h = f.bottom - f.top;
+  if (west && seen(view, -f.sideW, f.top, f.sideW + f.sideIn, h)) ctx.drawImage(west, -f.sideW, f.top, f.sideW + f.sideIn, h);
+  if (east && seen(view, f.MW - f.sideIn, f.top, f.sideW + f.sideIn, h)) ctx.drawImage(east, f.MW - f.sideIn, f.top, f.sideW + f.sideIn, h);
+}
+
 export function drawWorld(ctx, sim, view, ui, time) {
   smallView = view.zoom * (view.dpr || 1) <= 0.85; // une bordure fait 432 px a l'echelle 1, sa copie reduite 450 px
   const { width, height } = sim.s;
@@ -672,12 +700,13 @@ export function drawWorld(ctx, sim, view, ui, time) {
   // hors de la vallee : du sous-bois dans l'ombre, sous le cadre
   const forestAll = patternOf(ctx, 'forest');
   const outside = view.camX < 0 || view.camY < 0 || view.camX + view.cssW / view.zoom > width * TW || view.camY + view.cssH / view.zoom > height * TH;
-  if (forestAll && outside && sceneryOf(sim).autoBorder) { // sans cadre automatique : le dehors reste sombre
+  if (forestAll && outside && (sceneryOf(sim).autoBorder || width >= 40)) { // sans cadre automatique : le dehors reste sombre
     ctx.fillStyle = forestAll;
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
     ctx.fillStyle = 'rgba(8, 12, 10, 0.45)';
     ctx.fillRect(view.camX, view.camY, view.cssW / view.zoom, view.cssH / view.zoom);
   }
+  if (sim.s.width >= 40) drawFrameBack(ctx, sim, view); // pas autour de la petite carte des essais
   // le sol et l'eau peints : poses d'un seul coup, sinon de fines lignes apparaissent entre les cases
   const groundAll = groundImage(ctx, sim), waterAll = patternOf(ctx, 'water');
   const meadowAll = groundAll; // le sol peint est pret (sinon : les cases de couleur)
@@ -827,6 +856,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
   }
   ctx.restore();
+  if (sim.s.width >= 40) drawFrameFront(ctx, sim, view);
 
   // ---- bulles : pourquoi ca bloque ----
   for (const b of sim.s.buildings) {

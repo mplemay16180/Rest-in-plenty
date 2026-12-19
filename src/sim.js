@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612191919';
+import { findPath } from './path.js?v=202612191930';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -492,6 +492,14 @@ export class Sim {
       return { ok: true, job: r.job, replaced: null };
     }
     return { ok: false };
+  }
+
+  // retirer quelqu'un de son poste (menu Job de sa fiche) : il redevient porteur, ou enfant qui joue
+  restResident(id) {
+    const r = this.s.residents.find(x => x.id === id);
+    if (!r) return { ok: false };
+    r.job = this.restJob(r); r.work = null; r.atWork = false;
+    return { ok: true, job: r.job, replaced: null };
   }
 
   // ---------- inventaires ----------
