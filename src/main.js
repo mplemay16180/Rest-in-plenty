@@ -381,7 +381,15 @@ function renderKpi(id) {
   if (id === 'flour') {
     const f = k.flour, n = sim.s.residents.length;
     html += `<h2>${esc(t('kpi.flour_title'))}</h2>`;
-    html += `<p class="${f.made < f.eat ? 'warn' : ''}">${esc(t('kpi.flour_line', { made: f.made, eat: f.eat }))}</p>`;
+    // ce soir : la reserve suffit-elle ? (ce qui est en chemin compte a part)
+    const onWay = sim.s.residents.reduce((m, r) => m + (r.carry && r.carry.good === 'flour' ? r.carry.qty : 0), 0);
+    const left = f.stock - f.eat;
+    html += `<p class="${left < 0 ? 'warn' : 'good'}"><b>${esc(left >= 0 ? t('kpi.meal_ok', { n: left }) : t('kpi.meal_short', { n: -left }))}</b>${onWay ? ' · ' + esc(t('kpi.on_way', { n: onWay })) : ''}</p>`;
+    // le grain qu'il faudrait chaque jour pour que tout le monde mange
+    const perFlour = (buildings.mill.recipe.in.grain || 2) / (buildings.mill.recipe.out.flour || 1);
+    const early = sim.s.dayTick < sim.dayTicks() * 0.15 && !sim.s.madeYesterday;
+    html += `<p class="${!early && sim.madePerDay('grain') < f.eat * perFlour ? 'warn' : ''}">${esc(early ? t('kpi.grain_estimating') : t('kpi.grain_need', { made: sim.madePerDay('grain'), need: f.eat * perFlour }))}</p>`;
+    html += `<p class="muted">${esc(t('kpi.flour_line', { made: f.made, eat: f.eat }))}</p>`;
     html += `<p class="muted">${esc(t('kpi.flour_days', { n: n ? Math.floor(10 * f.stock / n) / 10 : 0, grain: sim.stock('grain') }))}</p>`;
     const makers = sim.s.buildings.filter(b => sim.def(b).farm || sim.def(b).input?.grain);
     html += `<small>${esc(t('kpi.makers'))}</small><ul>${makers.map(b => li(b)).join('')}</ul>`;
@@ -414,6 +422,7 @@ function resetView() {
 }
 
 function setTool(tool, buildType = null) {
+  if (tool === 'build' || PAINT_TOOLS.has(tool)) ui.selected = null; // la fiche ne cache plus l'endroit ou on batit
   if (PAINT_TOOLS.has(tool) && buildTab !== 'terrain') showTab('terrain'); // touches 3, 4, 6, 7
   ui.tool = tool; ui.buildType = buildType; ui.moving = null; ui.ghost = null;
   for (const b of document.querySelectorAll('#tools button')) {
@@ -793,6 +802,9 @@ function renderPeople() {
     ['people.idle', all.filter(r => r.job === 'hauler' && r.status === 'res.idle')],
     ['people.children', all.filter(r => r.job === 'child')]
   ];
+  // tous les autres (ceux qui dorment, qui n'ont pas de poste...) : pour que le total tombe juste
+  const listed = new Set(groups.flatMap(g => g[1]).map(r => r.id).concat(all.filter(r => sim.s.buildings.some(b => b.id === r.work && sim.def(b).worker)).map(r => r.id)));
+  groups.push(['people.resting', all.filter(r => !listed.has(r.id))]);
   for (const [key, list] of groups) if (list.length) html += `<small>${esc(t(key, { n: list.length }))}</small><ul>${list.map(li).join('')}</ul>`;
   if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', { n: rules.travelers.family.members.length }))}</p>`;
   else if (!sim.s.familyJoined) html += `<p class="muted">${esc(t('people.family_later'))}</p>`;
@@ -909,7 +921,20 @@ function renderPanel() {
 
 let last = performance.now(), acc = 0, panelTimer = 0;
 const prev = new Map();
+// Mini tutoriel : un seul objectif, qui s'efface une fois atteint
+const goalEl = document.getElementById('goal');
+let goalDoneAt = null;
+function updateGoal(now) {
+  const g = sim.s.firstGrain;
+  if (!g) { goalDoneAt = null; goalEl.classList.remove('faded'); goalEl.textContent = t('goal.first_grain'); return; }
+  if (goalDoneAt === null) goalDoneAt = sim.s.day === g.day ? now : -1e9; // une vieille partie : deja fait, rien a montrer
+  goalEl.textContent = t('goal.first_grain_done', { name: g.name });
+  goalEl.classList.toggle('done', true);
+  goalEl.classList.toggle('faded', now - goalDoneAt > 20000);
+}
+
 function frame(now) {
+  updateGoal(now);
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
   panKeys(dt);

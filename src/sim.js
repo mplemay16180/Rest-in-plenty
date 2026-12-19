@@ -534,7 +534,10 @@ export class Sim {
     }
     if (!d.recipe) { setStatus(b, d.storage ? 'status.storing' : '', {}); return; }
     const worker = d.worker ? this.s.residents.find(r => r.work === b.id && r.atWork) : null;
-    if (d.worker && !worker) return setStatus(b, 'status.no_worker', { job: d.worker });
+    if (d.worker && !worker) {
+      const coming = this.s.residents.find(r => r.work === b.id && !r.bedridden);
+      return coming ? setStatus(b, 'status.worker_coming', { name: coming.name }) : setStatus(b, 'status.no_worker', { job: d.worker });
+    }
     if (worker && this.isSleeper(worker)) { // elle s'endort au poste : rien ne se fait
       say(worker, 'res.dozing', { building: b.type });
       return setStatus(b, 'status.dozing', { name: worker.name });
@@ -771,6 +774,8 @@ export class Sim {
     if (res === 'walking') return say(r, 'res.delivering', { qty: t.qty, good: t.good, building: dst.type });
     dst.inv[t.good] = (dst.inv[t.good] || 0) + t.qty;
     dst.resIn[t.good] -= t.qty;
+    // le premier sac de grain qui arrive au moulin (le mini tutoriel le suit)
+    if (!this.s.firstGrain && t.good === 'grain' && this.def(dst).recipe?.in?.grain) this.s.firstGrain = { name: r.name, day: this.s.day, qty: t.qty };
     r.carry = null; r.task = null;
   }
 

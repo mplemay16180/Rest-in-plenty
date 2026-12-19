@@ -1,6 +1,5 @@
 {
   "game.title": "Rest in Plenty",
-  "game.subtitle": "Plenty Hill · step 5: reading the village",
   "clock": "{season}, day {day} · {time}",
   "building.field": "Field",
   "building.granary": "Granary",
@@ -199,7 +198,7 @@
   "people.idle": "Nothing to do ({n})",
   "people.children": "Children ({n})",
   "people.help": "Click a name to find them. Drag someone onto a building to give them a job.",
-  "people.family_later": "No children yet. Travellers come by in summer: keep beds free.",
+  "people.family_later": "No family has settled here yet. Travellers come by in summer: keep beds free.",
   "panel.site_moved": "Being moved",
   "panel.site_help_moved": "No materials needed. Everyone puts it back together after {hour}:00. It does nothing until then.",
   "status.site_moving": "Moved: everyone puts it back together after work",
@@ -356,5 +355,14 @@
   "trace.firewood": "Firewood, stacked and tied. Nobody remembers cutting it.",
   "trace.teacup": "A cracked teacup with a fresh flower in it.",
   "trace.cairn": "A little cairn of flat stones, a feather on top.",
-  "night.trace": "Something is different this morning. Have a look around."
+  "night.trace": "Something is different this morning. Have a look around.",
+  "status.worker_coming": "{name} is on the way",
+  "kpi.meal_ok": "Tonight's meal is covered · {n} left over",
+  "kpi.meal_short": "Not enough flour for tonight: {n} missing",
+  "kpi.on_way": "{n} on the way",
+  "kpi.grain_need": "Grain: about {made} a day, {need} needed",
+  "kpi.grain_estimating": "Grain: estimating…",
+  "people.resting": "Resting ({n})",
+  "goal.first_grain": "Goal: follow the first sack of grain from the field to the mill.",
+  "goal.first_grain_done": "{name} carried the first grain to the mill. Soon it will be flour for tonight's meal."
 }

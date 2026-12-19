@@ -133,3 +133,8 @@ body.rushing #night { box-shadow: 0 0 0 2px #f8b579 inset; }
   background: rgba(6, 8, 12, 0.62); border-radius: 6px; opacity: 0; transition: opacity 0.8s ease; }
 #cutscene .line.shown { opacity: 1; }
 #cutscene .hint { position: absolute; right: 18px; bottom: 12px; margin: 0; font-size: 14px; color: rgba(243, 234, 214, 0.55); }
+
+/* mini tutoriel : l'objectif s'efface une fois atteint */
+#goal { display: block; transition: opacity 2s; }
+#goal.done { color: #b9d98a; }
+#goal.faded { opacity: 0; }

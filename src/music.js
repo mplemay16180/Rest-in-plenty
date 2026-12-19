@@ -39,7 +39,7 @@ export function createMusic(folder, { volume = 0.45, muted = false } = {}) {
   function setMix(name) {
     if (name === mix || !MIXES[name]) return;
     mix = name;
-    if (!ctx) return;
+    if (!ctx || !gains[STEMS[0]]) return; // les pistes se chargent encore : elles prendront ce melange en arrivant
     const now = ctx.currentTime;
     for (const s of STEMS) {
       const g = gains[s].gain;
