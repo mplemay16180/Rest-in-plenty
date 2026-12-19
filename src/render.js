@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191930';
+import { t } from './text.js?v=202612191940';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1310,7 +1310,7 @@ function drawResident(ctx, sim, r, p, ui, time) {
 const CAST = new Set(['marta', 'muchu', 'barnaby', 'pip', 'mortimer', 'juniper', 'agatha', 'mole']);
 const WALK = ['walkA', 'idle', 'walkB', 'idle']; // 200 ms par pose
 const LOOK_H = Math.round(42 * 1.25); // hauteur de la case du personnage, en px
-function lookOf(r) {
+export function lookOf(r) {
   const name = (r.name || '').toLowerCase();
   if (CAST.has(name)) return name;
   if (r.kind === 'opossum') return r.child ? 'opossum_child' : 'opossum_adult';

@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191930';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191930';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191930';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191940';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191940';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191940';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191930';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191930';
+import { createMusic } from './music.js?v=202612191940';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191940';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -21,6 +21,11 @@ const MUSIC_KEY = 'after-us-music-off';
 let musicOff = false;
 try { musicOff = localStorage.getItem(MUSIC_KEY) === '1'; } catch { /* pas de stockage */ }
 const music = createMusic('audio/meter', { muted: musicOff });
+// le bouton Menu de la barre du haut : Save, Load, New, Map editor, son
+const menuBtn = document.getElementById('menuBtn'), menuList = document.getElementById('menuList');
+const showMenu = open => { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); };
+menuBtn.onclick = e => { e.stopPropagation(); showMenu(menuList.hidden); };
+document.addEventListener('click', e => { if (!menuList.hidden && e.target.id !== 'new' && e.target.id !== 'sound') showMenu(false); }); // New se clique deux fois
 const soundBtn = document.getElementById('sound');
 const showSound = () => { soundBtn.textContent = music.muted ? '🔇' : '🔊'; soundBtn.setAttribute('aria-pressed', String(!music.muted)); };
 showSound();
@@ -339,10 +344,11 @@ function renderSide() {
     const eat = g === rules.needs.food ? k.flour.eat : 0;
     const bad = g === rules.needs.food ? made < eat : g === 'wood' && k.winter && k.winter.nights != null && k.winter.nights < k.winter.need;
     const trend = eat ? t('side.trend_eat', { made, eat }) : t('side.trend', { made });
-    html += `<button class="gauge ${bad ? 'low' : ''}" data-kpi="${g}">${icon(g)}<span class="name">${esc(t('good.' + g))}</span>` +
-      `<span class="num">${n}<small>/${cap}</small></span>` +
+    const net = made - eat; // une seule ligne : l'icone, la jauge, le stock, la tendance du jour
+    html += `<button class="gauge ${bad ? 'low' : ''}" data-kpi="${g}" title="${esc(t('good.' + g))} : ${esc(trend)}">${icon(g)}` +
       `<span class="bar"><i style="width:${Math.min(100, 100 * n / cap)}%;background:${goods[g].color}"></i></span>` +
-      `<span class="trend">${bad ? '▼' : '▲'} ${esc(trend)}</span></button>`;
+      `<span class="num">${n}<small>/${cap}</small></span>` +
+      `<span class="trend">${net < 0 ? '▼' : '▲'} ${net < 0 ? '−' + -net : '+' + net}</span></button>`;
   }
   html += `<h3>${esc(t('side.village'))}</h3>`;
   const B = k.beds;
@@ -354,20 +360,39 @@ function renderSide() {
   }
   const waiting = sim.waitingBodies();
   if (waiting.length) html += `<button class="line low" data-kpi="bury">${icon('bodies')}<span>${esc(t('side.bury', { names: waiting.map(d => d.name).join(', ') }))}</span></button>`;
-  html += `<h3>${esc(t('side.workers'))}</h3><div class="jobs">`;
+  html += `<h3>${esc(t('side.workers'))} <span>· ${esc(t('side.find'))}</span></h3><div class="jobs">`;
   const all = sim.s.residents;
   const idle = all.filter(r => sim.isIdle(r)).length;
   const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler' && !sim.isIdle(r)).length], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
   for (const [job, count] of jobs) {
     const n = count != null ? count : all.filter(r => r.job === job).length;
-    html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-kpi="people" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
+    html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-job="${job}" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
   }
   html += `</div><p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0 }))}</p>`;
   const el = document.getElementById('side');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 
+// Un clic sur un metier : la camera va sur la personne et sa fiche s'ouvre ; un autre clic passe a la suivante.
+let jobTurn = { job: null, i: 0 };
+function findByJob(job) {
+  const all = sim.s.residents;
+  const list = job === 'idle' ? all.filter(r => sim.isIdle(r)) : job === 'hauler' ? all.filter(r => r.job === 'hauler' && !sim.isIdle(r)) : all.filter(r => r.job === job);
+  setTool('select');
+  if (!list.length) { ui.selected = { kind: 'pop' }; renderPanel(); return; } // personne : le tableau des villageois
+  jobTurn = { job, i: jobTurn.job === job ? (jobTurn.i + 1) % list.length : 0 };
+  goTo(list[jobTurn.i]);
+}
+function goTo(r) {
+  const p = residentPoint(r, ui.positions.get(r.id));
+  view.camX = p.x - innerWidth / view.zoom / 2; view.camY = p.y - innerHeight / view.zoom / 2;
+  ui.selected = { kind: 'r', id: r.id };
+  renderPanel();
+}
+
 document.getElementById('side').addEventListener('click', e => {
+  const jobChip = e.target.closest && e.target.closest('[data-job]');
+  if (jobChip) return findByJob(jobChip.dataset.job);
   const chip = e.target.closest && e.target.closest('[data-kpi]');
   if (!chip) return;
   if (chip.dataset.kpi === 'bury') return setTool('bury');
@@ -765,8 +790,8 @@ function panKeys(dt) {
 
 const panel = document.getElementById('panel');
 panel.addEventListener('change', e => {
-  if (e.target.id !== 'jobSel' || !ui.selected || ui.selected.kind !== 'r') return;
-  const id = ui.selected.id, r = sim.s.residents.find(x => x.id === id), v = e.target.value;
+  if (!e.target.classList.contains('jobSel')) return;
+  const id = +e.target.dataset.for, r = sim.s.residents.find(x => x.id === id), v = e.target.value;
   const res = v === 'rest' ? sim.restResident(id) : sim.assignResident(id, +v);
   e.target.blur();
   if (res.ok && r) {
@@ -781,7 +806,7 @@ panel.addEventListener('click', e => {
   if (e.target.classList.contains('close')) { ui.selected = null; renderPanel(); return; }
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
   const who = e.target.closest && e.target.closest('[data-rid]');
-  if (who) { ui.selected = { kind: 'r', id: +who.dataset.rid }; renderPanel(); return; }
+  if (who) { const r = sim.s.residents.find(x => x.id === +who.dataset.rid); if (r) goTo(r); return; }
   const bld = e.target.closest && e.target.closest('[data-bid]');
   if (bld) { ui.selected = { kind: 'b', id: +bld.dataset.bid }; renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
@@ -810,28 +835,36 @@ function statusColor(key, alert) {
   return '#7d8c88';
 }
 
+// Le menu Job d'un villageois : sans poste (porteur), ou un des postes du village.
+function jobSelect(r) {
+  const cap = x => x[0].toUpperCase() + x.slice(1);
+  const posts = sim.s.buildings.filter(x => sim.def(x).worker && !x.site);
+  return `<select class="jobSel" data-for="${r.id}" aria-label="${esc(t('panel.job'))}">` +
+    `<option value="rest"${r.work == null ? ' selected' : ''}>${esc(cap(t('job.' + sim.restJob(r))))}</option>` +
+    posts.map(x => {
+      const w = sim.s.residents.find(y => y.work === x.id);
+      return `<option value="${x.id}"${r.work === x.id ? ' selected' : ''}>${esc(t('building.' + x.type))} · ${esc(w ? w.name : t('panel.job_free'))}</option>`;
+    }).join('') + `</select>`;
+}
+
 // Le menu de population : qui fait quoi, qui n'a rien a faire.
 function renderPeople() {
   const all = sim.s.residents.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const li = r => `<li><button class="link" data-rid="${r.id}">${esc(r.name)}</button> · ${esc(t(r.status, r.vars))}</li>`;
   let html = `<h2>${esc(t('people.title', { n: all.length }))}</h2>`;
   const beds = sim.beds(), sleepers = sim.sleepers();
   html += `<p class="${beds < sleepers ? 'warn' : 'muted'}">${esc(t('people.beds', { beds, n: sleepers }))}</p>`;
-  for (const b of sim.s.buildings) {
-    const d = sim.def(b);
-    if (!d.worker) continue;
-    const w = all.filter(r => r.work === b.id);
-    html += `<small>${esc(t('building.' + b.type))}</small><ul>${w.length ? w.map(li).join('') : `<li class="warn">${esc(t('people.nobody'))}</li>`}</ul>`;
-  }
-  const groups = [
-    ['people.carriers', all.filter(r => r.job === 'hauler' && r.status !== 'res.idle')],
-    ['people.idle', all.filter(r => sim.isIdle(r))],
-    ['people.children', all.filter(r => r.job === 'child')]
-  ];
-  // tous les autres (ceux qui dorment, qui n'ont pas de poste...) : pour que le total tombe juste
-  const listed = new Set(groups.flatMap(g => g[1]).map(r => r.id).concat(all.filter(r => sim.s.buildings.some(b => b.id === r.work && sim.def(b).worker)).map(r => r.id)));
-  groups.push(['people.resting', all.filter(r => !listed.has(r.id))]);
-  for (const [key, list] of groups) if (list.length) html += `<small>${esc(t(key, { n: list.length }))}</small><ul>${list.map(li).join('')}</ul>`;
+  // un tableau : tout le monde, sa sante, ce qu'il fait, et son metier a changer sur place
+  const order = r => (sim.isIdle(r) ? 0 : r.job === 'child' ? 2 : 1);
+  all.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  const sick = rules.needs.sickBelow;
+  html += `<table class="people"><tr><th></th><th>${esc(t('people.col.name'))}</th><th>${esc(t('people.col.health'))}</th><th>${esc(t('people.col.doing'))}</th><th>${esc(t('people.col.job'))}</th></tr>` +
+    all.map(r => `<tr class="${sim.isIdle(r) ? 'idle' : ''}"><td><img src="art/villagers/idle/${lookOf(r)}.png" alt=""></td>` +
+      `<td><button class="link" data-rid="${r.id}">${esc(r.name)}</button></td>` +
+      `<td><span class="bar health" title="${Math.round(r.health)}"><i style="width:${r.health}%;${r.health < sick ? 'background:#b8c43a' : ''}"></i></span></td>` +
+      `<td><span class="dot" style="background:${statusColor(r.status)}"></span>${esc(t(r.status, r.vars))}</td>` +
+      `<td>${jobSelect(r)}</td></tr>`).join('') + `</table>`;
+  const empty = sim.s.buildings.filter(b => sim.def(b).worker && !b.site && !all.some(r => r.work === b.id));
+  if (empty.length) html += `<p class="warn">${esc(t('people.nobody'))} : ${esc(empty.map(b => t('building.' + b.type)).join(', '))}</p>`;
   if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', { n: rules.travelers.family.members.length }))}</p>`;
   else if (!sim.s.familyJoined) html += `<p class="muted">${esc(t('people.family_later'))}</p>`;
   html += `<p class="muted">${esc(t('people.help'))}</p>`;
@@ -864,8 +897,8 @@ function placePanel() {
   } else {
     left = side.left - pw - 12; top = side.top;
   }
-  left = Math.max(226, Math.min(left, side.left - pw - 10));
-  top = Math.max(60, Math.min(top, innerHeight - ph - 48));
+  left = Math.max(document.getElementById('tools').getBoundingClientRect().right + 10, Math.min(left, side.left - pw - 10));
+  top = Math.max(76, Math.min(top, innerHeight - ph - 48));
   panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px';
 }
 
@@ -937,18 +970,11 @@ function renderPanel() {
     if (r.carry) html += `<p>${esc(t('panel.carrying'))} : ${r.carry.qty} ${esc(t('good.' + r.carry.good))}</p>`;
     html += `<div class="row"><span>${esc(t('panel.health'))}</span><span class="bar health"><i style="width:${r.health}%;${r.health < rules.needs.sickBelow ? 'background:#b8c43a' : ''}"></i></span><span>${Math.round(r.health)}</span></div>`;
     if (r.health < rules.needs.sickBelow) html += `<p class="warn">${esc(t('panel.sick'))}</p>`;
-    // le metier, a changer a la main : sans poste (porteur), ou un des postes du village
-    const cap = x => x[0].toUpperCase() + x.slice(1);
-    const posts = sim.s.buildings.filter(x => sim.def(x).worker && !x.site);
-    html += `<div class="row"><span>${esc(t('panel.job'))}</span><select id="jobSel">` +
-      `<option value="rest"${r.work == null ? ' selected' : ''}>${esc(cap(t('job.' + sim.restJob(r))))}</option>` +
-      posts.map(x => {
-        const w = sim.s.residents.find(y => y.work === x.id);
-        return `<option value="${x.id}"${r.work === x.id ? ' selected' : ''}>${esc(t('building.' + x.type))} · ${esc(w ? w.name : t('panel.job_free'))}</option>`;
-      }).join('') + `</select></div>`;
+    html += `<div class="row"><span>${esc(t('panel.job'))}</span>${jobSelect(r)}</div>`; // le metier, a changer a la main
   }
   if (html) html = `<button class="close" aria-label="Close">×</button>` + html;
-  if (document.activeElement && document.activeElement.id === 'jobSel' && html.includes('jobSel')) return; // le menu Job est ouvert : on n'y touche pas
+  if (document.activeElement && document.activeElement.classList.contains('jobSel') && html.includes('jobSel')) return; // le menu Job est ouvert : on n'y touche pas
+  panel.classList.toggle('wide', !!sel && sel.kind === 'pop');
   if (panel.innerHTML !== html) panel.innerHTML = html;
   panel.hidden = !html;
 }

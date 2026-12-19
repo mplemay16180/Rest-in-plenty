@@ -14,26 +14,31 @@
 <header id="top">
   <div class="brand"><h1 data-t="game.title"></h1></div>
   <output id="clock"></output>
-  <button id="night" data-t="night.call"></button>
   <div class="group" id="speed">
     <button data-speed="0" data-t="speed.pause"></button>
     <button data-speed="1" data-t="speed.play"></button>
     <button data-speed="3" data-t="speed.fast"></button>
   </div>
-  <div class="group">
-    <button id="save" data-t="menu.save"></button>
-    <button id="load" data-t="menu.load"></button>
-    <button id="new" data-t="menu.new"></button>
-    <button id="editorBtn" data-t="editor.button" title="Map editor (F9)"></button>
-    <button id="sound" aria-pressed="true" title="Music (M)"></button>
+  <button id="night" data-t="night.call"></button>
+  <div class="group" id="menuWrap">
+    <button id="menuBtn" aria-expanded="false" data-t="menu.open"></button>
+    <div id="menuList" hidden>
+      <button id="save" data-t="menu.save"></button>
+      <button id="load" data-t="menu.load"></button>
+      <button id="new" data-t="menu.new"></button>
+      <button id="editorBtn" data-t="editor.button" title="Map editor (F9)"></button>
+      <button id="sound" aria-pressed="true" title="Music (M)"></button>
+    </div>
   </div>
 </header>
 
 <nav id="tools">
+  <div class="quick">
   <button data-tool="select"><kbd>1</kbd><span data-t="tool.select"></span></button>
   <button data-tool="move"><kbd>2</kbd><span data-t="tool.move"></span></button>
   <button id="people"><kbd>5</kbd><span data-t="tool.people"></span></button>
   <button id="registryBtn"><kbd>R</kbd><span data-t="registry.open"></span></button>
+  </div>
   <hr>
   <small data-t="tool.build"></small>
   <div id="buildTabs" role="tablist"><button data-tab="buildings" data-t="build.tab.buildings"></button><button data-tab="terrain" data-t="build.tab.terrain"></button></div>
@@ -51,6 +56,6 @@
 <div id="cutscene" hidden><div class="frames"></div><p class="line"></p><p class="hint"></p></div>
 <div id="report" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="reportTitle"></div></div>
 
-<script type="module" src="src/main.js?v=202612191930"></script>
+<script type="module" src="src/main.js?v=202612191940"></script>
 </body>
 </html>
