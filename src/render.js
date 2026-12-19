@@ -582,11 +582,11 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
 
   // portes : un petit seuil devant chaque batiment
-  for (const b of sim.s.buildings) {
+  for (const b of sim.s.buildings) { // (un petit ovale de terre, pas un rectangle qui ressemble a une ombre decalee)
     const door = sim.doorOf(b);
     if (!door) continue;
-    ctx.fillStyle = 'rgba(30, 22, 15, 0.45)';
-    ctx.fillRect(door[0] * TW + 10, door[1] * TH + 2, TW - 20, 8);
+    ctx.fillStyle = 'rgba(70, 48, 28, 0.3)';
+    ctx.beginPath(); ctx.ellipse((door[0] + 0.5) * TW, door[1] * TH + 6, TW * 0.3, 6, 0, 0, Math.PI * 2); ctx.fill();
   }
 
   // ---- les objets, du fond vers l'avant ----
@@ -759,8 +759,15 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     const sw = (art.width || d.look.width || 1.4 * w) * TW, sh = sw * img.height / img.width;
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.beginPath(); ctx.ellipse(px, py - 3, W * 0.55, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
+      const rx = Math.max(W, sw * 0.62) * 0.78, ry = 40;
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      halo.addColorStop(0, 'rgba(140, 96, 54, 0.95)'); halo.addColorStop(0.55, 'rgba(140, 96, 54, 0.75)'); halo.addColorStop(1, 'rgba(140, 96, 54, 0)');
+      ctx.save(); ctx.translate(px, py + 4); ctx.scale(rx, ry);
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath(); ctx.ellipse(px, py - 3, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
     }
     // le moulin peint a sa roue a droite : s'il est sur la rive droite, on le retourne
     const flip = b.type === 'mill' && b.x > 0 && sim.terrain(b.x - 1, b.y + h - 1) === '~';
