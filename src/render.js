@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191811';
+import { t } from './text.js?v=202612191814';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -157,7 +157,7 @@ const BORDER_TONES = [null, 'hue-rotate(-8deg) saturate(1.05) brightness(0.95)',
 // teintes des obstacles : tel quel, plus chaud, plus froid et sombre, delave et moussu
 const OBSTACLE_TONES = [null, 'sepia(0.3) saturate(1.2) brightness(1.06)', 'hue-rotate(22deg) saturate(0.75) brightness(0.8)', 'saturate(0.45) brightness(0.98) hue-rotate(-14deg)', 'brightness(0.78) saturate(1.1)'];
 // (sa demande, 2026-12-19) les images sont 1,25 fois plus grosses qu'avant sur les memes cases ; la foret 1,1 seulement
-const ART = 1.25, FOREST = 1.1;
+const ART = 1.25, FOREST = 1.1, HOME = 1.15; // (sa demande) les maisons un peu plus encore
 function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
   // (sa demande) comme les arbres : chaque obstacle a sa taille (0,8 a 1,2) et sa teinte, tirees de sa place
@@ -891,7 +891,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   }
   if (img) {
     const [ax, ay] = art.anchor || d.look.anchor || [0.5, 1];
-    const sw = (art.width || d.look.width || 1.4 * w) * TW * ART, sh = sw * img.height / img.width;
+    const sw = (art.width || d.look.width || 1.4 * w) * TW * ART * (b.type === 'hut' ? HOME : 1), sh = sw * img.height / img.width;
     const px = x + W / 2, py = d.walkable ? top + D / 2 : top + D;
     if (!d.walkable && !d.farm) {
       // un halo de terre tassee sous la maison (elle repose sur le sol), puis une ombre de contact
