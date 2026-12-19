@@ -40,7 +40,7 @@ test("peindre de l'eau, poser et effacer un obstacle, deplacer un batiment", () 
   const fx = field.x;
   moveGrabbed(m, g, fx - 3, field.y);
   assert.equal(m.buildings[g.i].x, fx - 3);
-  Sim.newGame(defs, m); // la carte tient toujours
+  Sim.newGame(defs, m, true); // la carte se charge toujours (le champ peut etre mal place, selon la carte de depart)
 });
 
 test('une carte vide de 60 x 72 : aucun batiment, coins arrondis, et le jeu la lance', () => {

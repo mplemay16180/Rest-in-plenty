@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191917';
-import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191917';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191917';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612191919';
+import { drawWorld, buildingBox, residentPoint, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612191919';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612191919';
 const sayLines = name => textList('say.' + name);
-import { createMusic } from './music.js?v=202612191917';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191917';
+import { createMusic } from './music.js?v=202612191919';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612191919';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
