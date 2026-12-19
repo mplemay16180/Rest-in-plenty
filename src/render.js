@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612191633';
+import { t } from './text.js?v=202612191638';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -297,7 +297,10 @@ let shore = null; // { key, masks: { bank, sand, water }, layer }
 
 function shoreMasks(sim) {
   const { width, height } = sim.s;
-  const key = sim.s.terrain.join('');
+  // (sa remarque) la berge sombre ne passe pas sur le sable peint : il se fond avec le sable de la rive
+  const sandTiles = [];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (sim.groundAt(x, y) === 'sand') sandTiles.push(x + y * width);
+  const key = sim.s.terrain.join('') + '|' + sandTiles.join(',');
   if (shore && shore.key === key) return shore;
   const W = Math.ceil((width + 2 * SHORE_PAD) * TW / SHORE_SCALE), H = Math.ceil((height + 2 * SHORE_PAD) * TH / SHORE_SCALE);
   const tw = TW / SHORE_SCALE, th = TH / SHORE_SCALE;
@@ -346,6 +349,14 @@ function shoreMasks(sim) {
       if (high) a *= 1 - Math.max(0, Math.min(1, (v - high) / 0.08 + 0.5));
       a *= Math.min(1, v * 40); // loin de l'eau, rien : le bruit faisait des taches de sable floues en pleine foret (vu par elle)
       p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.round(a * 255);
+    }
+    if (name === 'bank' && sandTiles.length) { // on retire la berge la ou le sol est du sable (bord doux)
+      const st = document.createElement('canvas'); st.width = W; st.height = H;
+      const sg2 = st.getContext('2d', { willReadFrequently: true });
+      sg2.filter = 'blur(6px)'; sg2.fillStyle = '#fff';
+      for (const i of sandTiles) sg2.fillRect((i % width + SHORE_PAD) * tw, (Math.floor(i / width) + SHORE_PAD) * th, tw, th);
+      const sp = sg2.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.round(p[i + 3] * (1 - Math.min(1, sp[i + 3] / 255 * 1.6)));
     }
     g.putImageData(img, 0, 0);
     masks[name] = c;
