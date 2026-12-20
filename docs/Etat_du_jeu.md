@@ -67,7 +67,7 @@
 - Villagers et Register sont dans la barre du haut, à gauche du Menu. Les boutons Select et Move du panneau ont été retirés : on clique pour sélectionner.
 
 ### L'histoire (acte 1 complet)
-- Ouverture, feu, main gravée des Lifted, 4 scènes du matin, traces de nuit (le bilan dit où regarder, un clic y amène).
+- Ouverture, feu, main gravée des Lifted, 3 scènes du matin (le concours de tartes est passé à l'acte 2, pendant l'abondance des barils), traces de nuit (le bilan dit où regarder, un clic y amène).
 - Panne du moulin au jour 20 → **mini-jeu du rêve** → bol de soupe → écran de fin d'acte.
 - **Register** de Mortimer (7 archives d'avant le jour 1, puis les notes des jours).
 - Phrases signatures quand on soulève un personnage. Musique *The Meter Still Turns*.

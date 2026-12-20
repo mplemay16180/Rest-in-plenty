@@ -89,7 +89,7 @@
     {
       "id": "morning_pies",
       "when": {
-        "dawn": 13
+        "sprayed": 3
       },
       "needs": [
         "Juniper",

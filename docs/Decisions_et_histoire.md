@@ -57,6 +57,7 @@
 | Villageois à l'écran | Une icône au-dessus de la tête dit ce qu'ils font ; ils se tournent de temps en temps et sont retournés quand ils marchent vers la gauche. |
 | Images | Le jeu sert des **WebP** (deux fois plus léger). Les PNG restent dans le repo. |
 | Prompts d'avance | Tu veux **tous les prompts d'avance** pour profiter de chaque fenêtre de ChatGPT : prompts 14 à 20 prêts. |
+| Concours de tartes | **Déplacé à l'acte 2**, pendant l'abondance : il arrive quand un champ est arrosé aux barils depuis 3 nuits, juste avant que la rivière se salisse. À l'acte 1, il ne cadrait pas avec la famine. Pas de barils, pas de concours. Codé (`sprayed` dans `data/story.json`). |
 
 ## Le joueur : le dormeur
 

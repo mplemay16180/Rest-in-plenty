@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200247';
+import { findPath } from './path.js?v=202612200256';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -1371,6 +1371,8 @@ export class Sim {
     if (w.dawn != null) return moment === 'dawn' && this.s.day >= w.dawn; // l'aube de ce jour (ou apres)
     if (w.year != null) return moment === 'dawn' && this.season().year >= w.year;
     if (w.lift != null) return moment === 'lift' && extra.name === w.lift;
+    // (sa decision) l'abondance des barils : un champ arrose depuis N nuits
+    if (w.sprayed != null) return moment === 'dawn' && this.s.buildings.some(b => (b.doses || 0) >= w.sprayed);
     return false;
   }
 

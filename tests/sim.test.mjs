@@ -1001,3 +1001,11 @@ test('un enfant qui arrive au bord de la carte vient jouer au village', () => {
   const d = Math.hypot(kid.x - hx, kid.y - hy);
   assert.ok(d <= 10, 'loin du village : ' + d.toFixed(1));
 });
+
+test('le concours de tartes attend l abondance des barils (3 nuits arrosees)', () => {
+  const sim = Sim.newGame(defs, read('data/map.json'));
+  const beat = defs.story.beats.find(b => b.id === 'morning_pies');
+  assert.equal(sim.storyWhen(beat.when, 'dawn'), false);
+  sim.s.buildings.find(b => b.type === 'field').doses = 3;
+  assert.equal(sim.storyWhen(beat.when, 'dawn'), true);
+});
