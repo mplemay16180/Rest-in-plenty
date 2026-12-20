@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200246';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200246';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200246';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200247';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200247';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200247';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200246';
-import { createMusic } from './music.js?v=202612200246';
+import { createDream } from './dream.js?v=202612200247';
+import { createMusic } from './music.js?v=202612200247';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -932,9 +932,11 @@ function panKeys(dt) {
 
 // ---------- panneau d'inspection ----------
 
+const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
 const panel = document.getElementById('panel');
 panel.addEventListener('change', e => {
   if (!e.target.classList.contains('jobSel')) return;
+  if (e.target.dataset.crop) { sim.setCrop(+e.target.dataset.crop, e.target.value); e.target.blur(); renderPanel(); return; }
   let id = +e.target.dataset.for, v = e.target.value;
   if (e.target.dataset.post) { // depuis le batiment : v = le villageois choisi, ou personne
     const post = +e.target.dataset.post, cur = sim.s.residents.find(x => x.work === post);
@@ -974,11 +976,6 @@ panel.addEventListener('click', e => {
   if (e.target.id === 'overtimeBtn' && ui.selected) {
     const b = sim.byId.get(ui.selected.id);
     if (b) sim.setOvertime(b.id, !b.overtime);
-    renderPanel();
-  }
-  if (e.target.id === 'cropBtn' && ui.selected) {
-    const b = sim.byId.get(ui.selected.id);
-    if (b) sim.setCrop(b.id, b.crop === 'herbs' ? 'grain' : 'herbs');
     renderPanel();
   }
   if (e.target.id === 'sprayBtn' && ui.selected) {
@@ -1142,7 +1139,10 @@ function renderPanel() {
       }
     }
     if (d.farm && !b.site) {
-      html += `<button id="cropBtn" class="spray" aria-pressed="${b.crop === 'herbs'}">${esc(t(b.crop === 'herbs' ? 'panel.crop_herbs' : 'panel.crop_grain'))}</button>`;
+      // (sa demande) un menu deroulant, comme la liste Worker
+      const crop = b.crop === 'herbs' ? 'herbs' : 'grain';
+      html += `<label class="postSel"><small>${esc(t('panel.crop'))}</small><select class="jobSel" data-crop="${b.id}" aria-label="${esc(t('panel.crop'))}">` +
+        ['grain', 'herbs'].map(c => `<option value="${c}"${c === crop ? ' selected' : ''}>${esc(cap(t('good.' + c)))}</option>`).join('') + `</select></label>`;
       html += `<p class="muted">${esc(t('panel.crop_help'))}</p>`;
     }
     if (d.care) html += `<p class="muted">${esc(t('panel.care_help', { n: d.care, heal: rules.care.heal }))}</p>`;
