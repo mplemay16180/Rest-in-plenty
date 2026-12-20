@@ -1009,3 +1009,18 @@ test('le concours de tartes attend l abondance des barils (3 nuits arrosees)', (
   sim.s.buildings.find(b => b.type === 'field').doses = 3;
   assert.equal(sim.storyWhen(beat.when, 'dawn'), true);
 });
+
+test('acte 2 en images : plenty suit les barils, la riviere et le sol ; lifted attend les malades apres le reve', () => {
+  const sim = Sim.newGame(defs, read('data/map.json'));
+  const when = id => defs.story.beats.find(b => b.id === id).when;
+  assert.equal(sim.storyWhen(when('plenty_sheen'), 'dawn'), false);
+  sim.s.groundwater = 20;
+  assert.equal(sim.storyWhen(when('plenty_sheen'), 'dawn'), true);
+  const f = sim.s.buildings.find(b => b.type === 'field');
+  f.doses = 2; f.fert = 40;
+  assert.equal(sim.storyWhen(when('plenty_dust'), 'dawn'), true);
+  for (const r of sim.s.residents.slice(0, 3)) r.health = 30;
+  assert.equal(sim.storyWhen(when('lifted_recruit'), 'dawn'), false); // pas avant le reve du moulin
+  sim.s.story.mill_dream = 20;
+  assert.equal(sim.storyWhen(when('lifted_recruit'), 'dawn'), true);
+});

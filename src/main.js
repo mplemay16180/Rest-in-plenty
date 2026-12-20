@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201148';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201148';
-import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201148';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201159';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201159';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201159';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612201148';
-import { createMusic } from './music.js?v=202612201148';
+import { createDream } from './dream.js?v=202612201159';
+import { createMusic } from './music.js?v=202612201159';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -1348,4 +1348,4 @@ setSpeed(1);
 morning = sim.save(); // (retour de jeu) en memoire seulement : ouvrir le jeu n'efface plus la sauvegarde du matin
 renderPanel(); renderSide(); renderTrader();
 requestAnimationFrame(frame);
-window.afterUs = { dream, get sim() { return sim; }, ui, view, music }; // pour les tests dans le navigateur
+window.afterUs = { dream, get sim() { return sim; }, ui, view, music, playCutscene }; // pour les tests dans le navigateur

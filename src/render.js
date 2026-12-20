@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612201148';
+import { t } from './text.js?v=202612201159';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -746,6 +746,15 @@ function drawFrameBack(ctx, sim, view) { // derriere tout : le ciel, haut de 1,5
     ctx.drawImage(img, 0, 0, img.width, 2, x0, skyY - 4000, x1 - x0, 4000);
     tileRow(ctx, view, img, x0, x1, skyY, STRIP * 1.5, skyH);
   });
+  // (son art 14) la nuit, a partir de l'acte 2 : l'etoile qui grossit (la meteorite qui approche), une seule fois
+  const act = sim.s.story.act3 != null ? 3 : sim.s.story.mill_dream != null ? 2 : 0;
+  const star = act && mix[2] > 0.01 && spriteOf(F2 + 'star_act' + act + '.webp');
+  if (star) {
+    const k = STRIP * 1.5 / 2172, size = star.width * k * 1.4;
+    const sx = f.left + (f.right - f.left) * 0.62, sy = skyY + skyH * 0.62;
+    ctx.globalAlpha = mix[2];
+    ctx.drawImage(star, sx - size / 2, sy - size / 2, size, size);
+  }
   ctx.globalAlpha = 1;
 }
 // les bras de riviere qui sortent par le bas de la carte : [debut, fin[ en cases
@@ -1034,11 +1043,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
     const key = WORK_ICON[r.status] === 'job' ? JOB_ICON[r.job] : WORK_ICON[r.status];
     const img = key && spriteOf(`art/icons/${key}.webp`);
     if (!img) continue;
-    const p = residentPoint(r, ui.positions.get(r.id)), s = 20, bob = Math.sin(time / 600 + r.id) * 1.5;
+    const p = residentPoint(r, ui.positions.get(r.id)), s = 22, bob = Math.sin(time / 600 + r.id) * 1.5;
     const cx = p.x, cy = p.y - LOOK_H - 14 + bob;
-    ctx.fillStyle = 'rgba(14, 16, 30, 0.72)';
-    ctx.beginPath(); ctx.arc(cx, cy, s * 0.62, 0, Math.PI * 2); ctx.fill();
+    // (sa demande) comme les icones du transport : sans rond noir, juste une ombre douce pour qu'on la lise
+    ctx.save(); ctx.shadowColor = 'rgba(0, 0, 0, 0.55)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
     ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+    ctx.restore();
   }
   for (const r of sim.s.residents) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
@@ -1106,7 +1116,7 @@ function drawPathTile(ctx, sim, x, y, n) {
 const STONE_LOOK = 'saturate(0.3) brightness(0.95) contrast(1.08)';
 const DERELICT_LOOK = 'grayscale(0.7) sepia(0.35) brightness(0.55) contrast(0.9)';
 // (son art, suite 13) les versions delabrees peintes : <image>_derelict.webp ; les autres gardent le filtre gris
-const DERELICT_ART = new Set(['field', 'foodstore', 'granary', 'hut', 'infirmary', 'well', 'woodcutter', 'hut_crate']);
+const DERELICT_ART = new Set(['field', 'foodstore', 'granary', 'hut', 'infirmary', 'well', 'woodcutter', 'hut_crate', 'hut_billboard', 'hut_car_door', 'hut_thatch']);
 function derelictOf(src) {
   const name = src.split('/').pop().replace(/\.webp$/, '');
   return (DERELICT_ART.has(name) && spriteOf(src.replace(/\.webp$/, '_derelict.webp'))) || filtered(src, DERELICT_LOOK);

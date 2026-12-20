@@ -114,5 +114,10 @@
       "text": "cut.lifted_hand.1",
       "move": "in"
     }
-  ]
+  ],
+  "barrels": [{"img": "art/story/barrels_01.jpg", "text": "cut.barrels.1", "move": "in"}, {"img": "art/story/barrels_02.jpg", "text": "cut.barrels.2", "move": "out"}],
+  "plenty_gold": [{"img": "art/story/plenty_01.jpg", "text": "cut.plenty_gold.1", "move": "in"}, {"img": "art/story/plenty_01.jpg", "text": "cut.plenty_gold.2", "move": "left"}],
+  "plenty_sheen": [{"img": "art/story/plenty_02.jpg", "text": "cut.plenty_sheen.1", "move": "in"}, {"img": "art/story/plenty_02.jpg", "text": "cut.plenty_sheen.2", "move": "out"}],
+  "plenty_dust": [{"img": "art/story/plenty_03.jpg", "text": "cut.plenty_dust.1", "move": "in"}, {"img": "art/story/plenty_03.jpg", "text": "cut.plenty_dust.2", "move": "out"}],
+  "lifted_recruit": [{"img": "art/story/lifted_01.jpg", "text": "cut.lifted_recruit.1", "move": "in"}, {"img": "art/story/lifted_02.jpg", "text": "cut.lifted_recruit.2", "move": "out"}]
 }

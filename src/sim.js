@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612201148';
+import { findPath } from './path.js?v=202612201159';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -1357,24 +1357,32 @@ export class Sim {
       if (doIt.dream && rep) rep.dream = beat.id; // la nuit, le mini-jeu du reve (le moulin est repare au matin)
       if (doIt.fixMill) s.millBroken = false;
       if (doIt.act && rep) rep.act = doIt.act; // l'ecran du nouvel acte, apres la cinematique
-      if (beat.cutscene && rep) rep.cutscene = beat.cutscene; // la cinematique passe avant le bilan
+      if (beat.cutscene && rep) { // la cinematique passe avant le bilan ; une seule par nuit, les autres attendent
+        if (rep.cutscene) (s.cutQueue = s.cutQueue || []).push(beat.cutscene); else rep.cutscene = beat.cutscene;
+      }
       if (beat.margin) {
         s.register.push({ day: s.day, key: beat.margin });
         if (rep && rep.margins) rep.margins.push(beat.margin);
       }
       done.push(beat);
     }
+    if (rep && !rep.cutscene && s.cutQueue && s.cutQueue.length && moment !== 'lift') rep.cutscene = s.cutQueue.shift(); // celle qui attendait
     return done;
   }
 
   storyWhen(w, moment, extra) {
     if (!w) return false;
+    if (w.after != null && this.s.story[w.after] == null) return false; // seulement apres un autre moment
     if (w.night != null) return moment === 'night' && this.s.day >= w.night;
     if (w.dawn != null) return moment === 'dawn' && this.s.day >= w.dawn; // l'aube de ce jour (ou apres)
     if (w.year != null) return moment === 'dawn' && this.season().year >= w.year;
     if (w.lift != null) return moment === 'lift' && extra.name === w.lift;
     // (sa decision) l'abondance des barils : un champ arrose depuis N nuits
     if (w.sprayed != null) return moment === 'dawn' && this.s.buildings.some(b => (b.doses || 0) >= w.sprayed);
+    // (son art 15) la suite plenty : la riviere qui change de couleur, le sol epuise ; et les malades
+    if (w.groundwater != null) return moment === 'dawn' && (this.s.groundwater || 0) >= w.groundwater;
+    if (w.soilBelow != null) return moment === 'dawn' && this.s.buildings.some(b => (b.doses || 0) > 0 && b.fert != null && b.fert < w.soilBelow);
+    if (w.sick != null) return moment === 'dawn' && this.s.residents.filter(r => r.health < this.rules.needs.sickBelow).length >= w.sick;
     return false;
   }
 

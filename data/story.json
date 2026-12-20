@@ -141,7 +141,44 @@
       "when": {
         "year": 2
       },
-      "margin": "story.margin_barrels"
+      "margin": "story.margin_barrels",
+      "cutscene": "barrels"
+    },
+    {
+      "id": "plenty_gold",
+      "when": {
+        "sprayed": 1
+      },
+      "margin": "story.margin_plenty_gold",
+      "cutscene": "plenty_gold"
+    },
+    {
+      "id": "plenty_sheen",
+      "when": {
+        "groundwater": 15
+      },
+      "margin": "story.margin_plenty_sheen",
+      "cutscene": "plenty_sheen"
+    },
+    {
+      "id": "plenty_dust",
+      "when": {
+        "soilBelow": 45
+      },
+      "margin": "story.margin_plenty_dust",
+      "cutscene": "plenty_dust"
+    },
+    {
+      "id": "lifted_recruit",
+      "when": {
+        "sick": 3,
+        "after": "mill_dream"
+      },
+      "needs": [
+        "Agatha"
+      ],
+      "margin": "story.margin_lifted_recruit",
+      "cutscene": "lifted_recruit"
     },
     {
       "id": "agatha_lifted",
