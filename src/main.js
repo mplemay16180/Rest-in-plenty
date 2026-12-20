@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200240';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200240';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200240';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200246';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200246';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200246';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200240';
-import { createMusic } from './music.js?v=202612200240';
+import { createDream } from './dream.js?v=202612200246';
+import { createMusic } from './music.js?v=202612200246';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';

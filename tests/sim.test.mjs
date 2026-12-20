@@ -989,3 +989,15 @@ test('un puits abreuve 8 personnes : les derniers arrives ont soif', () => {
   const rep = sim.endDay();
   assert.equal(rep.thirsty, over);
 });
+
+test('un enfant qui arrive au bord de la carte vient jouer au village', () => {
+  const big = read('data/map.json');
+  const sim = Sim.newGame(defs, big);
+  const spot = sim.nearestWalkable(sim.s.entry);
+  const r = sim.addResident('Pea', 'hauler', null, spot[0], spot[1], 'opossum', true);
+  run(sim, 4000);
+  const kid = sim.s.residents.find(x => x.name === 'Pea');
+  const [hx, hy] = sim.heart();
+  const d = Math.hypot(kid.x - hx, kid.y - hy);
+  assert.ok(d <= 10, 'loin du village : ' + d.toFixed(1));
+});

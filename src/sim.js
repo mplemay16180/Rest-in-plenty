@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200240';
+import { findPath } from './path.js?v=202612200246';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -86,10 +86,16 @@ export class Sim {
 
   // Le vieux cabanon (ou les Lifted graveront leur main) : sur l'herbe libre, ni foret ni chemin,
   // avec une case de marge autour (il ne bouche aucun passage), a 5-14 cases du coeur du village.
+  // Le coeur du village : la mediane des batiments (hors arbres du souvenir).
+  heart() {
+    const bs = this.s.buildings.filter(b => b.type !== 'memorial' && b.type !== 'shed');
+    const mid = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
+    return bs.length ? [mid(bs.map(b => b.x)), mid(bs.map(b => b.y))] : [this.s.width >> 1, this.s.height >> 1];
+  }
+
   placeShed() {
     const s = this.s, [w, h] = this.def({ type: 'shed' }).size;
-    const bs = s.buildings, mid = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
-    const cx = mid(bs.map(b => b.x)), cy = mid(bs.map(b => b.y));
+    const [cx, cy] = this.heart();
     const free = (x, y) => this.inBounds(x, y) && this.terrain(x, y) === '.' && !this.buildingAt(x, y) && !((x + ',' + y) in s.trees) && !s.paths[x + ',' + y];
     const spots = [];
     for (let y = 1; y < s.height - h - 1; y++) for (let x = 1; x < s.width - w - 1; x++) {
@@ -717,6 +723,12 @@ export class Sim {
     if (r.route && r.route.length) return;
     if ((this.s.tick + r.id * 7) % 60 !== 0) return;
     const [x, y] = tileOf(r);
+    // (bogue vu par elle) un enfant arrive au bord de la carte : il vient d'abord jouer au village
+    const [hx, hy] = this.heart();
+    if (Math.hypot(x - hx, y - hy) > 8) {
+      const spot = this.nearestWalkable([hx, hy]);
+      if (spot && this.goTo(r, spot) !== 'blocked') return;
+    }
     const k = this.s.tick + r.id * 13;
     const target = [x + (k % 3) - 1, y + (Math.floor(k / 3) % 3) - 1];
     if (this.inBounds(...target) && this.cost(...target) !== Infinity) this.goTo(r, target);
