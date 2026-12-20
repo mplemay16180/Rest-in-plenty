@@ -12,15 +12,19 @@ Prototype d'un jeu de construction de village (vue 3/4 fixe, sur une grille), po
 
 **Étape 4 : les saisons.** Printemps, été, automne, hiver ; le chauffage au bois ; les voyageurs (un voyageur seul, une famille d'opossums, deux hirondelles) ; les enfants ; le menu de population.
 
+## Où en est le jeu
+
+L'état complet, à jour, est dans [`docs/Etat_du_jeu.md`](docs/Etat_du_jeu.md), et les décisions dans [`docs/Decisions_et_histoire.md`](docs/Decisions_et_histoire.md) (mêmes fichiers que `01_Doc` sur le PC de Marie-Pier). Les sections plus bas racontent les étapes dans l'ordre où elles ont été faites ; certaines règles ont changé depuis (prix, eau, éditeur retiré).
+
 ## Jouer
 
-- **1 Select** : cliquer un bâtiment ou un résident pour voir ce qu'il fait et pourquoi il attend.
-- **2 Move** : cliquer un bâtiment, puis l'endroit où le poser. Clic droit ou Échap pour annuler.
-- **3 Path / 4 Erase path** : glisser pour tracer ou effacer un chemin. On y marche deux fois plus vite.
-- **Prendre un villageois** (outil Select) : le glisser avec la souris. Il crie un peu. Le déposer sur le champ ou le moulin lui donne ce poste (l'ancien travailleur redevient porteur), sur le grenier ou le magasin il devient porteur, ailleurs on le pose simplement. S'il portait du grain, il le garde et finit sa livraison.
-- **Build** : poser un bâtiment. Maj pour en poser plusieurs.
+- **Écran titre** : Continue (s'il y a une sauvegarde) ou New game.
+- **Cliquer** un bâtiment ou un résident pour voir ce qu'il fait et pourquoi il attend. Dans la fiche d'un bâtiment : Worker (qui y travaille), Move, Demolish, Repair, Upgrade.
+- **Prendre un villageois** : le glisser avec la souris. Il crie un peu. Le déposer sur un poste lui donne ce travail.
+- **Build** : onglets Buildings, Terrain (chemins, pont, sols à peindre) et Decor (avec Remove decor). Clic sur le bouton, ou glisser le bouton sur la carte.
+- **Villagers** (5) et **Register** (R) en haut à droite, à côté du Menu (Save, Load, New, son).
+- Vitesses Pause, Play, Fast (1 h par seconde ; 2ᵉ clic = bilan de la nuit).
 - Caméra : clic droit glissé ou WASD, molette pour zoomer, Espace pour la pause.
-- **Save / Load** : une sauvegarde dans le navigateur.
 
 ### Étape 2 : survivre
 
@@ -162,13 +166,7 @@ Pour jouer en local, il faut un petit serveur (les modules ne marchent pas en do
 - **Traces de la nuit** : chaque matin à partir du jour 2, une petite chose (`art/traces/`) près d'un endroit qui a du sens (fleurs aux arbres du souvenir, camion de Pip, couverture d'un malade, bois l'automne…). Un clic dessus dit ce que c'est ; elle s'efface le lendemain.
 - Le panneau du moulin (mini-jeu de rêve) est gardé pour plus tard, dans `/mnt/project-files/after-us-art/suite4/mill/`.
 
-## L'editeur de carte (cache : F9)
+## L'editeur de carte (retire)
 
-- F9 ouvre l'editeur : le temps s'arrete, on peint l'eau, la terre ferme, les sols et les epinettes (pinceau rond, tailles 1 a 5, touches [ et ]).
-- On pose les arbres de decor et les obstacles peints, on deplace les batiments et les objets (Move), on efface (Erase), Ctrl+Z annule.
-- Le jeu reconstruit la carte a chaque changement (Sim.newGame) : ce qu'on voit est la vraie carte de depart. Un coup qui casse la carte (porte noyee, pont a sec) est annule.
-- Le brouillon reste dans le navigateur. Export telecharge map.json : le mettre dans data/ pour en faire la carte du jeu.
-- Dans map.json, l'editeur ecrit le sol et les arbres case par case : groundRows (f sous-bois, g herbe, d terre) et treeRows (T = epinette).
-- Carte vide (taille au choix, 60 x 72 par defaut) : les batiments restent ; ceux qui ne tiennent plus (moulin, pont, puits sans eau) sont en rouge et listes, a deplacer avant de jouer.
-- Palette Buildings (poser), morceaux de bordure (map.borders, [sorte, centre x, pied y] en cases), cadre automatique on/off (map.autoBorder), pinceau No building (case '#').
+- Retire de la version des joueurs le 19 decembre (commit 2d50985) : il reste dans l'historique de git avant ce commit.
 - Avant chaque commit : python3 tools/stamp.py (numero de version sur les modules, contre le cache du navigateur).
