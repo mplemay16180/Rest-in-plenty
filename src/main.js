@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200127';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200127';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200127';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200134';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200134';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200134';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200127';
-import { createMusic } from './music.js?v=202612200127';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200127';
+import { createDream } from './dream.js?v=202612200134';
+import { createMusic } from './music.js?v=202612200134';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200134';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -101,7 +101,7 @@ for (const type of Object.keys(buildings)) {
 }
 // les outils de terrain vont dans l'onglet Terrain, avec un morceau de sol comme image
 // puis les sols a peindre (gratuits et tout de suite), sur les touches 8, 9, 0
-const TERRAIN_TOOLS = [['path', '3', 'art/ground/dirt.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'], ['dig', '6', 'art/ground/water.jpg', ''], ['fill', '7', 'art/ground/grass.jpg', ''],
+const TERRAIN_TOOLS = [['path', '3', 'art/ground/dirt.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'],
   ['forest', '8', 'art/ground/forest.jpg', ''], ['grass', '9', 'art/ground/grass.jpg', ''], ['dirt', '0', 'art/ground/dirt.jpg', ''],
   ['meadow', '', 'art/ground/meadow.jpg', ''], ['ochre', '', 'art/ground/ochre.jpg', ''], ['sand', '', 'art/ground/sand.jpg', ''], ['asphalt', '', 'art/ground/asphalt.jpg', '']];
 for (const [tool, key, ground, mark] of TERRAIN_TOOLS.slice().reverse()) {
@@ -884,8 +884,6 @@ addEventListener('keydown', e => {
   if (e.key === '1') setTool('select');
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
-  if (e.key === '6') setTool('dig');
-  if (e.key === '7') setTool('fill');
   if (e.key === '8') setTool('forest');
   if (e.key === '9') setTool('grass');
   if (e.key === '0') setTool('dirt');
