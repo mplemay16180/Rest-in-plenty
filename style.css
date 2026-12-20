@@ -149,6 +149,9 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #title p { color: var(--sea); font: 20px 'Share Tech', sans-serif; margin: 6px 0 22px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
 #title button { font: 22px 'Share Tech', sans-serif; padding: 12px 34px; color: #1a1208; background: var(--rust); border: 0; border-radius: 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
 #title button:hover { filter: brightness(1.1); }
+#title .choices { display: flex; gap: 16px; justify-content: center; }
+#title .choices [hidden] { display: none; }
+#title #titleContinue + #titleBegin { background: #34365c; color: #f4e8ce; }
 #panel select { grid-column: 2 / 4; background: #0c0d16; color: #ecdfc6; border: 1px solid #3e4172; border-radius: 4px; padding: 5px 6px; font: inherit; cursor: pointer; }
 
 /* ---- theme sombre et chaud (2026-12-19) : des plaques de tole rouillee, rivets aux coins ---- */

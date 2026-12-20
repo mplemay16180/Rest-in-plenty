@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200200';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200200';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200200';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200204';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200204';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200204';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200200';
-import { createMusic } from './music.js?v=202612200200';
+import { createDream } from './dream.js?v=202612200204';
+import { createMusic } from './music.js?v=202612200204';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -176,7 +176,12 @@ document.getElementById('speed').addEventListener('click', e => {
 document.getElementById('save').onclick = () => {
   try { localStorage.setItem(SAVE_KEY, sim.save()); toast(t('menu.saved')); } catch { toast(t('menu.no_storage')); }
 };
-document.getElementById('load').onclick = () => {
+document.getElementById('load').onclick = () => loadSaved();
+// la partie sauvegardee (sinon la sauvegarde du matin) ; false s'il n'y en a pas
+function savedGame() {
+  try { const d = localStorage.getItem(SAVE_KEY); if (d) return { data: d, key: 'menu.loaded' }; const m = localStorage.getItem(MORNING_KEY); return m ? { data: m, key: 'menu.loaded_morning' } : null; } catch { return null; }
+}
+function loadSaved() {
   let data = null;
   let key = 'menu.loaded';
   try { data = localStorage.getItem(SAVE_KEY); if (!data) { data = localStorage.getItem(MORNING_KEY); key = 'menu.loaded_morning'; } } catch { return toast(t('menu.no_storage')); }
@@ -184,7 +189,8 @@ document.getElementById('load').onclick = () => {
   try { sim = Sim.load(defs, data); } catch (err) { console.error(err); return toast(t('menu.load_failed')); }
   reportBox.hidden = true; reportShown = false;
   resetView(); toast(t(key, { day: sim.s.day }));
-};
+  return true;
+}
 // Nouvelle partie : un deuxieme clic dans les 3 secondes confirme (pas de fenetre confirm)
 let newArmed = 0;
 document.getElementById('new').onclick = () => {
@@ -1186,6 +1192,13 @@ goalEl.onclick = () => {
 
 // l'ecran titre (son panorama) : le temps attend qu'on commence
 let titleUp = true;
+// (sa demande) l'ecran titre demande tout de suite : continuer la partie sauvegardee, ou en commencer une nouvelle
+const titleContinue = document.getElementById('titleContinue');
+titleContinue.hidden = !savedGame();
+titleContinue.onclick = () => {
+  titleUp = false; document.getElementById('title').hidden = true;
+  if (!loadSaved() && !sim.s.story.act1) { sim.s.story.act1 = 1; startStory(); } // illisible : une nouvelle partie
+};
 document.getElementById('titleBegin').onclick = () => {
   titleUp = false; document.getElementById('title').hidden = true;
   if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; startStory(); } // une nouvelle partie
