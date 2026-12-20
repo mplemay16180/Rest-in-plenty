@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200023';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200023';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200023';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200031';
+import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200031';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200031';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200023';
-import { createMusic } from './music.js?v=202612200023';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200023';
+import { createDream } from './dream.js?v=202612200031';
+import { createMusic } from './music.js?v=202612200031';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200031';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';

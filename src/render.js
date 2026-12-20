@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200023';
+import { t } from './text.js?v=202612200031';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -696,31 +696,130 @@ function drawVoid(ctx, sim) {
   ctx.drawImage(c, -pad * TW, -pad * TH, (width + 2 * pad) * TW, (height + 2 * pad) * TH);
 }
 
-// (ses paysages, 2026-12-19, en attendant la version a l'echelle du jeu : prompt 9) le cadre de la vallee :
-// les montagnes au nord, les forets sur les cotes, le lac au sud. Tailles en px du monde, d'apres la largeur de la carte.
+// (son art, suite 12) le paysage autour de la carte, a l'echelle du jeu (1 px d'image = 1 px du monde) :
+// le ciel selon l'heure et les collines au nord, le mur de foret sur les cotes, le lac au sud, les coins.
+const F2 = 'art/frame2/', STRIP = 2172, BAND = 724;
 function frameBox(sim) {
   const MW = sim.s.width * TW, MH = sim.s.height * TH;
-  const northH = MW * 724 / 2172, southH = MW * 793 / 1983, over = southH * 0.31; // le lac mord sur le bas de la carte
-  return { MW, MH, northH, southH, over, top: -northH + 2 * TH, bottom: MH - over + southH, sideW: MW * 0.2, sideIn: MW * 0.07 };
+  const inN = 90, inS = 200, inSide = 330; // cotes : le fondu de la foret (55-92 % de la bande) tombe tout entier sur la carte // le lac : sa berge (y 135-230 de l'image) cache le bas de la carte // ce qui mord sur la carte (bords irreguliers transparents)
+  const northY = inN - BAND, southY = MH - inS;
+  return { MW, MH, inSide, northY, southY, left: inSide - BAND, right: MW - inSide + BAND };
 }
 const seen = (view, x, y, w, h) => x < view.camX + view.cssW / view.zoom && x + w > view.camX && y < view.camY + view.cssH / view.zoom && y + h > view.camY;
-function drawFrameBack(ctx, sim, view) { // derriere la carte : les montagnes
-  const f = frameBox(sim), img = spriteOf('art/frame/north.jpg');
+// une bande qui se repete a l'horizontale, seulement les morceaux visibles
+function tileRow(ctx, view, img, x0, x1, y, w, h) {
   if (!img) return;
-  if (seen(view, 0, f.top, f.MW, f.northH)) ctx.drawImage(img, 0, f.top, f.MW, f.northH);
-  // derriere les forets des cotes : la meme image en miroir, pour que le ciel continue sans couture
-  for (const x of [0, 2 * f.MW]) {
-    if (!seen(view, x - f.MW, f.top, f.MW, f.northH)) continue;
-    ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, f.top, f.MW, f.northH); ctx.restore();
+  const vx0 = Math.max(x0, view.camX), vx1 = Math.min(x1, view.camX + view.cssW / view.zoom);
+  if (vx1 <= vx0 || !seen(view, vx0, y, vx1 - vx0, h)) return;
+  for (let x = x0 + Math.floor((vx0 - x0) / w) * w; x < vx1; x += w) {
+    const cw = Math.min(w, x1 - x); // le dernier morceau est coupe net au bout
+    ctx.drawImage(img, 0, 0, img.width * cw / w, img.height, x, y, cw, h);
   }
 }
-function drawFrameFront(ctx, sim, view) { // par-dessus les bords de la carte : le lac, puis les deux forets
-  const f = frameBox(sim);
-  const south = spriteOf('art/frame/south.png'), west = spriteOf('art/frame/west.png'), east = spriteOf('art/frame/east.png');
-  if (south && seen(view, 0, f.MH - f.over, f.MW, f.southH)) ctx.drawImage(south, 0, f.MH - f.over, f.MW, f.southH);
-  const h = f.bottom - f.top;
-  if (west && seen(view, -f.sideW, f.top, f.sideW + f.sideIn, h)) ctx.drawImage(west, -f.sideW, f.top, f.sideW + f.sideIn, h);
-  if (east && seen(view, f.MW - f.sideIn, f.top, f.sideW + f.sideIn, h)) ctx.drawImage(east, f.MW - f.sideIn, f.top, f.sideW + f.sideIn, h);
+// le ciel : jour, puis crepuscule (16 h - 18 h), puis nuit (18 h 30 - 19 h 30) ; nuit au bilan
+function skyMix(sim) {
+  if (sim.s.report || sim.s.over) return [0, 0, 1];
+  const c = sim.clock(), h = c.hour + c.minute / 60, k = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+  const dusk = k(16, 18), night = k(18.5, 19.5);
+  return [1 - dusk, dusk * (1 - night), night];
+}
+function drawFrameBack(ctx, sim, view) { // derriere tout : le ciel, haut de 1,5 bande, pose derriere les collines
+  const f = frameBox(sim), skyH = BAND * 1.5, skyY = f.northY + BAND * 0.42 - skyH;
+  if (!seen(view, view.camX, skyY - 4000, 1, f.northY + BAND - skyY + 4000)) return;
+  const x0 = Math.min(f.left, view.camX) - STRIP * 1.5, x1 = Math.max(f.right, view.camX + view.cssW / view.zoom) + STRIP * 1.5;
+  const mix = skyMix(sim);
+  ['sky_day', 'sky_dusk', 'sky_night'].forEach((n, i) => {
+    if (mix[i] <= 0.001) return;
+    const img = spriteOf(F2 + n + '.jpg');
+    if (!img) return;
+    ctx.globalAlpha = i === 0 ? 1 : mix[i] / Math.max(0.001, mix.slice(0, i + 1).reduce((a, b) => a + b, 0)); // fondu par-dessus
+    // au-dessus du ciel peint : la couleur de son bord du haut, si la camera monte plus haut
+    ctx.drawImage(img, 0, 0, img.width, 2, x0, skyY - 4000, x1 - x0, 4000);
+    tileRow(ctx, view, img, x0, x1, skyY, STRIP * 1.5, skyH);
+  });
+  ctx.globalAlpha = 1;
+}
+// les bras de riviere qui sortent par le bas de la carte : [debut, fin[ en cases
+function riverExits(sim) {
+  const out = [], y = sim.s.height - 1; let run = null;
+  for (let x = 0; x <= sim.s.width; x++) {
+    const wet = x < sim.s.width && sim.terrain(x, y) === '~';
+    if (wet && run === null) run = x;
+    if (!wet && run !== null) { out.push([run, x]); run = null; }
+  }
+  return out;
+}
+function longestShore(sim) { // le plus long bout de rive sans eau ni vide : la place du ponton
+  const y = sim.s.height - 1; let best = null, land = null;
+  for (let x = 0; x <= sim.s.width; x++) {
+    const dry = x < sim.s.width && !'~V'.includes(sim.terrain(x, y));
+    if (dry && land === null) land = x;
+    if (!dry && land !== null) { if (!best || x - land > best[1] - best[0]) best = [land, x]; land = null; }
+  }
+  return best;
+}
+// la bande du lac, posee une fois dans une image : a chaque sortie de riviere, l'eau du lac remonte dans la berge
+let lakeCache = null;
+function lakeStrip(sim, f, img) {
+  if (!img) return null;
+  const exits = riverExits(sim), key = `${f.left},${f.right},${JSON.stringify(exits)}`;
+  if (lakeCache && lakeCache.key === key) return lakeCache.c;
+  const W = Math.ceil(f.right - f.left), c = document.createElement('canvas');
+  c.width = W; c.height = BAND;
+  const g = c.getContext('2d');
+  for (let x = 0; x < W; x += STRIP) g.drawImage(img, x, 0, STRIP, BAND);
+  for (const [a, b] of exits) {
+    const cx = (a + b) / 2 * TW - f.left, w = (b - a + 2) * TW, x0 = Math.round(cx - w / 2);
+    const t = document.createElement('canvas'); t.width = w; t.height = 140;
+    const tg = t.getContext('2d');
+    tg.drawImage(c, x0, 290, w, 140, 0, 0, w, 140); // de l'eau du lac, prise plus bas au meme endroit
+    tg.globalCompositeOperation = 'destination-in';
+    const v = tg.createLinearGradient(0, 0, 0, 140); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.55, 'rgba(0,0,0,1)');
+    tg.fillStyle = v; tg.fillRect(0, 0, w, 140);
+    const h = tg.createLinearGradient(0, 0, w, 0);
+    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.25, 'rgba(0,0,0,1)'); h.addColorStop(0.75, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+    tg.fillStyle = h; tg.fillRect(0, 0, w, 140);
+    g.drawImage(t, x0, 110);
+  }
+  lakeCache = { key, c };
+  return c;
+}
+function drawFrameFront(ctx, sim, view) { // par-dessus les bords de la carte
+  const f = frameBox(sim), sp = n => spriteOf(F2 + n + '.webp');
+  // les collines du nord, d'un coin a l'autre (les coins les recouvrent)
+  tileRow(ctx, view, sp('frame_north'), f.left - BAND * 1.4, f.right + BAND * 1.4, f.northY, STRIP, BAND);
+  // le lac au sud (berge ouverte la ou la riviere sort), l'embouchure, et un vieux ponton
+  const lake = lakeStrip(sim, f, sp('frame_south'));
+  if (lake && seen(view, f.left, f.southY, f.right - f.left, BAND)) ctx.drawImage(lake, f.left, f.southY);
+  const mouth = sp('river_mouth'), dock = sp('dock');
+  for (const [a, b] of riverExits(sim)) {
+    const w = Math.max(3, b - a) * TW * 1.5, h = w * 320 / 480, cx = (a + b) / 2 * TW;
+    if (mouth && seen(view, cx - w / 2, f.MH - h * 0.45, w, h)) ctx.drawImage(mouth, cx - w / 2, f.MH - h * 0.45, w, h);
+  }
+  const land = longestShore(sim);
+  if (dock && land) {
+    const w = 128 * 0.9, h = 192 * 0.9, cx = (land[0] + land[1]) / 2 * TW;
+    if (seen(view, cx - w / 2, f.MH - 40, w, h)) ctx.drawImage(dock, cx - w / 2, f.MH - 40, w, h);
+  }
+  // le mur de foret : a l'ouest les deux bandes en alternance, a l'est les memes en miroir
+  const y0 = f.northY + BAND * 0.6, y1 = f.southY + BAND * 0.4; // les coins, fondus, recouvrent les bouts
+  for (const east of [false, true]) {
+    const x = east ? f.MW - f.inSide + BAND : f.inSide - BAND; // bord exterieur
+    if (!seen(view, Math.min(x, x + (east ? -BAND : BAND)), y0, BAND, y1 - y0)) continue;
+    ctx.save();
+    if (east) { ctx.translate(f.MW, 0); ctx.scale(-1, 1); } // miroir autour du milieu de la carte
+    // deux rangees : une plus loin (si la camera s'eloigne), puis celle qui touche la carte
+    for (const [dx, k] of [[-BAND * 1.4, 0], [-BAND * 0.7, 1], [0, 0]])
+      for (let y = y0, i = k; y < y1; y += STRIP, i++) {
+        const img = sp(i % 2 ? 'frame_west_2' : 'frame_west_1'), ch = Math.min(STRIP, y1 - y);
+        if (img) ctx.drawImage(img, 0, 0, img.width, img.height * ch / STRIP, f.inSide - BAND + dx, y, BAND, ch);
+      }
+    // les coins
+    const nw = sp('corner_north_west'), sw = sp('corner_south_west');
+    if (nw) ctx.drawImage(nw, f.inSide - BAND, f.northY, BAND, BAND);
+    if (sw) ctx.drawImage(sw, f.inSide - BAND, f.southY, BAND, BAND);
+    ctx.restore();
+  }
 }
 
 export function drawWorld(ctx, sim, view, ui, time) {
