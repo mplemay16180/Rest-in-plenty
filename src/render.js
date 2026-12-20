@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200154';
+import { t } from './text.js?v=202612200200';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -36,6 +36,9 @@ function hides(b, box, p) {
 }
 // ceux qui dorment ou sont alites ne bougent pas : un batiment devant eux ne devient pas transparent pour eux
 const RESTING = new Set(['res.asleep', 'res.bedridden', 'res.dozing']);
+// l'icone au-dessus de la tete : 'job' = celle de son metier
+const WORK_ICON = { 'res.working': 'job', 'res.building': 'woodcutter', 'res.playing': 'child' };
+const JOB_ICON = { farmer: 'farmer', miller: 'miller', woodcutter: 'woodcutter', healer: 'herbs', quarrier: 'quarrier', digger: 'digger' };
 const PROBLEM = new Set(['status.dozing', 'status.no_worker', 'status.waiting_input', 'status.output_full', 'status.storage_full', 'status.no_trees']);
 
 // Les images des batiments : chargees une fois ; tant qu'une image n'est pas prete, on dessine la boite.
@@ -1023,6 +1026,18 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
     ctx.globalAlpha = 1;
   }
+  // (sa demande) au-dessus de la tete : l'icone de ce qu'il fait (son metier au poste, le chantier du soir, le jeu)
+  for (const r of sim.s.residents) {
+    if (r.held || r.carry) continue;
+    const key = WORK_ICON[r.status] === 'job' ? JOB_ICON[r.job] : WORK_ICON[r.status];
+    const img = key && spriteOf(`art/icons/${key}.webp`);
+    if (!img) continue;
+    const p = residentPoint(r, ui.positions.get(r.id)), s = 20, bob = Math.sin(time / 600 + r.id) * 1.5;
+    const cx = p.x, cy = p.y - LOOK_H - 14 + bob;
+    ctx.fillStyle = 'rgba(14, 16, 30, 0.72)';
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+  }
   for (const r of sim.s.residents) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
     const p = residentPoint(r, ui.positions.get(r.id));
@@ -1508,7 +1523,9 @@ function drawAdult(ctx, sim, r, p, ui, time) {
     // (sa remarque) les images regardent vers la droite : vers la gauche, on les retourne, sinon il marche a reculons.
     // En montant ou en descendant tout droit, il garde le dernier sens.
     if (moving) { const dx = r.route[0][0] - r.x; if (Math.abs(dx) > 0.05) facing.set(r.id, dx < 0); }
-    const left = mu && mu.faceX != null ? mu.faceX < x : !!facing.get(r.id);
+    // (sa demande) immobile et eveille : il se retourne de temps en temps (toutes les 5 a 7 s, pas tous en meme temps)
+    const turn = !moving && !RESTING.has(r.status) && Math.floor(time / 1000 / (5 + r.id % 3) + r.id * 0.37) % 2 === 1;
+    const left = mu && mu.faceX != null ? mu.faceX < x : !!facing.get(r.id) !== turn;
     if (left) { // vers la gauche (ou vers la maison de Muchu)
       ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); drawPainted(ctx, sim, r, x, y, pose); ctx.restore();
     } else drawPainted(ctx, sim, r, x, y, pose);
