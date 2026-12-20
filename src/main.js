@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200212';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200212';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200212';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200223';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200223';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200223';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200212';
-import { createMusic } from './music.js?v=202612200212';
+import { createDream } from './dream.js?v=202612200223';
+import { createMusic } from './music.js?v=202612200223';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -317,6 +317,7 @@ function showReport() {
     const tr = r.trace && (sim.s.traces || [])[0];
     if (tr) lines.push(['trace', tr.place ? t('night.trace_near', { place: t(tr.place.key, tr.place) }) : t('night.trace')]);
     if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
+    if (r.thirsty) lines.push(['bad', t('night.thirsty', { n: r.thirsty })]);
     if (r.water == null) lines.push(['bad', t('night.no_well')]);
     else if (r.water > rules.needs.dirtyFrom) lines.push(['bad', t('night.water_dirty', { n: r.water })]);
     else lines.push(['', t('night.water_clean')]);
@@ -440,6 +441,13 @@ function renderSide() {
   const B = k.beds;
   const burnt = sim.s.buildings.filter(b => b.hold && b.burnt).length; // maisons brulees qui attendent ton ordre
   html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;
+  // (sa demande) l'eau, le souper de ce soir, les malades : d'un coup d'oeil
+  const pop = sim.s.residents.length, cap = sim.waterCap();
+  html += `<button class="line ${pop > cap ? 'low' : ''}" data-kpi="water">${icon('water')}<span>${esc(t('kpi.water', { n: pop, cap }))}</span></button>`;
+  const flour = sim.stock(rules.needs.food);
+  html += `<button class="line ${flour < pop ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t(flour < pop ? 'kpi.supper_short' : 'kpi.supper_ok', { n: Math.min(flour, pop), pop }))}</span></button>`;
+  const sick = sim.s.residents.filter(r => r.health < rules.needs.sickBelow).length;
+  html += `<button class="line ${sick ? 'low' : ''}" data-kpi="people">${icon('sick')}<span>${esc(t('kpi.sick', { n: sick }))}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
@@ -493,6 +501,14 @@ function renderKpi(id) {
   const k = sim.kpis();
   const li = (b, extra = '') => `<li><button class="link" data-bid="${b.id}">${esc(t('building.' + b.type))}</button> · ${esc(t(b.status, b.vars))}${extra}</li>`;
   let html = '';
+  if (id === 'water') { // (sa demande) l'eau : combien les puits abreuvent, et ou ils sont
+    const wells = sim.s.buildings.filter(b => sim.def(b).well);
+    html += `<h2>${esc(t('kpi.water_title'))}</h2>`;
+    html += `<p>${esc(t('kpi.water_line', { pop: sim.s.residents.length, cap: sim.waterCap(), n: rules.needs.wellServes }))}</p>`;
+    if (wells.length) html += `<ul>${wells.map(b => `<li><button class="link" data-bid="${b.id}">${esc(t('building.well'))}</button> · ${esc(t(b.site ? 'kpi.water_site' : 'kpi.water_serves', { n: sim.wellServes(b) }))}</li>`).join('')}</ul>`;
+    html += `<p class="muted">${esc(t('kpi.water_help', { n: rules.needs.thirst }))}</p>`;
+    return html;
+  }
   if (id === 'flour') {
     const f = k.flour, n = sim.s.residents.length;
     html += `<h2>${esc(t('kpi.flour_title'))}</h2>`;
@@ -1130,13 +1146,20 @@ function renderPanel() {
       }
     }
     if (d.well) {
+      html += `<p>${esc(t('panel.well_serves', { n: sim.wellServes(b), pop: sim.s.residents.length, cap: sim.waterCap() }))}</p>`;
+      if (b.tier === 2) html += `<p class="muted">${esc(t('panel.upgraded'))}</p>`;
+      else if (!b.site && sim.tier() >= 2) { // (palier 2) le puits de pierre abreuve plus de monde
+        const cost = Object.entries(rules.tier2.upgrade).map(([g, n]) => `${n} ${t('good.' + g)}`).join(', ');
+        html += `<button id="upgradeBtn" class="spray">${esc(t('panel.upgrade_well', { cost, n: rules.needs.wellServesStone }))}</button>`;
+      }
       const w = Math.round(sim.waterOf(b));
       html += `<p class="${w > rules.needs.dirtyFrom ? 'warn' : ''}">${esc(w > rules.needs.dirtyFrom ? t('panel.water', { n: w }) : t('panel.water_clean'))}</p>`;
     }
+    if (b.type === 'shed') html += `<p class="muted">${esc(t('lifted_hand' in sim.s.story ? 'panel.shed_hand' : 'panel.shed'))}</p>`; // (sa demande) le vieux cabanon
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (d.worker && !b.site) html += postSelect(b, workers[0]); // (sa demande) choisir le travailleur depuis le batiment
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
-    if (!b.owner && b.type !== 'memorial') html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`; // une maison de personnage et un arbre du souvenir ne bougent pas
+    if (!b.owner && b.type !== 'memorial' && b.type !== 'shed') html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`; // une maison de personnage et un arbre du souvenir ne bougent pas
     // (sa demande) demolir, avec un 2e clic pour confirmer
     if (!sim.canDemolish(b)) {
       const sure = ui.demolish === b.id;

@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200212';
+import { findPath } from './path.js?v=202612200223';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -80,7 +80,28 @@ export class Sim {
       const x = Math.min(r.x, map.width - 1), y = Math.min(r.y, map.height - 1);
       sim.addResident(r.name, r.job, r.work != null ? ids[r.work] ?? null : null, x, y, 'villager', !!r.child);
     }
+    if (map.shed === 'random') sim.placeShed(); // (sa demande) le vieux cabanon, a une place differente a chaque partie
     return sim;
+  }
+
+  // Le vieux cabanon (ou les Lifted graveront leur main) : sur l'herbe libre, ni foret ni chemin,
+  // avec une case de marge autour (il ne bouche aucun passage), a 5-14 cases du coeur du village.
+  placeShed() {
+    const s = this.s, [w, h] = this.def({ type: 'shed' }).size;
+    const bs = s.buildings, mid = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
+    const cx = mid(bs.map(b => b.x)), cy = mid(bs.map(b => b.y));
+    const free = (x, y) => this.inBounds(x, y) && this.terrain(x, y) === '.' && !this.buildingAt(x, y) && !((x + ',' + y) in s.trees) && !s.paths[x + ',' + y];
+    const spots = [];
+    for (let y = 1; y < s.height - h - 1; y++) for (let x = 1; x < s.width - w - 1; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < 5 || d > 14 || !this.canPlace('shed', x, y).ok) continue;
+      let ok = true;
+      for (let yy = y - 1; ok && yy <= y + h; yy++) for (let xx = x - 1; ok && xx <= x + w; xx++) ok = free(xx, yy);
+      if (ok) spots.push([x, y]);
+    }
+    if (!spots.length) return null;
+    const [x, y] = spots[Math.floor(Math.random() * spots.length)];
+    return this.place('shed', x, y);
   }
 
   addResident(name, job, work, x, y, kind = 'villager', child = false) {
@@ -390,7 +411,7 @@ export class Sim {
   move(id, x, y) {
     const b = this.byId.get(id);
     if (!b) return { ok: false, reason: 'place.unknown' };
-    if (b.owner || b.type === 'memorial') return { ok: false, reason: 'place.home_fixed' }; // une maison de personnage ne bouge pas
+    if (b.owner || b.type === 'memorial' || b.type === 'shed') return { ok: false, reason: 'place.home_fixed' }; // une maison de personnage ne bouge pas
     const check = this.canPlace(b.type, x, y, id);
     if (!check.ok) return check;
     this.dropTasks(b);
@@ -761,6 +782,7 @@ export class Sim {
     if (b.owner) return 'demolish.home';
     if (b.type === 'memorial') return 'demolish.memorial';
     if (b.type === 'mill') return 'demolish.mill';
+    if (b.type === 'shed') return 'demolish.shed'; // l'histoire en a besoin
     if (this.def(b).earthwork) return 'demolish.earthwork';
     return null;
   }
@@ -1096,6 +1118,8 @@ export class Sim {
     const water = wells.length ? Math.min(...wells.map(w => this.waterOf(w))) : null;
     rep.water = water == null ? null : Math.round(water);
     const N = R.needs;
+    let cups = this.waterCap(); // (sa demande) un puits ne sert qu'un certain nombre de gens : les derniers arrives ont soif
+    rep.thirsty = 0;
     const winter = this.isWinter(), sea = this.season();
     // le chauffage : en hiver, chaque hutte brule du bois ; sans bois, on y a froid
     const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id);
@@ -1140,16 +1164,18 @@ export class Sim {
       if (!inside) rep.outside.push(r.name);
       if (cold) rep.heat.cold++;
       let delta = 0;
+      const drank = water != null && cups-- > 0;
+      if (water != null && !drank) rep.thirsty++;
       if (ate) rep.ate++; else { rep.hungry++; delta -= N.hunger; }
-      if (water == null) delta -= N.thirst;
+      if (!drank) delta -= N.thirst;
       else if (dirty) delta -= Math.round(water * N.dirtyFactor);
       if (!inside) delta -= winter ? R.winter.outside : R.sleep.outside;
       if (cold) delta -= R.winter.cold;
       delta -= grief;
       if (ward) delta += R.care.heal;
-      else if (ate && water != null && !dirty && inside && !cold) delta += N.recover;
+      else if (ate && drank && !dirty && inside && !cold) delta += N.recover;
       r.health = Math.round(Math.max(0, Math.min(N.healthMax, r.health + delta)));
-      const cause = !ate ? 'hunger' : water == null ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : grief ? 'grief' : 'tired';
+      const cause = !ate ? 'hunger' : !drank ? 'thirst' : dirty ? 'water' : !inside ? 'cold' : grief ? 'grief' : 'tired';
       if (r.health <= 0 && this.isCast(r)) { r.health = 1; r.bedridden = true; rep.collapsed.push(r.name); } // un personnage principal ne meurt pas : il s'alite
       else if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
       else if (r.health < N.sickBelow) rep.sick++;
@@ -1344,9 +1370,13 @@ export class Sim {
   }
 
   // Ameliorer une hutte sur place : un chantier du soir (pierre + argile) ; on n'y dort pas pendant les travaux.
+  // (sa demande) combien de gens les puits abreuvent : 8 par puits de bois, 14 en pierre
+  wellServes(b) { return b.tier === 2 ? this.rules.needs.wellServesStone : this.rules.needs.wellServes; }
+  waterCap() { return this.s.buildings.filter(b => this.def(b).well && !b.site).reduce((n, b) => n + this.wellServes(b), 0); }
+
   upgrade(id) {
     const b = this.byId.get(id);
-    if (!b || b.type !== 'hut' || b.site || b.tier === 2 || this.tier() < 2) return false;
+    if (!b || (b.type !== 'hut' && b.type !== 'well') || b.site || b.tier === 2 || this.tier() < 2) return false;
     b.site = true; b.upgrading = true; b.build = 0; b.overtime = false;
     this.changed();
     return true;

@@ -497,6 +497,7 @@ test('l an 2, une hutte brule 2 bois par nuit d hiver', () => {
 test('les hirondelles arrivent au printemps sans lit, et repartent au premier jour de l hiver', () => {
   const sim = Sim.newGame(defs, map);
   sim.s.story.fire = 0;
+  sim.waterCap = () => 99; // assez d'eau : on ne teste ici que les hirondelles
   const swallows = () => sim.s.residents.filter(r => r.kind === 'swallow').map(r => r.name);
   nights(sim, 1);
   assert.deepEqual(swallows(), defs.rules.travelers.swallows.names);
@@ -976,4 +977,15 @@ test('(sa demande) le decor pose en jeu coute du bois ; Erase l\'enleve', () => 
   assert.equal(sim.stock('wood'), 1, 'un arbre coute 2 bois');
   assert.equal(sim.placeDecor('small_01', x, y).ok, false, 'une piece par case');
   assert.ok(sim.eraseDecor(x, y) && sim.s.decor.length === 0);
+});
+
+test('un puits abreuve 8 personnes : les derniers arrives ont soif', () => {
+  const sim = Sim.newGame(defs, map);
+  const wells = sim.s.buildings.filter(b => sim.def(b).well && !b.site).length;
+  assert.equal(sim.waterCap(), 8 * wells);
+  while (sim.s.residents.length <= sim.waterCap()) sim.s.residents.push({ ...sim.s.residents[0], id: sim.s.nextId++, name: 'Extra' + sim.s.residents.length, work: null, task: null, route: null });
+  find(sim, 'foodstore').inv.flour = 30;
+  const over = sim.s.residents.length - sim.waterCap(); // avant la nuit (des voyageurs arrivent a l aube)
+  const rep = sim.endDay();
+  assert.equal(rep.thirsty, over);
 });

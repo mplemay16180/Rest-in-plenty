@@ -20,5 +20,7 @@
   "stone": "art/icons/stone.webp",
   "clay": "art/icons/clay.webp",
   "quarrier": "art/icons/quarrier.webp",
-  "digger": "art/icons/digger.webp"
+  "digger": "art/icons/digger.webp",
+  "water": "💧",
+  "sick": "🤒"
 }

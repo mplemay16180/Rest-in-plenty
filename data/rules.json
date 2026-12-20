@@ -13,7 +13,9 @@
     "dirtyFactor": 0.4,
     "recover": 10,
     "sickBelow": 50,
-    "sickSpeed": 0.6
+    "sickSpeed": 0.6,
+    "wellServes": 8,
+    "wellServesStone": 14
   },
   "field": {
     "fertility": 70,

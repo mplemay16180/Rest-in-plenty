@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200212';
+import { t } from './text.js?v=202612200223';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1136,6 +1136,8 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const own = b.owner && d.look.homes && d.look.homes[b.owner];
   const variant = !b.owner && d.look.variants && d.look.variants.length ? d.look.variants[b.id % d.look.variants.length] : null;
   const herbs = b.crop === 'herbs' && d.look.herbsSprite;
+  // (sa demande) le vieux cabanon : la main gravee apparait apres sa scene (image provisoire : la porte posee dessus)
+  const hand = b.type === 'shed' && sim.s.story && 'lifted_hand' in sim.s.story;
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick || {}; // (palier 2) la carriere et la glaisiere n'ont pas encore d'image
   const img = !tint && b.derelict && b.site ? derelictOf(art.sprite) // (sa demande) delabre : son image peinte, sinon grise et sombre
@@ -1171,6 +1173,10 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
     ctx.restore();
     drawnArt.set(b, { img, x: px - ax * sw, y: py - ay * sh, w: sw, h: sh, flip });
+    if (hand) { // en attendant son image : la porte a la main, petite, sur la facade
+      const door = spriteOf('art/story/lifted_hand_prop.webp');
+      if (door) { const dw = sw * 0.2, dh = dw * door.height / door.width; ctx.drawImage(door, px - dw / 2, py - dh - sh * 0.05, dw, dh); }
+    }
     if (b.derelict && b.site) { // la barre de la reparation, une fois demandee
       if (!b.hold) {
         const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
