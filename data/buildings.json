@@ -489,7 +489,13 @@
     "look": {
       "color": "#8d8a80",
       "height": 18,
-      "icon": "⛏"
+      "icon": "⛏",
+      "sprite": "art/buildings/quarry.png",
+      "anchor": [
+        0.5,
+        0.96
+      ],
+      "width": 2.5
     }
   },
   "claypit": {
@@ -522,7 +528,13 @@
     "look": {
       "color": "#a0613d",
       "height": 10,
-      "icon": "🧱"
+      "icon": "🧱",
+      "sprite": "art/buildings/claypit.png",
+      "anchor": [
+        0.5,
+        0.96
+      ],
+      "width": 2.5
     }
   }
 }

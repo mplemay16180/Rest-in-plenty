@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200011';
+import { t } from './text.js?v=202612200015';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1005,7 +1005,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const herbs = b.crop === 'herbs' && d.look.herbsSprite;
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick || {}; // (palier 2) la carriere et la glaisiere n'ont pas encore d'image
-  const img = !tint && !b.site && (b.tier === 2 ? filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2) en attendant l'art : la hutte grisee comme la pierre
+  const img = !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.png$/, '_stone.png')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
   if (img && b.len) { // le pont qui s'allonge : les deux bouts tels quels, les planches du milieu repetees
     drawLongBridge(ctx, img, x + W / 2, top + D / 2, b.len, d.look);
     drawnArt.delete(b);
