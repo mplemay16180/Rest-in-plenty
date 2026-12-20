@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200237';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200237';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200237';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200240';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200240';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200240';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200237';
-import { createMusic } from './music.js?v=202612200237';
+import { createDream } from './dream.js?v=202612200240';
+import { createMusic } from './music.js?v=202612200240';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -951,8 +951,12 @@ panel.addEventListener('change', e => {
   }
   renderPanel();
 });
+// le X reagit des qu'on appuie : la fiche se redessine souvent (chiffres en direct) et un simple clic se perdait
+panel.addEventListener('pointerdown', e => {
+  if (e.button === 0 && e.target.classList.contains('close')) { e.preventDefault(); ui.selected = null; renderPanel(); }
+});
 panel.addEventListener('click', e => {
-  if (e.target.classList.contains('close')) { ui.selected = null; renderPanel(); return; }
+  if (e.target.classList.contains('close')) return;
   if (e.target.id === 'moveBtn' && ui.selected) startMove(ui.selected.id, null);
   const who = e.target.closest && e.target.closest('[data-rid]');
   if (who) { const r = sim.s.residents.find(x => x.id === +who.dataset.rid); if (r) goTo(r); return; }
