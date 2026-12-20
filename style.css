@@ -209,6 +209,8 @@ button[aria-pressed=true] kbd { color: #34365c; }
 #panel .bar, #panel .bar.health { border: 1px solid #25273f; }
 #panel .bar.health i { background: #7fb8b0; }
 #panel select { box-shadow: none; }
+#panel .postSel { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#panel .postSel select { flex: 1; }
 table.people { border-collapse: collapse; width: 100%; margin: 8px 0; }
 table.people th { font: 12px 'Share Tech', sans-serif; letter-spacing: .12em; color: #c98d5a; text-transform: uppercase; text-align: left; padding: 4px 8px; }
 table.people td { padding: 5px 8px; border-top: 1px solid #1e2036; font-size: 16px; }

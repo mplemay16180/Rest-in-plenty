@@ -28,6 +28,8 @@
   "good.flour": "flour",
   "panel.job": "Job",
   "panel.job_free": "free",
+  "panel.worker": "Worker",
+  "panel.worker_none": "Nobody",
   "job.farmer": "farmer",
   "job.miller": "miller",
   "job.hauler": "carrier",

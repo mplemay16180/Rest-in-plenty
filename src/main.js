@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200204';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200204';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200204';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200211';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200211';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200211';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200204';
-import { createMusic } from './music.js?v=202612200204';
+import { createDream } from './dream.js?v=202612200211';
+import { createMusic } from './music.js?v=202612200211';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -911,7 +911,12 @@ function panKeys(dt) {
 const panel = document.getElementById('panel');
 panel.addEventListener('change', e => {
   if (!e.target.classList.contains('jobSel')) return;
-  const id = +e.target.dataset.for, r = sim.s.residents.find(x => x.id === id), v = e.target.value;
+  let id = +e.target.dataset.for, v = e.target.value;
+  if (e.target.dataset.post) { // depuis le batiment : v = le villageois choisi, ou personne
+    const post = +e.target.dataset.post, cur = sim.s.residents.find(x => x.work === post);
+    if (v === 'none') { if (!cur) return; id = cur.id; v = 'rest'; } else { id = +v; v = String(post); }
+  }
+  const r = sim.s.residents.find(x => x.id === id);
   const res = v === 'rest' ? sim.restResident(id) : sim.assignResident(id, +v);
   e.target.blur();
   if (res.ok && r) {
@@ -975,6 +980,16 @@ function jobSelect(r) {
       const w = sim.s.residents.find(y => y.work === x.id);
       return `<option value="${x.id}"${r.work === x.id ? ' selected' : ''}>${esc(t('building.' + x.type))} · ${esc(w ? w.name : t('panel.job_free'))}</option>`;
     }).join('') + `</select>`;
+}
+
+// (sa demande) la liste du batiment : qui y travaille ; les sans-travail en premier
+function postSelect(b, current) {
+  const jobOf = r => r.work != null ? t('building.' + sim.byId.get(r.work)?.type) : t('job.' + sim.restJob(r));
+  const list = sim.s.residents.filter(r => r !== current).sort((a, z) => (a.work != null) - (z.work != null));
+  return `<label class="postSel"><small>${esc(t('panel.worker'))}</small><select class="jobSel" data-post="${b.id}" aria-label="${esc(t('panel.worker'))}">` +
+    `<option value="none"${current ? '' : ' selected'}>${esc(t('panel.worker_none'))}</option>` +
+    (current ? `<option value="${current.id}" selected>${esc(current.name)}</option>` : '') +
+    list.map(r => `<option value="${r.id}">${esc(r.name)} · ${esc(jobOf(r))}</option>`).join('') + `</select></label>`;
 }
 
 // (sa demande) une petite icone pour ce que fait chacun ; un point rouge garde l'alerte quand ca bloque
@@ -1116,6 +1131,7 @@ function renderPanel() {
       html += `<p class="${w > rules.needs.dirtyFrom ? 'warn' : ''}">${esc(w > rules.needs.dirtyFrom ? t('panel.water', { n: w }) : t('panel.water_clean'))}</p>`;
     }
     const workers = sim.s.residents.filter(x => x.work === b.id);
+    if (d.worker && !b.site) html += postSelect(b, workers[0]); // (sa demande) choisir le travailleur depuis le batiment
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     if (!b.owner && b.type !== 'memorial') html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`; // une maison de personnage et un arbre du souvenir ne bougent pas
     // (sa demande) demolir, avec un 2e clic pour confirmer
