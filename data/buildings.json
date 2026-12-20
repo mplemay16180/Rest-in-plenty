@@ -29,13 +29,13 @@
       "color": "#7d8f3a",
       "height": 20,
       "icon": "🌾",
-      "sprite": "art/buildings/field.png",
+      "sprite": "art/buildings/field.webp",
       "anchor": [
         0.5,
         0.808
       ],
       "width": 3.24,
-      "herbsSprite": "art/buildings/field_herbs.png"
+      "herbsSprite": "art/buildings/field_herbs.webp"
     },
     "herbs": {
       "output": {
@@ -77,7 +77,7 @@
       "color": "#8c5e3c",
       "height": 25,
       "icon": "🏚",
-      "sprite": "art/buildings/granary.png",
+      "sprite": "art/buildings/granary.webp",
       "width": 2.2
     },
     "cost": {
@@ -116,7 +116,7 @@
       "color": "#a8663a",
       "height": 40,
       "icon": "⚙",
-      "sprite": "art/buildings/mill.png",
+      "sprite": "art/buildings/mill.webp",
       "anchor": [
         0.5,
         0.921
@@ -146,7 +146,7 @@
       "color": "#6f7f86",
       "height": 46,
       "icon": "🍞",
-      "sprite": "art/buildings/foodstore.png",
+      "sprite": "art/buildings/foodstore.webp",
       "width": 2.3
     },
     "cost": {
@@ -169,7 +169,7 @@
       "color": "#6f7d86",
       "height": 22,
       "icon": "🪣",
-      "sprite": "art/buildings/well.png",
+      "sprite": "art/buildings/well.webp",
       "anchor": [
         0.5,
         0.913
@@ -207,7 +207,7 @@
       "color": "#5d6b3c",
       "height": 30,
       "icon": "🪓",
-      "sprite": "art/buildings/woodcutter.png",
+      "sprite": "art/buildings/woodcutter.webp",
       "anchor": [
         0.5,
         0.884
@@ -239,20 +239,20 @@
       "color": "#9a7a4f",
       "height": 30,
       "icon": "🛖",
-      "sprite": "art/buildings/hut.png",
+      "sprite": "art/buildings/hut.webp",
       "anchor": [
         0.5,
         0.9
       ],
       "width": 2.16,
-      "siteSprite": "art/buildings/hut_construction.png",
+      "siteSprite": "art/buildings/hut_construction.webp",
       "siteAnchor": [
         0.5,
         0.956
       ],
       "homes": {
         "marta": {
-          "sprite": "art/buildings/homes/home_marta.png",
+          "sprite": "art/buildings/homes/home_marta.webp",
           "anchor": [
             0.5,
             0.939
@@ -260,7 +260,7 @@
           "width": 2.098
         },
         "juniper": {
-          "sprite": "art/buildings/homes/home_hare_inn.png",
+          "sprite": "art/buildings/homes/home_hare_inn.webp",
           "anchor": [
             0.5,
             0.958
@@ -268,7 +268,7 @@
           "width": 2.047
         },
         "mortimer": {
-          "sprite": "art/buildings/homes/home_mortimer.png",
+          "sprite": "art/buildings/homes/home_mortimer.webp",
           "anchor": [
             0.5,
             0.958
@@ -276,7 +276,7 @@
           "width": 2.11
         },
         "agatha": {
-          "sprite": "art/buildings/homes/home_agatha.png",
+          "sprite": "art/buildings/homes/home_agatha.webp",
           "anchor": [
             0.5,
             0.945
@@ -284,7 +284,7 @@
           "width": 2.051
         },
         "muchu": {
-          "sprite": "art/buildings/homes/home_muchu.png",
+          "sprite": "art/buildings/homes/home_muchu.webp",
           "anchor": [
             0.5,
             0.927
@@ -294,7 +294,7 @@
       },
       "variants": [
         {
-          "sprite": "art/buildings/homes/hut_car_door.png",
+          "sprite": "art/buildings/homes/hut_car_door.webp",
           "anchor": [
             0.5,
             0.9
@@ -302,7 +302,7 @@
           "width": 2.149
         },
         {
-          "sprite": "art/buildings/homes/hut_crate.png",
+          "sprite": "art/buildings/homes/hut_crate.webp",
           "anchor": [
             0.5,
             0.905
@@ -310,7 +310,7 @@
           "width": 2.14
         },
         {
-          "sprite": "art/buildings/homes/hut_thatch.png",
+          "sprite": "art/buildings/homes/hut_thatch.webp",
           "anchor": [
             0.5,
             0.9
@@ -318,7 +318,7 @@
           "width": 2.088
         },
         {
-          "sprite": "art/buildings/homes/hut_billboard.png",
+          "sprite": "art/buildings/homes/hut_billboard.webp",
           "anchor": [
             0.5,
             0.899
@@ -340,7 +340,7 @@
       "color": "#9b3b2e",
       "height": 4,
       "icon": "",
-      "sprite": "art/buildings/bridge.png",
+      "sprite": "art/buildings/bridge.webp",
       "anchor": [
         0.5,
         0.598
@@ -407,7 +407,7 @@
       "color": "#d8d2c4",
       "height": 34,
       "icon": "✚",
-      "sprite": "art/buildings/infirmary.png",
+      "sprite": "art/buildings/infirmary.webp",
       "anchor": [
         0.5,
         0.943
@@ -430,7 +430,7 @@
       "height": 46,
       "icon": "🌳",
       "grave": {
-        "sprite": "art/memorials/grave.png",
+        "sprite": "art/memorials/grave.webp",
         "anchor": [
           0.502,
           0.645
@@ -519,7 +519,7 @@
       "color": "#8d8a80",
       "height": 18,
       "icon": "⛏",
-      "sprite": "art/buildings/quarry.png",
+      "sprite": "art/buildings/quarry.webp",
       "anchor": [
         0.5,
         0.96
@@ -558,7 +558,7 @@
       "color": "#a0613d",
       "height": 10,
       "icon": "🧱",
-      "sprite": "art/buildings/claypit.png",
+      "sprite": "art/buildings/claypit.webp",
       "anchor": [
         0.5,
         0.96

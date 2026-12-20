@@ -139,31 +139,7 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #goal.done { color: #b9d98a; }
 #goal.faded { opacity: 0; pointer-events: none; }
 
-/* l'editeur de carte (F9) : il prend la place des outils */
-body.editing #tools, body.editing #side, body.editing #panel, body.editing #speed, body.editing #night, body.editing #goal, body.editing #save, body.editing #load, body.editing #new, body.editing #quick { display: none; }
-#editor { position: fixed; left: 12px; top: 76px; bottom: 40px; width: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
-  padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; z-index: 5; }
-#editor h2 { margin: 0; }
-#editor p { margin: 0; font-size: 13px; }
-#editor .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
-#editor .grid button { display: grid; justify-items: center; gap: 2px; padding: 4px; min-height: 0; text-transform: none; letter-spacing: 0; font-size: 12px; }
-#editor .grid img { width: 100%; height: 34px; object-fit: contain; pointer-events: none; }
-#editor .swatch { display: grid; place-items: center; width: 100%; height: 34px; border-radius: 5px; background-size: 140px; background-position: center;
-  font-style: normal; font-size: 22px; color: #f4e8ce; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
-#editor .sizes { display: flex; align-items: center; gap: 4px; }
-#editor .sizes small { margin-right: 6px; }
-#editor .sizes button { min-width: 30px; padding: 4px; }
-#editor .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 2px 0 4px; }
-#editor .actions button { padding: 5px 4px; font-size: 12px; }
-#editor .actions .muted { grid-column: 1 / -1; opacity: 0.7; }
-#editor .blank { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-#editor .blank input { width: 52px; padding: 3px; background: #0c0d16; color: inherit; border: 1px solid var(--line); border-radius: 4px; }
-#editor #edWaiting ul { margin: 2px 0 0 16px; padding: 0; font-size: 12px; }
 
-/* editeur : les details de ce qui est sous la souris */
-#edInfo { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 7px 11px; border-radius: 6px;
-  background: rgba(20, 21, 38, 0.95); border: 1px solid #c9a24a; color: #f1e6cf; font-size: 15px; line-height: 1.35; }
-#edInfo b { color: #e8c26a; font-weight: 600; }
 
 /* ecran titre : son panorama en plein ecran */
 #title { position: fixed; inset: 0; z-index: 50; background: #0b1013 url(art/frame/title.jpg) center / cover no-repeat; display: flex; align-items: flex-end; justify-content: center; }
@@ -180,7 +156,7 @@ button { background: linear-gradient(#3a2c21, #1f2138); box-shadow: inset 0 1px 
 button:hover { background: linear-gradient(#4a382a, #1e2036); }
 button[aria-pressed=true], #buildTabs button[aria-selected="true"] { color: #1c130c; background: linear-gradient(#f8b579, #d98f52); border-color: #f8c79a; box-shadow: none; }
 button[aria-pressed=true] kbd { color: #34365c; }
-#tools, #side, #panel, #trader, #editor, #top, #report .card { background: linear-gradient(#191a2b, #0e0f18); border: 2px solid #34365c; border-radius: 5px;
+#tools, #side, #panel, #trader, #top, #report .card { background: linear-gradient(#191a2b, #0e0f18); border: 2px solid #34365c; border-radius: 5px;
   box-shadow: 0 0 0 1px #07070e, inset 0 0 0 1px #25273f, 0 6px 18px rgba(0, 0, 0, 0.55); }
 #tools::before, #tools::after, #side::before, #side::after, #panel::before, #top::before, #top::after { content: ''; position: absolute; top: 4px; width: 6px; height: 6px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #c9905e, #5a3a22); pointer-events: none; }
@@ -195,8 +171,6 @@ button[aria-pressed=true] kbd { color: #34365c; }
 #menuWrap { position: relative; }
 #menuList { position: absolute; right: 0; top: 40px; display: grid; gap: 5px; padding: 8px; min-width: 150px; background: #141522; border: 2px solid #34365c; border-radius: 5px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
 #menuList button { text-align: left; }
-body.editing #menuBtn { display: none; }
-body.editing #menuList, body.editing #menuList[hidden] { display: flex !important; position: static; padding: 0; border: 0; box-shadow: none; background: none; min-width: 0; }
 #goal { top: 76px; }
 
 /* le menu Build : quatre colonnes, les outils sur une ligne */
@@ -243,7 +217,6 @@ table.people select { width: 170px; }
 #panel table.people button.link { color: #f6e9cf; text-decoration: none; border-bottom: 1px dotted #a08f77; }
 #toast { border-color: #f8b579; }
 #hint { background: linear-gradient(transparent, #07081aee); }
-#editor { top: 76px; }
 #panel table.people button.link { text-transform: none; letter-spacing: 0; box-shadow: none; min-height: 0; font-size: 16px; }
 #side .job small { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: normal; line-height: 1.1; text-align: center; }
 
@@ -256,7 +229,6 @@ body.no-tools #tools { transform: translateX(-400px); }
 body.no-tools #foldTools { left: 0; }
 body.no-side #side { transform: translateX(330px); }
 body.no-side #foldSide { right: 0; }
-body.editing .fold { display: none; }
 
 /* le reve du moulin : le panneau de la machine, flou sur les bords, couleurs du reve */
 #dream { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; background: radial-gradient(ellipse at center, #1d2a3a 0%, #0a0c14 75%); cursor: default; }

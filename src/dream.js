@@ -28,14 +28,14 @@ const PULL = 30, BURST = 100, LOOP = 153.6;
 export function createDream({ t, music }) {
   const box = document.createElement('div');
   box.id = 'dream'; box.hidden = true;
-  box.innerHTML = `<div class="stage"><img class="panel" src="art/mill/panel.jpg" alt=""></div><p class="line"></p><div class="time"><i></i></div>`;
+  box.innerHTML = `<div class="stage"><img class="panel" data-src="art/mill/panel.jpg" alt=""></div><p class="line"></p><div class="time"><i></i></div>`;
   document.body.append(box);
   const stage = box.querySelector('.stage'), line = box.querySelector('.line'), bar = box.querySelector('.time i');
 
   // une piece : une image posee en % du panneau, pour suivre sa taille
   function part(kind, file, [x, y], cls) {
     const p = PART[kind], img = document.createElement('img');
-    img.src = `art/mill/${file}.png`; img.alt = ''; img.className = 'part ' + (cls || kind);
+    img.dataset.src = `art/mill/${file}.webp`; img.alt = ''; img.className = 'part ' + (cls || kind); // (optimisation) chargee quand le reve commence
     img.style.width = (100 * p.w / W) + '%';
     img.style.left = (100 * x / W) + '%'; img.style.top = (100 * y / H) + '%';
     img.dataset.base = `translate(${-100 * p.ax}%, ${-100 * p.ay}%)`;
@@ -58,13 +58,13 @@ export function createDream({ t, music }) {
   function reset(key) {
     st.p = [42, 55, 48]; st.side = [0, 0]; st.start = performance.now() / 1000;
     valves.forEach(v => turn(v, 0));
-    buttons.forEach(b => b.src = 'art/mill/button_off.png');
-    lights.forEach(l => l.src = 'art/mill/light_off.png');
+    buttons.forEach(b => b.src = 'art/mill/button_off.webp');
+    lights.forEach(l => l.src = 'art/mill/light_off.webp');
     if (key) say(key);
   }
   function flash(i) { // la lumiere d'un cote clignote en rouge
-    lights[i].src = 'art/mill/light_red.png';
-    setTimeout(() => { if (st && st.side[i] < 2) lights[i].src = 'art/mill/light_off.png'; }, 600);
+    lights[i].src = 'art/mill/light_red.webp';
+    setTimeout(() => { if (st && st.side[i] < 2) lights[i].src = 'art/mill/light_off.webp'; }, 600);
   }
 
   function frame(now) {
@@ -98,7 +98,7 @@ export function createDream({ t, music }) {
       const i = +d.button;
       if (st.side[i] === 0) { flash(i); say('dream.wrong'); }
       else if (st.side[i] === 1) {
-        st.side[i] = 2; el.src = 'art/mill/button_on.png'; lights[i].src = 'art/mill/light_green.png'; say('dream.side_done');
+        st.side[i] = 2; el.src = 'art/mill/button_on.webp'; lights[i].src = 'art/mill/light_green.webp'; say('dream.side_done');
         if (st.side[0] === 2 && st.side[1] === 2) win();
       }
     }
@@ -125,6 +125,7 @@ export function createDream({ t, music }) {
 
   return {
     play(done) {
+      for (const im of box.querySelectorAll('img[data-src]')) { im.src = im.dataset.src; im.removeAttribute('data-src'); }
       st = { done, p: [], side: [0, 0], won: false };
       reset('dream.intro');
       setTimeout(() => { if (st && !st.won) say('dream.help'); }, 3500);

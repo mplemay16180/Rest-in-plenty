@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200145';
+import { t } from './text.js?v=202612200154';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -49,7 +49,7 @@ function spriteOf(src) {
 
 // Le decor peint : textures du sol (en motif qui se repete) et arbres.
 const GROUND = { water: ['art/ground/water_shallow.jpg', 0.4], deep: ['art/ground/water_deep.jpg', 0.4], meadow: ['art/ground/meadow.jpg', 0.5, 'saturate(0.6) brightness(0.86) hue-rotate(6deg)'], forest: ['art/ground/forest.jpg', 0.4], grass: ['art/ground/grass.jpg', 0.4], dirt: ['art/ground/dirt.jpg', 0.4], ochre: ['art/ground/ochre.jpg', 0.45], asphalt: ['art/ground/asphalt.jpg', 0.45], sand: ['art/ground/sand.jpg', 0.4] };
-const TREES = { spruce: ['art/trees/spruce.png', 60] };
+const TREES = { spruce: ['art/trees/spruce.webp', 60] };
 // les feuillus peints a chaque saison (printemps = ete) : largeur en px et point de pose (le pied du tronc)
 const LEAFY = { maple: [100, [0.481, 0.909]], birch: [103, [0.498, 0.956]], willow: [129, [0.494, 0.915]] };
 const LEAFY_SEASON = ['summer', 'summer', 'autumn', 'winter'];
@@ -85,7 +85,7 @@ function treeImage(kind, season, tone = 0) {
   }
   return tinted.get(key);
 }
-const RUIN = { sprite: 'art/buildings/hut_ruins.png', anchor: [0.5, 0.893], width: 2.16 }; // les huttes brulees
+const RUIN = { sprite: 'art/buildings/hut_ruins.webp', anchor: [0.5, 0.893], width: 2.16 }; // les huttes brulees
 let scenery = { asphalt: [], decor: [], width: 0 };
 export function setScenery(map) { scenery = { asphalt: map.asphalt || [], decor: map.decor || [], borders: map.borders || [], autoBorder: map.autoBorder !== false, width: map.width }; }
 export const BORDER_KINDS = ['north', 'spruce', 'overpass', 'landfill', 'cars', 'dead'];
@@ -123,12 +123,12 @@ function borderPieces(sim) {
 const halfBorders = new Map();
 let smallView = false; // la vue est assez loin pour les copies reduites
 function drawBorderPiece(ctx, p) {
-  const img = spriteOf(`art/borders/${p.kind}.png`);
+  const img = spriteOf(`art/borders/${p.kind}.webp`);
   if (!img) return;
   // (sa demande) chaque morceau a sa teinte, sa taille (0,9 a 1,1) et parfois son miroir, tires de sa place
   const n = hash(Math.round(p.cx * 2) + 13, Math.round(p.base) + 5);
   const tone = BORDER_TONES[Math.floor(n * BORDER_TONES.length)];
-  let art = tone ? filtered(`art/borders/${p.kind}.png`, tone) : img;
+  let art = tone ? filtered(`art/borders/${p.kind}.webp`, tone) : img;
   // (optimisation) vue de loin : une copie deux fois plus petite suffit, et se pose bien plus vite
   if (smallView && typeof document !== 'undefined') {
     const key = p.kind + '|' + (tone || '');
@@ -157,7 +157,7 @@ function drawTrace(ctx, tr, time) {
     ctx.strokeStyle = `rgba(255, 236, 170, ${0.7 * (1 - pulse)})`; ctx.lineWidth = 2; // un anneau qui s'elargit
     ctx.beginPath(); ctx.ellipse(cx, cy, 14 + 22 * pulse, 6 + 9 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
   }
-  const img = spriteOf(`art/traces/${tr.kind}.png`);
+  const img = spriteOf(`art/traces/${tr.kind}.webp`);
   if (img) {
     const w = TRACE.width * TW, h = w * img.height / img.width;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -207,7 +207,7 @@ function drawObstacle(ctx, o) {
   const [kind, x, y, w] = o, spec = OBSTACLES[kind];
   // (sa demande) comme les arbres : chaque obstacle a sa taille (0,8 a 1,2) et sa teinte, tirees de sa place
   const tone = OBSTACLE_TONES[Math.floor(hash(x * 11 + 7, y * 13 + 2) * OBSTACLE_TONES.length)];
-  const img = spec && (tone ? filtered(`art/obstacles/${kind}.png`, tone) : spriteOf(`art/obstacles/${kind}.png`));
+  const img = spec && (tone ? filtered(`art/obstacles/${kind}.webp`, tone) : spriteOf(`art/obstacles/${kind}.webp`));
   const size = 0.8 + 0.4 * hash(y * 7 + 3, x * 5 + 9);
   const cx = (x + w / 2) * TW, cy = (y + 1) * TH - 5;
   if (!img) { ctx.fillStyle = '#55514a'; ctx.beginPath(); ctx.ellipse(cx, cy - 8, w * TW * 0.4, 12, 0, 0, Math.PI * 2); ctx.fill(); return; }
@@ -616,7 +616,7 @@ function drawRocks(ctx, sim, sh) {
 const fadedRocks = {};
 function fadedRock(kind) {
   if (fadedRocks[kind]) return fadedRocks[kind];
-  const img = spriteOf(`art/shore/rock${kind}.png`);
+  const img = spriteOf(`art/shore/rock${kind}.webp`);
   if (!img) return null;
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
@@ -954,13 +954,13 @@ export function drawWorld(ctx, sim, view, ui, time) {
     const flat = RIVER[kind] && RIVER[kind][1]; // les bancs de gravier et les rapides sont a plat : derriere tout le reste
     items.push({ base: flat ? y * TH - 30 : (y + 1) * TH - 2, decor: kind, at: [x, y] });
   }
-  for (const r of ui.editing ? [] : sim.s.residents) { // (sa demande) pas de personnages dans l'editeur
+  for (const r of sim.s.residents) {
     if (r.held) continue;
     const p = ui.positions.get(r.id) || r;
     items.push({ base: (p.y + 0.5) * TH + 0.1, r, p });
   }
   items.sort((a, b) => a.base - b.base);
-  const residentPts = (ui.editing ? [] : sim.s.residents).map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
+  const residentPts = sim.s.residents.map(r => ({ r, ...residentPoint(r, ui.positions.get(r.id)) }));
   // (sa demande) rien ne depasse des cotes ni du bas de la carte (le haut reste ouvert : les cimes et le cadre du fond y montent)
   ctx.save();
   if (!sc.autoBorder) { ctx.beginPath(); ctx.rect(0, -50 * TH, sim.s.width * TW, (sim.s.height + 50) * TH); ctx.clip(); } // le cadre auto, lui, est dehors expres
@@ -1009,7 +1009,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   }
   // ceux qui dorment : des Z qui montent doucement
   ctx.font = '600 13px "Share Tech", system-ui, sans-serif'; ctx.textAlign = 'center';
-  for (const r of ui.editing ? [] : sim.s.residents) {
+  for (const r of sim.s.residents) {
     if (r.held || (r.status !== 'res.asleep' && r.status !== 'res.dozing' && r.status !== 'res.bedridden')) continue;
     const p = residentPoint(r, ui.positions.get(r.id));
     for (let i = 0; i < 3; i++) {
@@ -1023,7 +1023,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const r of ui.editing ? [] : sim.s.residents) {
+  for (const r of sim.s.residents) {
     if (r.status !== 'res.stuck' && r.status !== 'res.no_path') continue;
     const p = residentPoint(r, ui.positions.get(r.id));
     bubble(ctx, p.x, p.y - 34, t(r.status, r.vars), '#e0705a', view.zoom);
@@ -1088,11 +1088,11 @@ function drawPathTile(ctx, sim, x, y, n) {
 
 const STONE_LOOK = 'saturate(0.3) brightness(0.95) contrast(1.08)';
 const DERELICT_LOOK = 'grayscale(0.7) sepia(0.35) brightness(0.55) contrast(0.9)';
-// (son art, suite 13) les versions delabrees peintes : <image>_derelict.png ; les autres gardent le filtre gris
+// (son art, suite 13) les versions delabrees peintes : <image>_derelict.webp ; les autres gardent le filtre gris
 const DERELICT_ART = new Set(['field', 'foodstore', 'granary', 'hut', 'infirmary', 'well', 'woodcutter', 'hut_crate']);
 function derelictOf(src) {
-  const name = src.split('/').pop().replace(/\.png$/, '');
-  return (DERELICT_ART.has(name) && spriteOf(src.replace(/\.png$/, '_derelict.png'))) || filtered(src, DERELICT_LOOK);
+  const name = src.split('/').pop().replace(/\.webp$/, '');
+  return (DERELICT_ART.has(name) && spriteOf(src.replace(/\.webp$/, '_derelict.webp'))) || filtered(src, DERELICT_LOOK);
 }
 export function drawBuilding(ctx, sim, b, time, tint) {
   const d = sim.def(b);
@@ -1124,7 +1124,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick || {}; // (palier 2) la carriere et la glaisiere n'ont pas encore d'image
   const img = !tint && b.derelict && b.site ? derelictOf(art.sprite) // (sa demande) delabre : son image peinte, sinon grise et sombre
-    : !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.png$/, '_stone.png')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
+    : !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.webp$/, '_stone.webp')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
   if (img && b.len) { // le pont qui s'allonge : les deux bouts tels quels, les planches du milieu repetees
     drawLongBridge(ctx, img, x + W / 2, top + D / 2, b.len, d.look);
     drawnArt.delete(b);
@@ -1137,7 +1137,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     if (!d.walkable && !d.farm) {
       // (son art, suite 6) une base de terre peinte sous le batiment : petite, moyenne ou grande selon l'emprise, 3 variantes
       const size = w <= 1 ? 'small' : w <= 2 ? 'medium' : 'large';
-      const base = darkBase(`art/bases/base_${size}_${1 + Math.floor(hash(b.x * 3 + 1, b.y * 5 + 2) * 3)}.png`);
+      const base = darkBase(`art/bases/base_${size}_${1 + Math.floor(hash(b.x * 3 + 1, b.y * 5 + 2) * 3)}.webp`);
       if (base) {
         const bw = Math.max(W, sw * 0.7), bh = bw * base.height / base.width * 0.8;
         drawFlip(ctx, base, px - bw / 2, py - bh * 0.6, bw, bh, hash(b.x + 7, b.y + 3) < 0.5);
@@ -1320,8 +1320,8 @@ function drawMemorial(ctx, sim, b, x, top, W, D) {
   const spec = name && ((look.trees || {})[name] || look.generic[name]);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath(); ctx.ellipse(cx, cy, W * 0.5, 6, 0, 0, Math.PI * 2); ctx.fill();
-  if (spec && put(`art/memorials/${name}.png`, spec[0], spec[1], spec[2])) return;
-  const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.png`);
+  if (spec && put(`art/memorials/${name}.webp`, spec[0], spec[1], spec[2])) return;
+  const img = spriteOf(`art/trees/maple_${LEAFY_SEASON[sim.season().index]}.webp`);
   if (img) { const w = 84 * ART, h = w * img.height / img.width; ctx.drawImage(img, cx - 0.481 * w, cy - 0.909 * h, w, h); }
 }
 
@@ -1353,9 +1353,9 @@ export const RIVER = {
 };
 // (son art, suite 8) les petits decors a semer : fleurs, champignons, buissons, dechets ; on marche dessus
 export const SMALL = Object.fromEntries([...Array.from({ length: 16 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')), 'bush_1', 'bush_2', 'bush_3', 'bush_4'].map(k => [k, [0, false]]));
-export const smallSrc = k => k.startsWith('bush') ? `art/forest/${k}.png` : `art/small/${k}.png`;
+export const smallSrc = k => k.startsWith('bush') ? `art/forest/${k}.webp` : `art/small/${k}.webp`;
 function drawRiverPiece(ctx, kind, x, y) {
-  const small = SMALL[kind], img = spriteOf(small ? smallSrc(kind) : `art/river/${kind}.png`);
+  const small = SMALL[kind], img = spriteOf(small ? smallSrc(kind) : `art/river/${kind}.webp`);
   if (!img) return;
   const [w0, flat] = small || RIVER[kind], k = 0.85 + 0.3 * hash(x * 13 + 5, y * 7 + 9);
   const w = small ? img.width * 0.22 * ART * k : w0 * TW * ART * k, h = w * img.height / img.width;
@@ -1365,7 +1365,7 @@ function drawRiverPiece(ctx, kind, x, y) {
 
 function drawSpriteTree(ctx, kind, x, y, season, size = 1, tone = null) {
   if (LEAFY[kind]) {
-    const src = `art/trees/${kind}_${LEAFY_SEASON[season]}.png`, img = tone ? filtered(src, tone) : spriteOf(src);
+    const src = `art/trees/${kind}_${LEAFY_SEASON[season]}.webp`, img = tone ? filtered(src, tone) : spriteOf(src);
     if (!img) return false;
     const [w0, [ax, ay]] = LEAFY[kind], w = w0 * size, h = w * img.height / img.width;
     const cx = (x + 0.5) * TW, cy = (y + 1) * TH - 4;
@@ -1423,16 +1423,16 @@ function drawForestTree(ctx, x, y, season, edge, around = 4) {
   };
   let ok;
   const conifer = Math.floor(hash(x * 11 + 7, y * 13 + 2) * (CONIFERS.length + 1)); // (son art, suite 8) 10 arbres + l'epinette
-  if (kind === 'dead') ok = put(spriteOf(`art/forest/${DEAD[Math.floor(pick * DEAD.length)]}.png`), 72 * (0.8 + 0.4 * hash(x + 9, y + 4)) * young * FOREST, 0.5, 0.986);
+  if (kind === 'dead') ok = put(spriteOf(`art/forest/${DEAD[Math.floor(pick * DEAD.length)]}.webp`), 72 * (0.8 + 0.4 * hash(x + 9, y + 4)) * young * FOREST, 0.5, 0.986);
   else if (kind === 'spruce' && conifer < CONIFERS.length) {
-    const src = `art/forest/${CONIFERS[conifer]}.png`, f = SEASON_FILTER.evergreen[season];
+    const src = `art/forest/${CONIFERS[conifer]}.webp`, f = SEASON_FILTER.evergreen[season];
     ok = put(f ? filtered(src, f) : spriteOf(src), 72 * (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young * FOREST, 0.5, 0.986);
   }
-  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.png`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young * FOREST, ...LEAFY[sp][1]);
+  else if (kind === 'leafy') ok = put(filtered(`art/trees/${sp}_${LEAFY_SEASON[season]}.webp`, season < 2 ? FADED.leafy : 'none'), LEAFY[sp][0] * (0.85 + 0.35 * pick) * young * FOREST, ...LEAFY[sp][1]);
   else ok = drawSpriteTree(ctx, 'spruce', x, y, season, (0.7 + 0.65 * hash(y, x) ** 1.5) * (dense ? 1 : 0.9) * young * FOREST);
   // un buisson devant les arbres de lisiere (plus souvent dans le motif aere)
   if (ok && edge && hash(x * 7 + 11, y * 3 + 9) < (dense ? 0.3 : 0.6)) {
-    const src = `art/forest/bush_${1 + Math.floor(hash(x * 3 + 1, y * 7 + 5) * 4)}.png`, f = SEASON_FILTER.leafy[season];
+    const src = `art/forest/bush_${1 + Math.floor(hash(x * 3 + 1, y * 7 + 5) * 4)}.webp`, f = SEASON_FILTER.leafy[season];
     const b = f ? filtered(src, f) : spriteOf(src); // (son art, suite 8) les vrais buissons de lisiere
     if (b) {
       const w = (30 + 16 * hash(x + 3, y + 8)) * FOREST, h = w * b.height / b.width, bx = cx + (hash(y + 5, x) - 0.5) * 26, by = cy + 6;
@@ -1487,7 +1487,7 @@ export function lookOf(r) {
 export const ownSize = r => ['pip', 'opossum_child'].includes(lookOf(r)); // deja dessines petits
 
 function drawPainted(ctx, sim, r, x, y, pose) {
-  const img = spriteOf(`art/villagers/${pose}/${lookOf(r)}.png`);
+  const img = spriteOf(`art/villagers/${pose}/${lookOf(r)}.webp`);
   if (!img) return false;
   const sick = r.health < sim.rules.needs.sickBelow;
   if (sick) ctx.filter = 'sepia(0.45) hue-rotate(35deg) saturate(1.3)'; // un malade a le teint verdatre
@@ -1499,7 +1499,7 @@ function drawPainted(ctx, sim, r, x, y, pose) {
 const facing = new Map(); // id -> true quand il regarde a gauche (pas sauvegarde : c'est seulement l'image)
 function drawAdult(ctx, sim, r, p, ui, time) {
   const { x, y } = residentPoint(r, p);
-  if (spriteOf(`art/villagers/idle/${lookOf(r)}.png`)) {
+  if (spriteOf(`art/villagers/idle/${lookOf(r)}.webp`)) {
     const moving = r.route && r.route.length;
     const pose = moving ? WALK[Math.floor(time / 200 + r.id) % 4] : 'idle';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
@@ -1554,7 +1554,7 @@ function drawAdult(ctx, sim, r, p, ui, time) {
 function drawHeld(ctx, r, h, time, zoom, sim) {
   const x = h.wx, y = h.wy;
   const sway = Math.sin(time / 120) * 3;
-  if (spriteOf(`art/villagers/idle/${lookOf(r)}.png`)) { // le personnage peint se balance dans la main
+  if (spriteOf(`art/villagers/idle/${lookOf(r)}.webp`)) { // le personnage peint se balance dans la main
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath(); ctx.ellipse(x, y + 26, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(x, y - 14); ctx.rotate(sway * 0.05); ctx.translate(-x, -(y - 14));
@@ -1593,7 +1593,7 @@ function drawHeld(ctx, r, h, time, zoom, sim) {
 // (sa demande) ce qu'on porte : l'icone peinte de la ressource, au-dessus de la tete (centree sur x, y)
 const CARRY_ICONS = new Set(['grain', 'flour', 'wood', 'straw', 'barrel', 'herbs']);
 function drawCarry(ctx, sim, good, x, y, size) {
-  const img = CARRY_ICONS.has(good) && spriteOf(`art/icons/${good}.png`);
+  const img = CARRY_ICONS.has(good) && spriteOf(`art/icons/${good}.webp`);
   if (img) { ctx.drawImage(img, x - size / 2, y - size / 2, size, size); return; }
   const g = sim.defs.goods[good];
   ctx.fillStyle = g ? g.color : '#fff';
