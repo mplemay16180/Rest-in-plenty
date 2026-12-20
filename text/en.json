@@ -263,7 +263,7 @@
   "kpi.no_huts": "no huts to heat",
   "kpi.burnt": " · {n} burnt",
   "kpi.beds": "Beds {beds}/{n}",
-  "kpi.water": "Water {n}/{cap}",
+  "kpi.water": "Water {cap}/{n}",
   "kpi.supper_ok": "Supper tonight: {n}/{pop}",
   "kpi.supper_short": "Supper tonight: only {n}/{pop}",
   "kpi.sick": "Sick: {n}",
