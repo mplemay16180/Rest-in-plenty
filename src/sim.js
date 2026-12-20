@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200232';
+import { findPath } from './path.js?v=202612200237';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -1002,6 +1002,15 @@ export class Sim {
   // La place totale dans les entrepots pour une marchandise.
   storeCapacity(g) { return this.stores().reduce((n, b) => n + this.capacity(b, g), 0); }
 
+  // combien de grains le moulin prend pour une farine
+  grainPerFlour() {
+    const food = this.rules.needs.food;
+    const mill = Object.values(this.defs.buildings).find(d => d.recipe && d.recipe.out && d.recipe.out[food]);
+    return mill ? (mill.recipe.in.grain || 1) / mill.recipe.out[food] : 1;
+  }
+  // les repas en reserve : la farine, plus le grain qui deviendra de la farine
+  foodStock() { return this.totalGoods(this.rules.needs.food) + Math.floor(this.totalGoods('grain') / this.grainPerFlour()); }
+
   kpis() {
     const s = this.s, R = this.rules;
     const eat = s.residents.length;
@@ -1017,12 +1026,11 @@ export class Sim {
       winter = sea.index === 2
         ? { in: left, nights: per ? Math.floor(wood / per) : null, need: R.seasons.days, wood, per, huts }
         : { in: 0, nights: per ? Math.floor(wood / per) : null, need: left, wood, per, huts };
-      // la nourriture pour l'hiver : farine + grain (le moulin en prend plusieurs pour une farine), contre ce qu'il faut manger
-      const mill = Object.values(this.defs.buildings).find(d => d.recipe && d.recipe.out && d.recipe.out[R.needs.food]);
-      const per2 = mill ? (mill.recipe.in.grain || 1) / mill.recipe.out[R.needs.food] : 1;
+      // la nourriture pour l'hiver : la reserve (farine + grain) contre ce qu'il faut manger jusqu'au printemps
       const nights = sea.index === 2 ? R.seasons.days : left;
+      const per2 = this.grainPerFlour();
       winter.food = {
-        have: this.totalGoods(R.needs.food) + Math.floor(this.totalGoods('grain') / per2),
+        have: this.foodStock(),
         need: s.residents.length * nights,
         room: this.storeCapacity(R.needs.food) + Math.floor(this.storeCapacity('grain') / per2),
       };

@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200232';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200232';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200232';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200237';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200237';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200237';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200232';
-import { createMusic } from './music.js?v=202612200232';
+import { createDream } from './dream.js?v=202612200237';
+import { createMusic } from './music.js?v=202612200237';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -444,18 +444,18 @@ function renderSide() {
   // (sa demande) l'eau, le souper de ce soir, les malades : d'un coup d'oeil
   const pop = sim.s.residents.length, cap = sim.waterCap();
   html += `<button class="line ${pop > cap ? 'low' : ''}" data-kpi="water">${icon('water')}<span>${esc(t('kpi.water', { n: pop, cap }))}</span></button>`;
-  const flour = sim.stock(rules.needs.food);
-  html += `<button class="line ${flour < pop ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t(flour < pop ? 'kpi.supper_short' : 'kpi.supper_ok', { n: Math.min(flour, pop), pop }))}</span></button>`;
-  const sick = sim.s.residents.filter(r => r.health < rules.needs.sickBelow).length;
-  html += `<button class="line ${sick ? 'low' : ''}" data-kpi="people">${icon('sick')}<span>${esc(t('kpi.sick', { n: sick }))}</span></button>`;
+  // (sa regle) chaque ligne = ce qu'on a / ce qu'il faut par jour
+  const flour = sim.stock(rules.needs.food), food = sim.foodStock();
+  const wf = k.winter && k.winter.food, short = wf && wf.have < wf.need;
+  const tip = !short ? '' : wf.room < wf.need ? t('kpi.food_room') : t('kpi.food_fields');
+  html += `<button class="line ${flour < pop || short ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t('kpi.food', { n: food, pop }) + tip)}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
-    const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
+    const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.wood, need: w.per });
     html += `<button class="line ${bad ? 'low' : ''}" data-kpi="winter">${icon('winter')}<span>${esc(w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }))}</span></button>`;
-    const f = w.food, short = f.have < f.need;
-    const tip = !short ? '' : f.room < f.need ? t('kpi.food_room') : t('kpi.food_fields');
-    html += `<button class="line ${short ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t('kpi.food_winter', { n: f.have, need: f.need }) + tip)}</span></button>`;
   }
+  const sick = sim.s.residents.filter(r => r.health < rules.needs.sickBelow).length;
+  html += `<button class="line ${sick ? 'low' : ''}" data-kpi="people">${icon('sick')}<span>${esc(t('kpi.sick', { n: sick }))}</span></button>`;
   const waiting = sim.waitingBodies();
   if (waiting.length) html += `<button class="line low" data-kpi="bury">${icon('bodies')}<span>${esc(t('side.bury', { names: waiting.map(d => d.name).join(', ') }))}</span></button>`;
   html += `<h3>${esc(t('side.workers'))} <span>· ${esc(t('side.find'))}</span></h3><div class="jobs">`;
