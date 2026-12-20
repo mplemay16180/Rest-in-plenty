@@ -40,6 +40,8 @@
   "tool.move.carrying": "Moving the {building}. Click to drop it here.",
   "tool.path.help": "Drag to lay a path. Residents walk twice as fast on it.",
   "tool.erase.help": "Drag to remove a path, or a digging or filling site that isn't finished.",
+  "tool.undecor": "Remove decor",
+  "tool.undecor.help": "Click or drag over a tree, bush or small decor you placed to remove it. The wood isn't given back.",
   "tool.build.help": "Click to build a {building}. Hold Shift to build several.",
   "camera.help": "Pan: right-drag or WASD · Zoom: wheel · Pause: Space",
   "speed.pause": "Pause",
