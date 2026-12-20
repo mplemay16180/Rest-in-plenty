@@ -321,3 +321,14 @@ body.rushing #speed [aria-pressed=true] { box-shadow: 0 0 0 2px #f8b579 inset; }
 #side div.line.feast.on { display: grid; padding: 5px 8px; border: 1px solid #c9a24a; border-radius: 5px; margin: 0 0 5px; }
 #report li.joy { color: #f0d28a; display: flex; align-items: center; gap: 6px; }
 #report li.joy .ico { width: 24px; height: 24px; }
+/* Tuning : reglages de test (sa demande) */
+#tuning { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 5, 14, 0.76); z-index: 30; }
+#tuning .card { width: min(520px, 92vw); padding: 22px 24px; background: #151624; border: 1px solid #34365c; border-radius: 8px; line-height: 1.4; }
+#tuning h2 { font: normal 28px 'Share Tech', system-ui, sans-serif; margin: 0 0 4px; }
+#tuning .muted { color: #a08f77; font-size: 15px; margin: 0 0 12px; }
+#tuning .rows { display: grid; gap: 6px; }
+#tuning label { display: grid; grid-template-columns: 1fr 80px 70px; gap: 10px; align-items: center; }
+#tuning input { font: inherit; width: 100%; background: #07070e; color: inherit; border: 1px solid #34365c; border-radius: 4px; padding: 3px 6px; }
+#tuning small { color: #a08f77; }
+#tuning .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+#report h2 small { font-size: 16px; color: #e0a95a; }

@@ -1,11 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201211';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201211';
-import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201211';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201218';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201218';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201218';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612201211';
-import { createMusic } from './music.js?v=202612201211';
+import { createDream } from './dream.js?v=202612201218';
+import { createMusic } from './music.js?v=202612201218';
+import { TUNES, loadTuning, saveTuning, baseOf, valueOf, applyTuning, isTuned } from './tuning.js?v=202612201218';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -57,6 +58,8 @@ function updateMusic(now) {
 }
 setScenery(map);
 
+let tuning = loadTuning(); // (sa demande) reglages de test, gardes dans le navigateur
+applyTuning({ rules, buildings, map }, tuning);
 let sim = Sim.newGame(defs, map);
 let morning = null; // la sauvegarde du matin, gardee en memoire meme si le navigateur refuse d'ecrire
 const canvas = document.getElementById('world');
@@ -355,7 +358,7 @@ function showReport() {
       margin = r.unburied && r.unburied.length ? t('night.margin_unburied') : minors ? t('night.margin_minors', { n: minors }) : pickText(r.water > rules.needs.dirtyFrom || r.sprayed ? 'night.margins_dirty' : 'night.margins');
       if (!sim.s.register.some(e => e.day === r.day)) sim.s.register.push({ day: r.day, text: margin });
     }
-    card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
+    card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}${isTuned(tuning) ? ' <small>' + esc(t('tune.tuned')) + '</small>' : ''}</h2>` +
       `<ul>${lines.map(([c, s]) => c === 'trace' ? `<li><button class="link" data-act="trace">${esc(s)}</button></li>` : c === 'joy' ? `<li class="joy">${icon('joy')}${esc(s)}</li>` : `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
       `<div class="buttons"><button data-act="wake">${esc(t('night.wake'))}</button></div>`;
@@ -384,6 +387,34 @@ reportBox.addEventListener('click', e => {
 });
 
 // ---------- le registre de Mortimer ----------
+
+// ---------- Tuning : le petit panneau de reglages pour ses tests ----------
+const tuneBox = document.getElementById('tuning');
+function openTuning() {
+  showMenu(false);
+  const rows = TUNES.map(([id]) => `<label><span>${esc(t('tune.' + id))}</span>` +
+    `<input type="number" min="0" step="1" data-tune="${id}" value="${valueOf(id, tuning)}">` +
+    `<small>${esc(t('tune.base', { n: id === 'field' ? 100 : baseOf(id) }))}</small></label>`).join('');
+  tuneBox.firstElementChild.innerHTML = `<h2 id="tuneTitle">${esc(t('tune.title'))}</h2><p class="muted">${esc(t('tune.help'))}</p>` +
+    `<div class="rows">${rows}</div><div class="buttons"><button data-act="reset">${esc(t('tune.reset'))}</button><button data-act="close">${esc(t('tune.close'))}</button></div>`;
+  tuneBox.hidden = false;
+}
+tuneBox.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') tuneBox.hidden = true; }); // taper un chiffre ne declenche pas les raccourcis
+tuneBox.addEventListener('change', e => {
+  const id = e.target.dataset && e.target.dataset.tune;
+  if (!id) return;
+  const v = e.target.value === '' ? null : Math.max(0, +e.target.value);
+  const def = id === 'field' ? 100 : baseOf(id);
+  if (v == null || v === def) delete tuning[id]; else tuning[id] = v;
+  saveTuning(tuning); applyTuning({ rules, buildings, map }, tuning); renderSide();
+  if (id === 'flour') toast(t('tune.flour_next'));
+});
+tuneBox.addEventListener('click', e => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (e.target === tuneBox || act === 'close') tuneBox.hidden = true;
+  if (act === 'reset') { tuning = {}; saveTuning(tuning); applyTuning({ rules, buildings, map }, tuning); renderSide(); openTuning(); }
+});
+document.getElementById('tune').onclick = openTuning;
 
 const registryBox = document.getElementById('registry');
 function openRegistry() {
@@ -460,7 +491,7 @@ function renderSide() {
   const flour = sim.stock(rules.needs.food), food = sim.foodStock();
   const wf = k.winter && k.winter.food, short = wf && wf.have < wf.need;
   const tip = !short ? '' : wf.room < wf.need ? t('kpi.food_room') : t('kpi.food_fields');
-  html += `<button class="line ${flour < pop || short ? 'low' : ''}" data-kpi="flour" title="${esc(t('kpi.tip_food', { n: food, pop }))}">${icon('flour')}<span>${esc(t('kpi.food', { n: food, pop }) + tip)}</span></button>`;
+  html += `<button class="line ${flour < pop || short ? 'low' : ''}" data-kpi="flour" title="${esc(t('kpi.tip_food', { n: flour, pop, grain: food - flour }))}">${icon('flour')}<span>${esc(t('kpi.food', { n: flour, pop }) + tip)}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.wood, need: w.per });
