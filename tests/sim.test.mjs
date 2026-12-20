@@ -1046,3 +1046,17 @@ test('la fete : farine en plus, pas de chantier, +sante, une par saison, jamais 
   sim.s.day = 3 * quiet.rules.seasons.days + 1; // hiver de l'an 1
   assert.equal(sim.feastBlock(), 'feast.no_winter');
 });
+
+test('un porteur sans rien a porter rentre chez lui', () => {
+  const sim = Sim.newGame(quiet, map);
+  sim.s.story.fire = 0;
+  const r = sim.s.residents.find(x => x.job === 'hauler');
+  for (const b of sim.s.buildings) b.inv = {}; // rien a porter nulle part
+  const home = sim.homeOf(r);
+  assert.ok(home, 'il a un lit');
+  const door = sim.doorOf(home);
+  const before = Math.hypot(r.x - door[0], r.y - door[1]);
+  run(sim, 200);
+  const after = Math.hypot(r.x - door[0], r.y - door[1]);
+  assert.ok(after < before, `il s'approche de sa maison (${before} -> ${after})`);
+});

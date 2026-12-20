@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612201434';
+import { findPath } from './path.js?v=202612201445';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -901,9 +901,35 @@ export class Sim {
     }
   }
 
+  // (sa demande) ou rentre quelqu'un qui n'a rien a faire : sa maison de personnage, sinon le lit que
+  // la nuit lui donnerait (memes regles que endDay), sinon le coeur du village.
+  homeOf(r) {
+    const s = this.s;
+    const own = s.buildings.find(b => b.owner === r.name.toLowerCase() && !b.site && !b.hold);
+    if (own) return own;
+    if (r.kind === 'swallow') return null;
+    const huts = s.buildings.filter(b => this.def(b).beds && !b.site).sort((a, b) => a.id - b.id);
+    const beds = [];
+    for (const h of huts) for (let i = 0; i < this.def(h).beds; i++) beds.push(h);
+    let i = 0;
+    for (const x of s.residents.slice().sort((a, b) => a.id - b.id)) {
+      if (x.kind === 'swallow') continue;
+      if (x === r) return beds[i] || null;
+      i++;
+    }
+    return null;
+  }
+  goHome(r) {
+    const h = this.homeOf(r);
+    const spot = h ? this.doorOf(h) : this.nearestWalkable(this.heart());
+    if (!spot) return;
+    if (Math.hypot(r.x - spot[0], r.y - spot[1]) < 1.5 || (r.homeWait || 0) > this.s.tick) return; // deja rendu, ou chemin bloque tout a l'heure
+    if (this.goTo(r, spot) === 'blocked') r.homeWait = this.s.tick + 300;
+  }
+
   work(r) {
     const b = this.byId.get(r.work);
-    if (!b) { r.atWork = false; return say(r, 'res.no_job', {}); }
+    if (!b) { r.atWork = false; this.goHome(r); return say(r, 'res.no_job', {}); }
     const res = this.goTo(r, this.doorOf(b));
     r.atWork = res === 'arrived';
     if (res === 'arrived') say(r, 'res.working', { building: b.type });
@@ -912,9 +938,9 @@ export class Sim {
   }
 
   haul(r) {
-    if (r.wait > 0) { r.wait--; return; }
+    if (r.wait > 0) { r.wait--; if (r.status === 'res.idle' && !r.task) this.goHome(r); return; }
     if (!r.task) {
-      if (!this.pickTask(r)) { r.wait = IDLE_TICKS; say(r, 'res.idle', {}); }
+      if (!this.pickTask(r)) { r.wait = IDLE_TICKS; say(r, 'res.idle', {}); this.goHome(r); }
       return;
     }
     const t = r.task;
