@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200134';
+import { t } from './text.js?v=202612200145';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1496,6 +1496,7 @@ function drawPainted(ctx, sim, r, x, y, pose) {
   return true;
 }
 
+const facing = new Map(); // id -> true quand il regarde a gauche (pas sauvegarde : c'est seulement l'image)
 function drawAdult(ctx, sim, r, p, ui, time) {
   const { x, y } = residentPoint(r, p);
   if (spriteOf(`art/villagers/idle/${lookOf(r)}.png`)) {
@@ -1504,7 +1505,11 @@ function drawAdult(ctx, sim, r, p, ui, time) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath(); ctx.ellipse(x, y + 4, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
     const mu = ui.musing && ui.musing.id === r.id && time < ui.musing.until ? ui.musing : null;
-    if (mu && mu.faceX != null && mu.faceX < x) { // il se tourne vers la maison de Muchu
+    // (sa remarque) les images regardent vers la droite : vers la gauche, on les retourne, sinon il marche a reculons.
+    // En montant ou en descendant tout droit, il garde le dernier sens.
+    if (moving) { const dx = r.route[0][0] - r.x; if (Math.abs(dx) > 0.05) facing.set(r.id, dx < 0); }
+    const left = mu && mu.faceX != null ? mu.faceX < x : !!facing.get(r.id);
+    if (left) { // vers la gauche (ou vers la maison de Muchu)
       ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); drawPainted(ctx, sim, r, x, y, pose); ctx.restore();
     } else drawPainted(ctx, sim, r, x, y, pose);
     if (r.carry) drawCarry(ctx, sim, r.carry.good, x, y - LOOK_H - 8, 22);

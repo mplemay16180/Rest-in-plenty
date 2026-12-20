@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200134';
+import { findPath } from './path.js?v=202612200145';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -380,7 +380,7 @@ export class Sim {
     for (const r of this.s.residents) {
       const t = r.task;
       if (t && t.phase === 'pickup' && (t.src === b.id || t.dst === b.id)) { this.release(t); r.task = null; r.route = null; }
-      else if (t && t.phase === 'deliver' && t.dst === b.id) { t.dst = null; t.lostType = b.type; r.route = null; }
+      else if (t && t.phase === 'deliver' && t.dst === b.id) { b.resIn[t.good] -= t.qty; t.dst = null; t.lostType = b.type; r.route = null; }
     }
   }
 
@@ -825,15 +825,20 @@ export class Sim {
 
   walk(r) {
     if (!r.route || !r.route.length) return;
-    const [tx, ty] = r.route[0];
-    const c = this.cost(tx, ty);
-    if (c === Infinity) { r.route = null; return; }
+    // (sa remarque : la demarche saccadait) le reste du pas continue vers la case suivante,
+    // au lieu de s'arreter net sur chaque case (un pas presque perdu a chaque case)
     const sick = r.health < this.rules.needs.sickBelow;
-    const step = DT / c * (sick ? this.rules.needs.sickSpeed : 1) * this.speedOf(r);
-    const dx = tx - r.x, dy = ty - r.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist <= step) { r.x = tx; r.y = ty; r.route.shift(); }
-    else { r.x += dx / dist * step; r.y += dy / dist * step; }
+    let left = DT * (sick ? this.rules.needs.sickSpeed : 1) * this.speedOf(r); // en temps : la vitesse depend du sol de chaque case
+    while (left > 1e-9 && r.route && r.route.length) {
+      const [tx, ty] = r.route[0];
+      const c = this.cost(tx, ty);
+      if (c === Infinity) { r.route = null; return; }
+      const step = left / c;
+      const dx = tx - r.x, dy = ty - r.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= step) { r.x = tx; r.y = ty; r.route.shift(); left -= dist * c; }
+      else { r.x += dx / dist * step; r.y += dy / dist * step; left = 0; }
+    }
   }
 
   work(r) {
