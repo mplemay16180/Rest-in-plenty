@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201209';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201209';
-import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201209';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201211';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201211';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201211';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612201209';
-import { createMusic } from './music.js?v=202612201209';
+import { createDream } from './dream.js?v=202612201211';
+import { createMusic } from './music.js?v=202612201211';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -449,7 +449,7 @@ function renderSide() {
       `<span class="num">${n}<small>/${cap}</small></span>` +
       `<span class="trend">${net < 0 ? '▼' : '▲'} ${net < 0 ? '−' + -net : '+' + net}</span></button>`;
   }
-  html += `<h3>${esc(t('side.village'))}</h3>`;
+  html += `<h3>${esc(t('side.village'))} <span>· ${esc(t('side.village_hint'))}</span></h3>`;
   const B = k.beds;
   const burnt = sim.s.buildings.filter(b => b.hold && b.burnt).length; // maisons brulees qui attendent ton ordre
   html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds" title="${esc(t('kpi.tip_beds', B))}">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;

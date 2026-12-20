@@ -292,6 +292,7 @@
   "debug.year2": "Test shortcut: spring of year 2.",
   "side.resources": "Resources",
   "side.village": "Village",
+  "side.village_hint": "stock / daily",
   "side.workers": "Workers",
   "side.gauge_tip": "{good}: {n} / {cap} in store. {trend}",
   "side.trend": "+{made} a day",
