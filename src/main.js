@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200039';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200039';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200039';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200048';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200048';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200048';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200039';
-import { createMusic } from './music.js?v=202612200039';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200039';
+import { createDream } from './dream.js?v=202612200048';
+import { createMusic } from './music.js?v=202612200048';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200048';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -748,12 +748,25 @@ function dropHeld() {
       const other = res.replaced != null && sim.s.residents.find(x => x.id === res.replaced);
       if (other) msg += ' ' + t('hand.replaced', { name: other.name });
       toast(msg);
+      muse(r);
     }
   } else {
     sim.dropResident(id, ...toTile(wx, wy + 14));
   }
   prev.delete(id);
   updateHelp();
+}
+
+// (son idee) le pouvoir de Muchu : 1 fois sur 5, le villageois depose ne sait pas d'ou lui vient l'idee.
+// Une phrase par personnage et par acte (acte 1 leger, acte 2 et plus trouble) ; Muchu ne dit rien.
+// Pip et Mortimer se tournent vers la maison de Muchu.
+function muse(r) {
+  if (r.name === 'Muchu' || Math.random() >= 0.2) return;
+  const lines = textList('muse.' + (sim.isCast(r) && textList('muse.' + r.name).length ? r.name : 'other'));
+  if (!lines.length) return;
+  const home = sim.s.buildings.find(b => b.owner === 'muchu');
+  ui.musing = { id: r.id, text: lines[Math.min(lines.length, sim.act()) - 1], until: performance.now() + 5000,
+    faceX: ['Pip', 'Mortimer'].includes(r.name) && home ? (home.x + 1) * TW : null };
 }
 
 // un petit cri, plus ou moins aigu selon le villageois

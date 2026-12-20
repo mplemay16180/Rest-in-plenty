@@ -319,6 +319,13 @@
   "story.agatha_lifted": "It heard me.",
   "story.margin_agatha": "Agatha reports that she was lifted into the air. Note in margin: Several witnesses. I was not one of them.",
   "story.margin_barrels": "A mole trader was seen at the edge of the valley. Note in margin: She smells of the hill.",
+  "muse.Marta": ["Hm. Good idea, that. Mine, obviously.", "I don't remember choosing this. I'm tired, that's all."],
+  "muse.Juniper": ["My paws knew where to go before I did.", "Sometimes it feels like someone's holding my paw. A big, gentle one."],
+  "muse.Barnaby": ["Funny, I was just heading here anyway!", "Third time this week my feet went somewhere on their own. Should I worry?"],
+  "muse.Agatha": ["Instinct. Old as the hill.", "It moved me again. It hears us. It chooses us."],
+  "muse.Pip": ["Whoa! Something told me to! Was it you?", "Whoa! Something told me to! Was it you?"],
+  "muse.Mortimer": ["Noted. I do not recall deciding that.", "Another unscheduled decision. Filed under: the usual suspect."],
+  "muse.other": ["Huh. Right. This is where I'm needed.", "Everyone here says 'instinct'. Everyone. Strange word for a whole village."],
   "say.Muchu": [
     "Sorry... I fell asleep.",
     "I wasn't asleep.",

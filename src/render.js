@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200039';
+import { t } from './text.js?v=202612200048';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1029,6 +1029,12 @@ export function drawWorld(ctx, sim, view, ui, time) {
     bubble(ctx, p.x, p.y - 34, t(r.status, r.vars), '#e0705a', view.zoom);
   }
 
+  // ---- (le pouvoir de Muchu) la petite phrase du villageois qu'on vient de deposer ----
+  if (ui.musing && time < ui.musing.until) {
+    const r = sim.s.residents.find(x => x.id === ui.musing.id);
+    if (r) { const p = residentPoint(r, ui.positions.get(r.id)); bubble(ctx, p.x, p.y - LOOK_H - 6, ui.musing.text, '#b9a7e0', view.zoom); }
+  }
+
   // ---- le villageois dans la main, par-dessus tout ----
   if (ui.held) {
     const r = sim.s.residents.find(x => x.id === ui.held.id);
@@ -1481,7 +1487,10 @@ function drawAdult(ctx, sim, r, p, ui, time) {
     const pose = moving ? WALK[Math.floor(time / 200 + r.id) % 4] : 'idle';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath(); ctx.ellipse(x, y + 4, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    drawPainted(ctx, sim, r, x, y, pose);
+    const mu = ui.musing && ui.musing.id === r.id && time < ui.musing.until ? ui.musing : null;
+    if (mu && mu.faceX != null && mu.faceX < x) { // il se tourne vers la maison de Muchu
+      ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); drawPainted(ctx, sim, r, x, y, pose); ctx.restore();
+    } else drawPainted(ctx, sim, r, x, y, pose);
     if (r.carry) drawCarry(ctx, sim, r.carry.good, x, y - LOOK_H - 8, 22);
     const sel = ui.selected && ui.selected.kind === 'r' && ui.selected.id === r.id;
     if (sel || (ui.hover && ui.hover.kind === 'r' && ui.hover.id === r.id)) {
