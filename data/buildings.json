@@ -48,7 +48,11 @@
         },
         "seconds": 18
       }
-    }
+    },
+    "cost": {
+      "wood": 2
+    },
+    "build": 20
   },
   "granary": {
     "size": [
@@ -75,7 +79,11 @@
       "icon": "🏚",
       "sprite": "art/buildings/granary.png",
       "width": 2.2
-    }
+    },
+    "cost": {
+      "wood": 8
+    },
+    "build": 50
   },
   "mill": {
     "size": [
@@ -114,7 +122,12 @@
         0.921
       ],
       "width": 2.65
-    }
+    },
+    "cost": {
+      "wood": 10,
+      "straw": 4
+    },
+    "build": 70
   },
   "foodstore": {
     "size": [
@@ -135,7 +148,11 @@
       "icon": "🍞",
       "sprite": "art/buildings/foodstore.png",
       "width": 2.3
-    }
+    },
+    "cost": {
+      "wood": 6
+    },
+    "build": 40
   },
   "well": {
     "size": [
@@ -158,7 +175,11 @@
         0.913
       ],
       "width": 1.16
-    }
+    },
+    "cost": {
+      "wood": 4
+    },
+    "build": 30
   },
   "lumberhut": {
     "size": [
@@ -192,7 +213,11 @@
         0.884
       ],
       "width": 2.56
-    }
+    },
+    "cost": {
+      "wood": 4
+    },
+    "build": 30
   },
   "hut": {
     "size": [
@@ -322,7 +347,11 @@
       ],
       "width": 2.43
     },
-    "menu": "terrain"
+    "menu": "terrain",
+    "cost": {
+      "wood": 1
+    },
+    "build": 20
   },
   "dig": {
     "size": [

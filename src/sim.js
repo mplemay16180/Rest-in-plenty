@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200056';
+import { findPath } from './path.js?v=202612200102';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -654,7 +654,7 @@ export class Sim {
   // ---------- chantiers ----------
 
   // Un chantier deplace ne demande aucun materiau ; il se remonte en la moitie du temps.
-  siteCost(b) { return b.moved ? {} : b.upgrading ? this.rules.tier2.upgrade : b.derelict ? this.repairCost(b) : this.def(b).cost; }
+  siteCost(b) { return b.moved ? {} : b.upgrading ? this.rules.tier2.upgrade : b.derelict ? this.repairCost(b) : this.def(b).spansWater && b.len ? Object.fromEntries(Object.entries(this.def(b).cost).map(([g, n]) => [g, n * b.len])) : this.def(b).cost; } // un pont : le prix par case
   // un batiment delabre : la moitie de son prix (arrondie vers le haut), ou 2 bois s'il etait gratuit
   repairCost(b) {
     const c = Object.entries(this.def(b).cost || {}).filter(([, n]) => n > 0);

@@ -595,7 +595,7 @@ test('deplacer : pas de materiaux, mais un chantier a remonter le soir ; le bois
   assert.ok(field.site && field.moved && field.felled > 0);
   assert.equal(sim.totalGoods('wood'), wood, 'pas de bois gratuit tout de suite');
   assert.deepEqual(sim.siteCost(field), {}, 'aucun materiau');
-  assert.equal(sim.siteSeconds(field), defs.rules.move.baseSeconds * defs.rules.move.factor);
+  assert.equal(sim.siteSeconds(field), (defs.buildings.field.build || defs.rules.move.baseSeconds) * defs.rules.move.factor);
   const felled = field.felled;
   // le moulin deplace ne moud plus tant qu'il est en chantier
   assert.ok(sim.move(mill.id, 17, 12).ok);
@@ -950,7 +950,7 @@ test('(sa demande) delabre au depart : rien tant que le joueur ne repare pas ; d
   const field = sim.s.buildings.find(b => b.type === 'field' && b.derelict);
   assert.ok(hut && field && hut.hold && hut.site, 'la hutte et le champ delabres sont en attente');
   assert.deepEqual(sim.siteCost(hut), { wood: 3, straw: 2 }, 'la moitie du prix de la hutte');
-  assert.deepEqual(sim.siteCost(field), { wood: 2 }, 'un champ gratuit coute 2 bois a reparer');
+  assert.deepEqual(sim.siteCost(field), { wood: 1 }, 'la moitie du prix du champ');
   assert.deepEqual(sim.needs(hut), {}, 'rien n\'est livre avant l\'ordre');
   assert.ok(sim.repair(hut.id) && !hut.hold);
   hut.inv = { wood: 3, straw: 2 };
