@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201218';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201218';
-import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201218';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201434';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201434';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201434';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612201218';
-import { createMusic } from './music.js?v=202612201218';
-import { TUNES, loadTuning, saveTuning, baseOf, valueOf, applyTuning, isTuned } from './tuning.js?v=202612201218';
+import { createDream } from './dream.js?v=202612201434';
+import { createMusic } from './music.js?v=202612201434';
+import { TUNES, loadTuning, saveTuning, baseOf, valueOf, applyTuning, isTuned } from './tuning.js?v=202612201434';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -118,7 +118,7 @@ for (const [tool, key, ground, mark] of TERRAIN_TOOLS.slice().reverse()) {
 // (sa demande) l'onglet Decor : arbres, buissons, petits decors ; ca coute du bois
 const DECOR_MENU = [['maple', 'art/trees/maple_summer.webp'], ['birch', 'art/trees/birch_summer.webp'], ['willow', 'art/trees/willow_summer.webp'],
   ...[1, 2, 3, 4].map(i => ['bush_' + i, `art/forest/bush_${i}.webp`]),
-  ...Array.from({ length: 16 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')).map(k => [k, `art/small/${k}.webp`])];
+  ...Array.from({ length: 20 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')).map(k => [k, `art/small/${k}.webp`])];
 { // (sa demande) enlever le decor qu'on a pose, en premier dans l'onglet
   const b = document.createElement('button');
   b.dataset.tool = 'undecor'; b.dataset.tab = 'decor'; b.title = t('tool.undecor');

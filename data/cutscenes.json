@@ -203,5 +203,71 @@
       "text": "cut.feast.3",
       "move": "out"
     }
+  ],
+  "gallery_dark": [
+    {
+      "img": "art/story/gallery_01.jpg",
+      "text": "cut.gallery_dark.1",
+      "move": "in"
+    }
+  ],
+  "gallery_flow": [
+    {
+      "img": "art/story/gallery_02.jpg",
+      "text": "cut.gallery_flow.1",
+      "move": "in"
+    }
+  ],
+  "gallery_sealed": [
+    {
+      "img": "art/story/gallery_03.jpg",
+      "text": "cut.gallery_sealed.1",
+      "move": "out"
+    }
+  ],
+  "muchu_night": [
+    {
+      "img": "art/story/muchu_night_01.jpg",
+      "text": "cut.muchu_night.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/muchu_night_02.jpg",
+      "text": "cut.muchu_night.2",
+      "move": "out"
+    }
+  ],
+  "lifted_reopen": [
+    {
+      "img": "art/story/lifted_reopen_01.jpg",
+      "text": "cut.lifted_reopen.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/lifted_reopen_02.jpg",
+      "text": "cut.lifted_reopen.2",
+      "move": "out"
+    }
+  ],
+  "letter_last": [
+    {
+      "img": "art/story/letter_last.jpg",
+      "text": "cut.letter_last.1",
+      "move": "in"
+    }
+  ],
+  "choice_seal": [
+    {
+      "img": "art/story/choice_seal.jpg",
+      "text": "cut.choice_seal.1",
+      "move": "out"
+    }
+  ],
+  "choice_plenty": [
+    {
+      "img": "art/story/choice_plenty.jpg",
+      "text": "cut.choice_plenty.1",
+      "move": "out"
+    }
   ]
 }

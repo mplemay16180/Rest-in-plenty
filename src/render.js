@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612201218';
+import { t } from './text.js?v=202612201434';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1385,7 +1385,7 @@ export const RIVER = {
   rapids_1: [3.4, true], rapids_2: [3.4, true], rapids_3: [3.4, true]
 };
 // (son art, suite 8) les petits decors a semer : fleurs, champignons, buissons, dechets ; on marche dessus
-export const SMALL = Object.fromEntries([...Array.from({ length: 16 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')), 'bush_1', 'bush_2', 'bush_3', 'bush_4'].map(k => [k, [0, false]]));
+export const SMALL = Object.fromEntries([...Array.from({ length: 20 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')), 'bush_1', 'bush_2', 'bush_3', 'bush_4'].map(k => [k, [0, false]]));
 export const smallSrc = k => k.startsWith('bush') ? `art/forest/${k}.webp` : `art/small/${k}.webp`;
 function drawRiverPiece(ctx, kind, x, y) {
   const small = SMALL[kind], img = spriteOf(small ? smallSrc(kind) : `art/river/${kind}.webp`);
