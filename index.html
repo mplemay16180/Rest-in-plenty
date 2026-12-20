@@ -9,7 +9,7 @@
 </head>
 <body>
 <canvas id="world"></canvas>
-<button id="goal" type="button"></button>
+<div id="goal" role="button" tabindex="0"><span id="goalText"></span><button id="goalSkip" type="button" data-t="tut.skip"></button></div>
 
 <header id="top">
   <div class="brand"><h1 data-t="game.title"></h1></div>
@@ -20,8 +20,8 @@
     <button data-speed="3" data-t="speed.fast"></button>
   </div>
   <div class="group" id="quick">
-    <button id="people"><kbd>5</kbd><span data-t="tool.people"></span></button>
-    <button id="registryBtn"><kbd>R</kbd><span data-t="registry.open"></span></button>
+    <button id="people"><kbd>5</kbd> <span data-t="tool.people"></span></button>
+    <button id="registryBtn"><kbd>R</kbd> <span data-t="registry.open"></span></button>
   </div>
   <div class="group" id="menuWrap">
     <button id="menuBtn" aria-expanded="false" data-t="menu.open"></button>
@@ -52,6 +52,6 @@
 <div id="cutscene" hidden><div class="frames"></div><p class="line"></p><p class="hint"></p></div>
 <div id="report" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="reportTitle"></div></div>
 
-<script type="module" src="src/main.js?v=202612200256"></script>
+<script type="module" src="src/main.js?v=202612201148"></script>
 </body>
 </html>

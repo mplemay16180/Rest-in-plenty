@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200256';
+import { t } from './text.js?v=202612201148';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -831,7 +831,9 @@ function drawFrameFront(ctx, sim, view) { // par-dessus les bords de la carte
   }
 }
 
+let bubbleView = null; // pour garder les bulles hors des panneaux
 export function drawWorld(ctx, sim, view, ui, time) {
+  bubbleView = view;
   smallView = view.zoom * (view.dpr || 1) <= 0.85; // une bordure fait 432 px a l'echelle 1, sa copie reduite 450 px
   const { width, height } = sim.s;
   ctx.fillStyle = '#0b1013';
@@ -1647,10 +1649,20 @@ function bubble(ctx, x, y, text, color, zoom) {
   ctx.translate(x, y); ctx.scale(s, s);
   ctx.font = '15px "Share Tech", system-ui, sans-serif';
   const w = ctx.measureText(text).width + 22;
+  // decale la bulle (pas la pointe) pour qu'elle reste dans la partie visible
+  let dx = 0;
+  const v = bubbleView;
+  if (v && v.cssW) {
+    const left = v.camX + (v.safeL || 0) / v.zoom + 4 / v.zoom, right = v.camX + (v.cssW - (v.safeR || 0)) / v.zoom - 4 / v.zoom;
+    const half = w / 2 * s;
+    if (x + half > right) dx = (right - half - x) / s;
+    if (x - half + dx * s < left) dx = (left + half - x) / s;
+  }
+  ctx.translate(dx, 0);
   ctx.fillStyle = 'rgba(14, 20, 22, 0.92)';
   roundRect(ctx, -w / 2, -24, w, 20, 6); ctx.fill();
   ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-5, -4); ctx.lineTo(0, 2); ctx.lineTo(5, -4); ctx.fillStyle = 'rgba(14, 20, 22, 0.92)'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-5 - dx, -4); ctx.lineTo(-dx, 2); ctx.lineTo(5 - dx, -4); ctx.fillStyle = 'rgba(14, 20, 22, 0.92)'; ctx.fill();
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.arc(-w / 2 + 10, -14, 3.5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f4e8ce';

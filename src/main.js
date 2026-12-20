@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200256';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200256';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200256';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201148';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201148';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201148';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200256';
-import { createMusic } from './music.js?v=202612200256';
+import { createDream } from './dream.js?v=202612201148';
+import { createMusic } from './music.js?v=202612201148';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -34,12 +34,13 @@ const showFolds = () => {
   document.body.classList.toggle('no-tools', !!folded.tools); document.body.classList.toggle('no-side', !!folded.side);
   document.getElementById('foldTools').textContent = folded.tools ? '▶' : '◀';
   document.getElementById('foldSide').textContent = folded.side ? '◀' : '▶';
+  // (retour de jeu) les bulles restent dans la partie visible de la carte, hors des panneaux
+  view.safeL = folded.tools ? 0 : 300; view.safeR = folded.side ? 0 : 260;
 };
 for (const [id, key] of [['foldTools', 'tools'], ['foldSide', 'side']]) document.getElementById(id).onclick = () => {
   folded[key] = !folded[key]; showFolds();
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch { /* tant pis */ }
 };
-showFolds();
 const soundBtn = document.getElementById('sound');
 const showSound = () => { soundBtn.textContent = music.muted ? '🔇' : '🔊'; soundBtn.setAttribute('aria-pressed', String(!music.muted)); };
 showSound();
@@ -61,6 +62,7 @@ let morning = null; // la sauvegarde du matin, gardee en memoire meme si le navi
 const canvas = document.getElementById('world');
 const ctx = canvas.getContext('2d');
 const view = { camX: 0, camY: 0, zoom: 1, cssW: 0, cssH: 0, dpr: 1 };
+showFolds();
 const ui = {
   tool: 'select', buildType: null, selected: null, hover: null, hoverTile: null,
   moving: null, grab: [0, 0], ghost: null, positions: new Map(), speed: 1,
@@ -77,7 +79,8 @@ for (const type of Object.keys(buildings)) {
   const b = document.createElement('button');
   b.dataset.build = type;
   b.dataset.tab = def.menu || 'buildings';
-  b.title = t('building.' + type);
+  // (retour de jeu) l'infobulle : ce que ca fait, qui y travaille, et quand on le batit
+  b.title = [t('building.' + type), has('tip.' + type) ? t('tip.' + type) : '', def.worker ? t('tip.worker', { job: def.worker }) : '', def.build ? t('tip.when') : ''].filter(Boolean).join('\n');
   if (def.look && def.look.sprite) {
     const img = document.createElement('img');
     img.src = def.look.sprite; img.alt = ''; img.draggable = false;
@@ -122,7 +125,7 @@ const DECOR_MENU = [['maple', 'art/trees/maple_summer.webp'], ['birch', 'art/tre
 for (const [kind, src] of DECOR_MENU) {
   const b = document.createElement('button');
   b.dataset.tool = 'decor'; b.dataset.decor = kind; b.dataset.tab = 'decor';
-  const name = t('decor.' + kind.replace(/_\d+$/, ''));
+  const name = kind.startsWith('small_') ? t('decor.' + kind) : t('decor.' + kind.replace(/_\d+$/, ''));
   b.title = name;
   b.innerHTML = `<img src="${src}" alt="" draggable="false"><span>${esc(name)}</span><span class="cost">${sim0Cost(kind)} ${esc(t('good.wood'))}</span>`;
   buildBox.append(b);
@@ -177,14 +180,22 @@ document.getElementById('save').onclick = () => {
   try { localStorage.setItem(SAVE_KEY, sim.save()); toast(t('menu.saved')); } catch { toast(t('menu.no_storage')); }
 };
 document.getElementById('load').onclick = () => loadSaved();
-// la partie sauvegardee (sinon la sauvegarde du matin) ; false s'il n'y en a pas
+// (retour de jeu) la plus recente des deux : la sauvegarde a la main ou celle du matin ; null s'il n'y en a pas
 function savedGame() {
-  try { const d = localStorage.getItem(SAVE_KEY); if (d) return { data: d, key: 'menu.loaded' }; const m = localStorage.getItem(MORNING_KEY); return m ? { data: m, key: 'menu.loaded_morning' } : null; } catch { return null; }
+  let best = null;
+  for (const [k, key] of [[SAVE_KEY, 'menu.loaded'], [MORNING_KEY, 'menu.loaded_morning']]) {
+    let d = null;
+    try { d = localStorage.getItem(k); } catch { return null; }
+    if (!d) continue;
+    let when = 0;
+    try { const o = JSON.parse(d); when = (o.day || 0) * 1e7 + (o.dayTick || 0); } catch { continue; }
+    if (!best || when > best.when) best = { data: d, key, when };
+  }
+  return best;
 }
 function loadSaved() {
-  let data = null;
-  let key = 'menu.loaded';
-  try { data = localStorage.getItem(SAVE_KEY); if (!data) { data = localStorage.getItem(MORNING_KEY); key = 'menu.loaded_morning'; } } catch { return toast(t('menu.no_storage')); }
+  const found = savedGame();
+  const data = found && found.data, key = found && found.key;
   if (!data) return toast(t('menu.no_save'));
   try { sim = Sim.load(defs, data); } catch (err) { console.error(err); return toast(t('menu.load_failed')); }
   reportBox.hidden = true; reportShown = false;
@@ -440,19 +451,19 @@ function renderSide() {
   html += `<h3>${esc(t('side.village'))}</h3>`;
   const B = k.beds;
   const burnt = sim.s.buildings.filter(b => b.hold && b.burnt).length; // maisons brulees qui attendent ton ordre
-  html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;
+  html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds" title="${esc(t('kpi.tip_beds', B))}">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;
   // (sa demande) l'eau, le souper de ce soir, les malades : d'un coup d'oeil
   const pop = sim.s.residents.length, cap = sim.waterCap();
-  html += `<button class="line ${pop > cap ? 'low' : ''}" data-kpi="water">${icon('water')}<span>${esc(t('kpi.water', { n: pop, cap }))}</span></button>`;
+  html += `<button class="line ${pop > cap ? 'low' : ''}" data-kpi="water" title="${esc(t('kpi.tip_water', { n: pop, cap }))}">${icon('water')}<span>${esc(t('kpi.water', { n: pop, cap }))}</span></button>`;
   // (sa regle) chaque ligne = ce qu'on a / ce qu'il faut par jour
   const flour = sim.stock(rules.needs.food), food = sim.foodStock();
   const wf = k.winter && k.winter.food, short = wf && wf.have < wf.need;
   const tip = !short ? '' : wf.room < wf.need ? t('kpi.food_room') : t('kpi.food_fields');
-  html += `<button class="line ${flour < pop || short ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t('kpi.food', { n: food, pop }) + tip)}</span></button>`;
+  html += `<button class="line ${flour < pop || short ? 'low' : ''}" data-kpi="flour" title="${esc(t('kpi.tip_food', { n: food, pop }))}">${icon('flour')}<span>${esc(t('kpi.food', { n: food, pop }) + tip)}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.wood, need: w.per });
-    html += `<button class="line ${bad ? 'low' : ''}" data-kpi="winter">${icon('winter')}<span>${esc(w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }))}</span></button>`;
+    html += `<button class="line ${bad ? 'low' : ''}" data-kpi="winter" title="${esc(t('kpi.tip_wood', { n: w.wood, per: w.per }))}">${icon('winter')}<span>${esc(w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }))}</span></button>`;
   }
   const sick = sim.s.residents.filter(r => r.health < rules.needs.sickBelow).length;
   html += `<button class="line ${sick ? 'low' : ''}" data-kpi="people">${icon('sick')}<span>${esc(t('kpi.sick', { n: sick }))}</span></button>`;
@@ -464,9 +475,9 @@ function renderSide() {
   const jobs = [['farmer'], ['miller'], ['woodcutter'], ...(sim.tier() >= 2 ? [['quarrier'], ['digger']] : []), ...(all.some(r => r.job === 'healer') || sim.s.buildings.some(b => sim.def(b).care) ? [['healer']] : []), ['hauler', all.filter(r => r.job === 'hauler' && !sim.isIdle(r)).length], ['idle', idle], ['child', all.filter(r => r.job === 'child').length]];
   for (const [job, count] of jobs) {
     const n = count != null ? count : all.filter(r => r.job === job).length;
-    html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-job="${job}" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t('side.job.' + job))}</small></button>`;
+    html += `<button class="job ${job === 'idle' && n ? 'warn' : ''}" data-job="${job}" title="${esc(t('side.job.' + job))}">${icon(job)}<b>${n}</b><small>${esc(t(n === 1 && has('side.job1.' + job) ? 'side.job1.' + job : 'side.job.' + job))}</small></button>`;
   }
-  html += `</div><p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0 }))}</p>`;
+  html += `</div><p class="muted">${esc(t('panel.stats', { grain: sim.s.stats.grain || 0, flour: sim.s.stats.flour || 0, eaten: sim.s.stats.eaten || 0, built: sim.s.stats.built || 0, homes: (sim.s.stats.built || 0) === 1 ? t('word.home') : t('word.homes') }))}</p>`;
   const el = document.getElementById('side');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
@@ -953,6 +964,10 @@ panel.addEventListener('change', e => {
   }
   renderPanel();
 });
+let panelPressed = false;
+panel.addEventListener('pointerdown', () => { panelPressed = true; });
+addEventListener('pointerup', () => { panelPressed = false; });
+addEventListener('pointercancel', () => { panelPressed = false; });
 // le X reagit des qu'on appuie : la fiche se redessine souvent (chiffres en direct) et un simple clic se perdait
 panel.addEventListener('pointerdown', e => {
   if (e.button === 0 && e.target.classList.contains('close')) { e.preventDefault(); ui.selected = null; renderPanel(); }
@@ -1048,8 +1063,14 @@ function renderPeople() {
       `<td><span class="bar health" title="${Math.round(r.health)}"><i style="width:${r.health}%;${r.health < sick ? 'background:#b8c43a' : ''}"></i></span></td>` +
       `<td class="doing">${doingIcon(r)}${esc(t(r.status, r.vars))}</td>` +
       `<td>${jobSelect(r)}</td></tr>`).join('') + `</table>`;
-  const empty = sim.s.buildings.filter(b => sim.def(b).worker && !b.site && !all.some(r => r.work === b.id));
-  if (empty.length) html += `<p class="warn">${esc(t('people.nobody', { posts: empty.map(b => t('building.' + b.type).toLowerCase()).join(t('people.nobody_join')) }))}</p>`;
+  // (retour de jeu) les postes vides, comptes par sorte ; pas les delabres ni les chantiers
+  const empty = sim.s.buildings.filter(b => sim.def(b).worker && !b.site && !b.hold && !b.derelict && !all.some(r => r.work === b.id));
+  const byType = new Map();
+  for (const b of empty) byType.set(b.type, (byType.get(b.type) || 0) + 1);
+  for (const [type, n] of byType) {
+    const job = sim.def({ type }).worker;
+    html += `<p class="warn">${esc(t(n === 1 ? 'people.nobody_one' : 'people.nobody_many', { n, building: type, job }))}</p>`;
+  }
   if (sim.s.familyWaiting) html += `<p class="warn">${esc(t('night.family_waiting', sim.s.familyWaiting))}</p>`;
   else if (!sim.s.familyJoined) html += `<p class="muted flavor">${esc(t('people.family_later'))}</p>`;
   html += `<p class="muted">${esc(t('people.help'))}</p>`;
@@ -1146,6 +1167,7 @@ function renderPanel() {
       html += `<p class="muted">${esc(t('panel.crop_help'))}</p>`;
     }
     if (d.care) html += `<p class="muted">${esc(t('panel.care_help', { n: d.care, heal: rules.care.heal }))}</p>`;
+    if (d.care && !sim.s.buildings.some(f => f.crop === 'herbs')) html += `<p class="warn">${esc(t('panel.care_no_herbs'))}</p>`; // (retour de jeu) d'ou viennent les herbes
     if (d.farm) {
       html += `<div class="row"><span>${esc(t('panel.fertility'))}</span><span class="bar"><i style="width:${b.fert}%;background:${b.fert < 40 ? '#b39a6a' : '#7d8f3a'}"></i></span><span>${b.fert}%</span></div>`;
       html += `<p class="muted">${esc(t('panel.yield', { n: Math.round(100 * sim.yieldOf(b)) }))}</p>`;
@@ -1192,6 +1214,7 @@ function renderPanel() {
   }
   if (html) html = `<button class="close" aria-label="Close">×</button>` + html;
   if (document.activeElement && document.activeElement.classList.contains('jobSel') && html.includes('jobSel')) return; // le menu Job est ouvert : on n'y touche pas
+  if (panelPressed && html.includes('jobSel')) return; // (retour de jeu) bouton de souris enfonce sur la fiche : on attend qu'il soit relache
   panel.classList.toggle('wide', !!sel && sel.kind === 'pop');
   if (panel.innerHTML !== html) panel.innerHTML = html;
   panel.hidden = !html;
@@ -1202,23 +1225,37 @@ function renderPanel() {
 let last = performance.now(), acc = 0, panelTimer = 0;
 const prev = new Map();
 
-// Mini tutoriel : un seul objectif, qui s'efface une fois atteint
+// Depart guide (retour de jeu, son oui) : 3 objectifs, un a la fois, qui se cochent tout seuls.
+// Jamais bloquant : le bouton Skip le termine. Puis une derniere phrase qui s'efface.
+// s.tutorial = numero de l'etape (1-3), 4 = phrase de fin, 'done' = fini.
 const goalEl = document.getElementById('goal');
-let goalDoneAt = null;
+const goalText = document.getElementById('goalText');
+let goalDoneAt = null, goalShownStep = null;
+const TUT = [
+  null,
+  { key: 'tut.job', done: () => { const m = sim.s.residents.find(r => r.name === 'Muchu'); return m ? m.work != null : !sim.s.residents.some(r => sim.isIdle(r)); } },
+  { key: 'tut.flour', done: () => ui.selected && ui.selected.kind === 'kpi' && ui.selected.id === 'flour' },
+  { key: 'tut.build', done: () => (sim.s.placed || 0) > 0 },
+];
 function updateGoal(now) {
-  const g = sim.s.firstGrain;
-  if (!g) {
-    goalDoneAt = null; goalEl.classList.remove('faded', 'done');
-    const c = grainCarrier();
-    goalEl.textContent = c ? t('goal.first_grain_follow', { name: c.name }) : t('goal.first_grain');
-    goalEl.hidden = false;
-    return;
+  const s = sim.s;
+  if (s.tutorial == null) s.tutorial = s.day === 1 && !s.firstGrain ? 1 : 'done'; // une vieille partie : rien a montrer
+  if (s.tutorial === 'done') { goalEl.hidden = true; return; }
+  if (s.tutorial >= 1 && s.tutorial <= 3) {
+    if (TUT[s.tutorial].done()) { s.tutorial++; }
   }
-  if (goalDoneAt === null) goalDoneAt = sim.s.day === g.day ? now : -1e9; // une vieille partie : deja fait, rien a montrer
-  goalEl.textContent = t('goal.first_grain_done', { name: g.name });
-  goalEl.classList.add('done');
-  goalEl.classList.toggle('faded', now - goalDoneAt > 20000);
+  if (s.tutorial !== goalShownStep) { goalShownStep = s.tutorial; goalDoneAt = now; goalEl.classList.remove('faded'); }
+  if (s.tutorial === 4) {
+    goalText.textContent = t('tut.end');
+    goalEl.classList.add('done');
+    if (now - goalDoneAt > 15000) { goalEl.classList.add('faded'); if (now - goalDoneAt > 17500) s.tutorial = 'done'; }
+  } else {
+    goalText.textContent = t(TUT[s.tutorial].key);
+    goalEl.classList.remove('done');
+  }
+  goalEl.hidden = false;
 }
+document.getElementById('goalSkip').onclick = e => { e.stopPropagation(); sim.s.tutorial = 'done'; goalEl.hidden = true; };
 // celui qui porte du grain vers le moulin (le tutoriel le montre d'un cercle)
 function grainCarrier() {
   return sim.s.residents.find(r => r.task && r.task.good === 'grain' && sim.byId.get(r.task.dst)?.type === 'mill');
@@ -1233,12 +1270,12 @@ function drawGoalRing(now) {
   ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 16 * k, 8 * k, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
-// cliquer l'objectif amene la vue sur le porteur
+// cliquer l'objectif aide : montre Muchu, ouvre la fiche de la farine, ou l'onglet Buildings
 goalEl.onclick = () => {
-  const c = grainCarrier();
-  if (!c) return;
-  const p = residentPoint(c, ui.positions.get(c.id));
-  view.camX = p.x - view.cssW / 2 / view.zoom; view.camY = p.y - view.cssH / 2 / view.zoom;
+  const st = sim.s.tutorial;
+  if (st === 1) { const m = sim.s.residents.find(r => r.name === 'Muchu'); if (m) goTo(m); }
+  else if (st === 2) { ui.selected = { kind: 'kpi', id: 'flour' }; renderPanel(); }
+  else if (st === 3) showTab('buildings');
 };
 
 // l'ecran titre (son panorama) : le temps attend qu'on commence
@@ -1252,7 +1289,7 @@ titleContinue.onclick = () => {
 };
 document.getElementById('titleBegin').onclick = () => {
   titleUp = false; document.getElementById('title').hidden = true;
-  if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; startStory(); } // une nouvelle partie
+  if (sim.s.day === 1 && !sim.s.story.act1) { sim.s.story.act1 = 1; saveMorning(); startStory(); } // une nouvelle partie
 };
 
 function frame(now) {
@@ -1308,7 +1345,7 @@ function frame(now) {
 
 setTool('select');
 setSpeed(1);
-saveMorning();
+morning = sim.save(); // (retour de jeu) en memoire seulement : ouvrir le jeu n'efface plus la sauvegarde du matin
 renderPanel(); renderSide(); renderTrader();
 requestAnimationFrame(frame);
 window.afterUs = { dream, get sim() { return sim; }, ui, view, music }; // pour les tests dans le navigateur

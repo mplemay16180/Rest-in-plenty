@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200256';
+import { findPath } from './path.js?v=202612201148';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -376,6 +376,7 @@ export class Sim {
   // Poser un batiment depuis le menu : s'il coute des materiaux, c'est d'abord un chantier.
   build(type, x, y) {
     const res = this.place(type, x, y);
+    if (res.ok) this.s.placed = (this.s.placed || 0) + 1; // (depart guide) le joueur a pose un batiment
     if (!res.ok || !this.defs.buildings[type].cost) return res;
     const b = this.byId.get(res.id);
     b.site = true; b.build = 0; b.overtime = false;
@@ -782,6 +783,7 @@ export class Sim {
     const b = this.byId.get(id);
     if (!b || !b.hold) return false;
     delete b.hold;
+    this.produce(b); // (retour de jeu) le statut suit tout de suite, meme en pause
     this.changed();
     return true;
   }

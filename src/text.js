@@ -30,3 +30,6 @@ export function pick(key) {
 export function list(key) {
   return Array.isArray(strings[key]) ? strings[key] : null;
 }
+
+// Le texte existe-t-il ? (ex. un singulier optionnel)
+export function has(key) { return typeof strings[key] === 'string'; }
