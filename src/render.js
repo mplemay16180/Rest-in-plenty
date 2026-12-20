@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200031';
+import { t } from './text.js?v=202612200039';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -699,6 +699,12 @@ function drawVoid(ctx, sim) {
 // (son art, suite 12) le paysage autour de la carte, a l'echelle du jeu (1 px d'image = 1 px du monde) :
 // le ciel selon l'heure et les collines au nord, le mur de foret sur les cotes, le lac au sud, les coins.
 const F2 = 'art/frame2/', STRIP = 2172, BAND = 724;
+// (sa demande) la camera reste dans l'univers : rien au-dela du mur de foret, du ciel et du lac
+export function cameraBounds(sim) {
+  if (sim.s.width < 40) return null;
+  const f = frameBox(sim);
+  return { x0: f.inSide - BAND * 0.82, x1: f.MW - f.inSide + BAND * 0.82, y0: f.northY - 350, y1: f.southY + BAND * 0.85 };
+}
 function frameBox(sim) {
   const MW = sim.s.width * TW, MH = sim.s.height * TH;
   const inN = 90, inS = 200, inSide = 330; // cotes : le fondu de la foret (55-92 % de la bande) tombe tout entier sur la carte // le lac : sa berge (y 135-230 de l'image) cache le bas de la carte // ce qui mord sur la carte (bords irreguliers transparents)

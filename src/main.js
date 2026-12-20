@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200031';
-import { drawWorld, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200031';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200031';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200039';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200039';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200039';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200031';
-import { createMusic } from './music.js?v=202612200031';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200031';
+import { createDream } from './dream.js?v=202612200039';
+import { createMusic } from './music.js?v=202612200039';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200039';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -1469,6 +1469,12 @@ function frame(now) {
   if (ui.selected && ui.selected.kind === 'b' && !sim.byId.get(ui.selected.id)) ui.selected = null;
   if (ui.selected && ui.selected.kind === 'ruin' && !sim.s.ruins[ui.selected.id]) ui.selected = null;
   document.getElementById('people').setAttribute('aria-pressed', String(!!ui.selected && ui.selected.kind === 'pop'));
+  const lim = ed ? null : cameraBounds(sim); // hors de l'editeur : pas de bord d'univers visible
+  if (lim) {
+    const w = view.cssW / view.zoom, h = view.cssH / view.zoom;
+    view.camX = w >= lim.x1 - lim.x0 ? (lim.x0 + lim.x1 - w) / 2 : Math.max(lim.x0, Math.min(lim.x1 - w, view.camX));
+    view.camY = h >= lim.y1 - lim.y0 ? (lim.y0 + lim.y1 - h) / 2 : Math.max(lim.y0, Math.min(lim.y1 - h, view.camY));
+  }
   ctx.setTransform(view.dpr * view.zoom, 0, 0, view.dpr * view.zoom, -view.camX * view.dpr * view.zoom, -view.camY * view.dpr * view.zoom);
   drawWorld(ctx, sim, view, ui, now);
   if (ed) drawBrush();
