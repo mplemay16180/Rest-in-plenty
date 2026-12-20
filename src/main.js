@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200223';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200223';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200223';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200231';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200231';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200231';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200223';
-import { createMusic } from './music.js?v=202612200223';
+import { createDream } from './dream.js?v=202612200231';
+import { createMusic } from './music.js?v=202612200231';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -452,6 +452,9 @@ function renderSide() {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
     const nights = w.nights == null ? t('kpi.no_huts') : t('kpi.wood_nights', { n: w.nights, need: w.need });
     html += `<button class="line ${bad ? 'low' : ''}" data-kpi="winter">${icon('winter')}<span>${esc(w.in ? t('kpi.winter_in', { n: w.in, nights }) : t('kpi.winter_now', { nights }))}</span></button>`;
+    const f = w.food, short = f.have < f.need;
+    const tip = !short ? '' : f.room < f.need ? t('kpi.food_room') : t('kpi.food_fields');
+    html += `<button class="line ${short ? 'low' : ''}" data-kpi="flour">${icon('flour')}<span>${esc(t('kpi.food_winter', { n: f.have, need: f.need }) + tip)}</span></button>`;
   }
   const waiting = sim.waitingBodies();
   if (waiting.length) html += `<button class="line low" data-kpi="bury">${icon('bodies')}<span>${esc(t('side.bury', { names: waiting.map(d => d.name).join(', ') }))}</span></button>`;
@@ -522,6 +525,7 @@ function renderKpi(id) {
     html += `<p class="${!early && sim.madePerDay('grain') < f.eat * perFlour ? 'warn' : ''}">${esc(early ? t('kpi.grain_estimating') : t('kpi.grain_need', { made: sim.madePerDay('grain'), need: f.eat * perFlour }))}</p>`;
     html += `<p class="muted">${esc(t('kpi.flour_line', { made: f.made, eat: f.eat }))}</p>`;
     html += `<p class="muted">${esc(t('kpi.flour_days', { n: n ? Math.floor(10 * f.stock / n) / 10 : 0, grain: sim.stock('grain') }))}</p>`;
+    if (k.winter) html += `<p class="${k.winter.food.have < k.winter.food.need ? 'warn' : 'good'}">${esc(t('kpi.food_line', { n: k.winter.food.have, need: k.winter.food.need, room: k.winter.food.room }))}</p>`;
     const makers = sim.s.buildings.filter(b => sim.def(b).farm || sim.def(b).input?.grain);
     html += `<small>${esc(t('kpi.makers'))}</small><ul>${makers.map(b => li(b)).join('')}</ul>`;
     html += `<p class="muted">${esc(t('kpi.flour_help'))}</p>`;
@@ -540,6 +544,7 @@ function renderKpi(id) {
     const cutters = sim.s.buildings.filter(b => sim.def(b).chops);
     html += `<small>${esc(t('kpi.cutters'))}</small><ul>${cutters.map(b => li(b)).join('')}</ul>`;
     html += `<p class="muted">${esc(t('kpi.winter_help'))}</p>`;
+    html += `<p>${esc(t('kpi.food_line', { n: w.food.have, need: w.food.need, room: w.food.room }))}</p>`;
   } else {
     ui.selected = null;
   }

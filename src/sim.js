@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200223';
+import { findPath } from './path.js?v=202612200231';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -1017,6 +1017,15 @@ export class Sim {
       winter = sea.index === 2
         ? { in: left, nights: per ? Math.floor(wood / per) : null, need: R.seasons.days, wood, per, huts }
         : { in: 0, nights: per ? Math.floor(wood / per) : null, need: left, wood, per, huts };
+      // la nourriture pour l'hiver : farine + grain (le moulin en prend plusieurs pour une farine), contre ce qu'il faut manger
+      const mill = Object.values(this.defs.buildings).find(d => d.recipe && d.recipe.out && d.recipe.out[R.needs.food]);
+      const per2 = mill ? (mill.recipe.in.grain || 1) / mill.recipe.out[R.needs.food] : 1;
+      const nights = sea.index === 2 ? R.seasons.days : left;
+      winter.food = {
+        have: this.totalGoods(R.needs.food) + Math.floor(this.totalGoods('grain') / per2),
+        need: s.residents.length * nights,
+        room: this.storeCapacity(R.needs.food) + Math.floor(this.storeCapacity('grain') / per2),
+      };
     }
     const idle = s.residents.filter(r => this.isIdle(r));
     return { flour, winter, beds: { beds: this.beds(), n: this.sleepers() }, idle: idle.length };
