@@ -65,6 +65,19 @@
       "cutscene": "lifted_hand"
     },
     {
+      "id": "morning_harvest",
+      "when": {
+        "dawn": 11
+      },
+      "needs": [
+        "Marta",
+        "Juniper",
+        "Pip"
+      ],
+      "margin": "story.margin_morning_harvest",
+      "cutscene": "morning_harvest"
+    },
+    {
       "id": "morning_barnaby",
       "when": {
         "dawn": 7

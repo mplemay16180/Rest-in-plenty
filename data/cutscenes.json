@@ -62,36 +62,36 @@
   ],
   "morning_barnaby": [
     {
-      "img": "art/story/morning_barnaby_reflection.jpg",
+      "img": "art/story/joy_barnaby_01.jpg",
       "text": "cut.morning_barnaby.1",
       "move": "in"
     },
     {
-      "img": "art/story/morning_barnaby_reflection.jpg",
+      "img": "art/story/joy_barnaby_02.jpg",
       "text": "cut.morning_barnaby.2",
       "move": "out"
     }
   ],
   "morning_pip": [
     {
-      "img": "art/story/morning_pip_turtle.jpg",
+      "img": "art/story/joy_turtle_01.jpg",
       "text": "cut.morning_pip.1",
       "move": "in"
     },
     {
-      "img": "art/story/morning_pip_turtle.jpg",
+      "img": "art/story/joy_turtle_02.jpg",
       "text": "cut.morning_pip.2",
       "move": "out"
     }
   ],
   "morning_pies": [
     {
-      "img": "art/story/morning_pie_contest.jpg",
+      "img": "art/story/joy_pies_01.jpg",
       "text": "cut.morning_pies.1",
       "move": "in"
     },
     {
-      "img": "art/story/morning_pie_contest.jpg",
+      "img": "art/story/joy_pies_02.jpg",
       "text": "cut.morning_pies.2",
       "move": "out"
     }
@@ -115,9 +115,93 @@
       "move": "in"
     }
   ],
-  "barrels": [{"img": "art/story/barrels_01.jpg", "text": "cut.barrels.1", "move": "in"}, {"img": "art/story/barrels_02.jpg", "text": "cut.barrels.2", "move": "out"}],
-  "plenty_gold": [{"img": "art/story/plenty_01.jpg", "text": "cut.plenty_gold.1", "move": "in"}, {"img": "art/story/plenty_01.jpg", "text": "cut.plenty_gold.2", "move": "left"}],
-  "plenty_sheen": [{"img": "art/story/plenty_02.jpg", "text": "cut.plenty_sheen.1", "move": "in"}, {"img": "art/story/plenty_02.jpg", "text": "cut.plenty_sheen.2", "move": "out"}],
-  "plenty_dust": [{"img": "art/story/plenty_03.jpg", "text": "cut.plenty_dust.1", "move": "in"}, {"img": "art/story/plenty_03.jpg", "text": "cut.plenty_dust.2", "move": "out"}],
-  "lifted_recruit": [{"img": "art/story/lifted_01.jpg", "text": "cut.lifted_recruit.1", "move": "in"}, {"img": "art/story/lifted_02.jpg", "text": "cut.lifted_recruit.2", "move": "out"}]
+  "barrels": [
+    {
+      "img": "art/story/barrels_01.jpg",
+      "text": "cut.barrels.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/barrels_02.jpg",
+      "text": "cut.barrels.2",
+      "move": "out"
+    }
+  ],
+  "plenty_gold": [
+    {
+      "img": "art/story/plenty_01.jpg",
+      "text": "cut.plenty_gold.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/plenty_01.jpg",
+      "text": "cut.plenty_gold.2",
+      "move": "left"
+    }
+  ],
+  "plenty_sheen": [
+    {
+      "img": "art/story/plenty_02.jpg",
+      "text": "cut.plenty_sheen.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/plenty_02.jpg",
+      "text": "cut.plenty_sheen.2",
+      "move": "out"
+    }
+  ],
+  "plenty_dust": [
+    {
+      "img": "art/story/plenty_03.jpg",
+      "text": "cut.plenty_dust.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/plenty_03.jpg",
+      "text": "cut.plenty_dust.2",
+      "move": "out"
+    }
+  ],
+  "lifted_recruit": [
+    {
+      "img": "art/story/lifted_01.jpg",
+      "text": "cut.lifted_recruit.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/lifted_02.jpg",
+      "text": "cut.lifted_recruit.2",
+      "move": "out"
+    }
+  ],
+  "morning_harvest": [
+    {
+      "img": "art/story/joy_harvest_01.jpg",
+      "text": "cut.morning_harvest.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/joy_harvest_02.jpg",
+      "text": "cut.morning_harvest.2",
+      "move": "out"
+    }
+  ],
+  "feast": [
+    {
+      "img": "art/story/feast_01.jpg",
+      "text": "cut.feast.1",
+      "move": "in"
+    },
+    {
+      "img": "art/story/feast_02.jpg",
+      "text": "cut.feast.2",
+      "move": "left"
+    },
+    {
+      "img": "art/story/feast_03.jpg",
+      "text": "cut.feast.3",
+      "move": "out"
+    }
+  ]
 }

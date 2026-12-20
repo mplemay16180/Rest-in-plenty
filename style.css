@@ -314,3 +314,10 @@ body.rushing #speed [aria-pressed=true] { box-shadow: 0 0 0 2px #f8b579 inset; }
 #toast { z-index: 40; bottom: 64px; font-size: 17px; }
 #panel button.danger { color: #e7a08f; border-color: #7a3b32; }
 #panel button.danger:hover { background: #3a1f22; }
+/* la fete (son oui) : bouton dore, et la ligne du bilan marquee par l'icone de joie */
+#side .line.feast { border-color: #8a6a2e; background: #2a2212; }
+#side .line.feast span { color: #f0d28a; }
+#side .line.feast:disabled { opacity: .5; cursor: default; }
+#side div.line.feast.on { display: grid; padding: 5px 8px; border: 1px solid #c9a24a; border-radius: 5px; margin: 0 0 5px; }
+#report li.joy { color: #f0d28a; display: flex; align-items: center; gap: 6px; }
+#report li.joy .ico { width: 24px; height: 24px; }

@@ -1024,3 +1024,25 @@ test('acte 2 en images : plenty suit les barils, la riviere et le sol ; lifted a
   sim.s.story.mill_dream = 20;
   assert.equal(sim.storyWhen(when('lifted_recruit'), 'dawn'), true);
 });
+
+test('la fete : farine en plus, pas de chantier, +sante, une par saison, jamais l hiver', () => {
+  const sim = Sim.newGame(quiet, map);
+  sim.s.story.fire = 0;
+  const n = sim.s.residents.length;
+  sim.put('flour', 3 * n);
+  const before = sim.stock('flour');
+  assert.equal(sim.feastBlock(), null);
+  assert.ok(sim.holdFeast());
+  assert.equal(sim.stock('flour'), before - n, '1 farine par villageois, tout de suite');
+  assert.equal(sim.feastBlock(), 'feast.tonight');
+  assert.equal(sim.siteFor(sim.s.residents[0]), null, 'personne ne batit ce soir');
+  for (const r of sim.s.residents) r.health = 50;
+  const rep = sim.endDay();
+  assert.ok(rep.feast);
+  assert.equal(rep.cutscene, 'feast');
+  assert.ok(sim.s.residents.every(r => r.health >= 50 + quiet.rules.feast.health - 1), 'tout le monde regagne de la sante');
+  sim.put('flour', 3 * n);
+  assert.equal(sim.feastBlock(), 'feast.done_season', 'une seule par saison');
+  sim.s.day = 3 * quiet.rules.seasons.days + 1; // hiver de l'an 1
+  assert.equal(sim.feastBlock(), 'feast.no_winter');
+});

@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612201159';
+import { findPath } from './path.js?v=202612201209';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
@@ -592,6 +592,30 @@ export class Sim {
     return { index: i % 4, name: this.rules.seasons.names[i % 4], dayIn: (day - 1) % n + 1, year: Math.floor(i / 4) + 1 };
   }
   season() { return this.seasonOf(this.s.day); }
+
+  // ---------- la fete (son idee, son oui) ----------
+  // Une fois par saison, jamais l'hiver : 1 farine de plus par villageois, pas de chantier ce soir-la,
+  // tout le monde regagne de la sante pendant la nuit.
+  seasonNo(day = this.s.day) { return Math.floor((day - 1) / this.rules.seasons.days); }
+  feastTonight() { return this.s.feast === this.s.day; }
+  feastCost() { return this.rules.feast.flourEach * this.s.residents.length; }
+  // null si on peut, sinon la raison (cle de texte)
+  feastBlock() {
+    const s = this.s;
+    if (this.feastTonight()) return 'feast.tonight';
+    if (this.isWinter()) return 'feast.no_winter';
+    if (s.feastSeason === this.seasonNo()) return 'feast.done_season';
+    // le souper de ce soir + la farine de la fete
+    if (this.stock(this.rules.needs.food) < s.residents.length + this.feastCost()) return 'feast.no_flour';
+    return null;
+  }
+  holdFeast() {
+    if (this.feastBlock()) return false;
+    this.take(this.rules.needs.food, this.feastCost()); // la farine part tout de suite dans les plats
+    this.s.feast = this.s.day;
+    this.s.feastSeason = this.seasonNo();
+    return true;
+  }
   isWinter(day = this.s.day) { return this.seasonOf(day).index === 3; }
   speedOf(r) { return r.child && r.job !== 'child' ? this.rules.child.workSpeed : 1; }
 
@@ -699,7 +723,7 @@ export class Sim {
     const evening = this.isEvening();
     let best = null, bestCost = Infinity;
     for (const b of this.s.buildings) {
-      if (!this.siteReady(b) || !(evening || b.overtime)) continue;
+      if (!this.siteReady(b) || !(evening || b.overtime) || this.feastTonight()) continue; // soir de fete : personne ne batit
       const c = this.distance(tileOf(r), this.doorOf(b));
       if (c != null && c < bestCost) { best = b; bestCost = c; }
     }
@@ -1211,6 +1235,12 @@ export class Sim {
       else if (r.health <= 0) rep.deaths.push({ id: r.id, name: r.name, cause });
       else if (r.health < N.sickBelow) rep.sick++;
       if (r.bedridden && r.health >= N.sickBelow) r.bedridden = false; // gueri : il se releve
+    }
+    if (this.feastTonight()) { // la fete : tout le monde regagne de la sante, et la scene passe avant les autres
+      rep.feast = true;
+      for (const r of s.residents) if (r.health > 0) r.health = Math.min(N.healthMax, r.health + R.feast.health);
+      if (rep.cutscene) (s.cutQueue = s.cutQueue || []).unshift(rep.cutscene);
+      rep.cutscene = 'feast';
     }
     s.stats.eaten = (s.stats.eaten || 0) + rep.ate;
     for (const d of rep.deaths) this.bury(s.residents.find(r => r.id === d.id));

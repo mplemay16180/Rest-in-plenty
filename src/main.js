@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201159';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201159';
-import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201159';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612201209';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612201209';
+import { loadText, t, pick as pickText, list as textList, has } from './text.js?v=202612201209';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612201159';
-import { createMusic } from './music.js?v=202612201159';
+import { createDream } from './dream.js?v=202612201209';
+import { createMusic } from './music.js?v=202612201209';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -325,6 +325,7 @@ function showReport() {
   } else {
     const lines = [];
     if (r.fire) { lines.push(['dead', t('night.fire', { n: r.fire })]); lines.push(['bad', t('night.fire_blame')]); }
+    if (r.feast) lines.push(['joy', t('night.feast', { h: rules.feast.health })]);
     const tr = r.trace && (sim.s.traces || [])[0];
     if (tr) lines.push(['trace', tr.place ? t('night.trace_near', { place: t(tr.place.key, tr.place) }) : t('night.trace')]);
     if (r.hungry) lines.push(['bad', t('night.hungry', { n: r.hungry })]); else lines.push(['', t('night.ate')]);
@@ -355,7 +356,7 @@ function showReport() {
       if (!sim.s.register.some(e => e.day === r.day)) sim.s.register.push({ day: r.day, text: margin });
     }
     card.innerHTML = `<h2 id="reportTitle">${esc(t('night.title', { day: r.day }))}</h2>` +
-      `<ul>${lines.map(([c, s]) => c === 'trace' ? `<li><button class="link" data-act="trace">${esc(s)}</button></li>` : `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
+      `<ul>${lines.map(([c, s]) => c === 'trace' ? `<li><button class="link" data-act="trace">${esc(s)}</button></li>` : c === 'joy' ? `<li class="joy">${icon('joy')}${esc(s)}</li>` : `<li class="${c}">${esc(s)}</li>`).join('')}</ul>` +
       `<p class="margin">${esc(margin)}<br>· M.</p>` +
       `<div class="buttons"><button data-act="wake">${esc(t('night.wake'))}</button></div>`;
   }
@@ -467,6 +468,10 @@ function renderSide() {
   }
   const sick = sim.s.residents.filter(r => r.health < rules.needs.sickBelow).length;
   html += `<button class="line ${sick ? 'low' : ''}" data-kpi="people">${icon('sick')}<span>${esc(t('kpi.sick', { n: sick }))}</span></button>`;
+  // (son oui) la fete : un bouton, une fois par saison, jamais l'hiver
+  const fb = sim.feastBlock();
+  if (sim.feastTonight()) html += `<div class="line feast on">${icon('feast')}<span>${esc(t('feast.tonight'))}</span></div>`;
+  else html += `<button class="line feast" data-feast="1" ${fb ? 'disabled' : ''} title="${esc(fb ? t(fb) : t('feast.tip', { n: sim.feastCost(), h: rules.feast.health }))}">${icon('feast')}<span>${esc(t('feast.button', { n: sim.feastCost() }))}</span></button>`;
   const waiting = sim.waitingBodies();
   if (waiting.length) html += `<button class="line low" data-kpi="bury">${icon('bodies')}<span>${esc(t('side.bury', { names: waiting.map(d => d.name).join(', ') }))}</span></button>`;
   html += `<h3>${esc(t('side.workers'))} <span>· ${esc(t('side.find'))}</span></h3><div class="jobs">`;
@@ -502,6 +507,8 @@ function goTo(r) {
 document.getElementById('side').addEventListener('click', e => {
   const jobChip = e.target.closest && e.target.closest('[data-job]');
   if (jobChip) return findByJob(jobChip.dataset.job);
+  const feast = e.target.closest && e.target.closest('[data-feast]');
+  if (feast) { if (sim.holdFeast()) renderSide(); return; }
   const chip = e.target.closest && e.target.closest('[data-kpi]');
   if (!chip) return;
   if (chip.dataset.kpi === 'bury') return setTool('bury');

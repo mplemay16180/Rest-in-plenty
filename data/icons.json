@@ -22,5 +22,7 @@
   "quarrier": "art/icons/quarrier.webp",
   "digger": "art/icons/digger.webp",
   "water": "💧",
-  "sick": "🤒"
+  "sick": "art/icons/sick.webp",
+  "feast": "art/icons/feast.webp",
+  "joy": "art/icons/joy.webp"
 }
