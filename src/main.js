@@ -1,11 +1,11 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200211';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200211';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200211';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200212';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, TW, TH } from './render.js?v=202612200212';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200212';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200211';
-import { createMusic } from './music.js?v=202612200211';
+import { createDream } from './dream.js?v=202612200212';
+import { createMusic } from './music.js?v=202612200212';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -269,6 +269,7 @@ function endCut() {
   cut = null;
   cutBox.hidden = true;
   cutBox.querySelector('.frames').innerHTML = '';
+  centerCamera(); // (sa demande) de retour sur le village : vue rapprochee du centre
   if (done) done();
 }
 cutBox.addEventListener('click', nextCut);
@@ -531,7 +532,7 @@ function renderKpi(id) {
 
 function resetView() {
   ui.selected = null; ui.moving = null; ui.ghost = null; ui.positions.clear();
-  setTool('select');
+  setTool('select'); centerCamera();
 }
 
 function setTool(tool, buildType = null) {
@@ -597,14 +598,16 @@ function resize() {
   canvas.height = Math.round(view.cssH * view.dpr);
 }
 function centerCamera() {
-  // on regarde le village (le milieu de ses batiments), pas toute la vallee
-  const bs = sim.s.buildings;
-  const cx = bs.length ? (Math.min(...bs.map(b => b.x)) + Math.max(...bs.map(b => b.x)) + 2) / 2 : sim.s.width / 2;
-  const cy = bs.length ? (Math.min(...bs.map(b => b.y)) + Math.max(...bs.map(b => b.y)) + 2) / 2 : sim.s.height / 2;
-  const mw = Math.min(sim.s.width, 32) * TW, mh = Math.min(sim.s.height, 20) * TH;
+  // (sa demande) on regarde le coeur du village, assez pres : le milieu des batiments du centre
+  // (la mediane, pour qu'une maison a l'ecart ne tire pas la vue), environ 20 x 12 cases
+  const bs = sim.s.buildings.filter(b => b.type !== 'memorial');
+  const mid = a => { const v = a.slice().sort((p, q) => p - q); return v.length ? v[v.length >> 1] : 0; };
+  const cx = bs.length ? mid(bs.map(b => b.x)) + 1 : sim.s.width / 2;
+  const cy = bs.length ? mid(bs.map(b => b.y)) + 1 : sim.s.height / 2;
+  const mw = Math.min(sim.s.width, 20) * TW, mh = Math.min(sim.s.height, 12) * TH;
   // la zone libre entre la barre d'outils (gauche) et le panneau (droite)
-  const left = 226, right = 310;
-  view.zoom = Math.max(0.6, Math.min(1.4, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
+  const left = 300, right = 260;
+  view.zoom = Math.max(0.6, Math.min(1.6, Math.min((view.cssW - left - right) / mw, (view.cssH - 120) / mh)));
   view.camX = cx * TW - (left + (view.cssW - left - right) / 2) / view.zoom;
   view.camY = cy * TH - view.cssH / 2 / view.zoom - 10;
 }
