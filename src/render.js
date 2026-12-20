@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200106';
+import { t } from './text.js?v=202612200113';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1088,6 +1088,12 @@ function drawPathTile(ctx, sim, x, y, n) {
 
 const STONE_LOOK = 'saturate(0.3) brightness(0.95) contrast(1.08)';
 const DERELICT_LOOK = 'grayscale(0.7) sepia(0.35) brightness(0.55) contrast(0.9)';
+// (son art, suite 13) les versions delabrees peintes : <image>_derelict.png ; les autres gardent le filtre gris
+const DERELICT_ART = new Set(['field', 'foodstore', 'granary', 'hut', 'infirmary', 'well', 'woodcutter', 'hut_crate']);
+function derelictOf(src) {
+  const name = src.split('/').pop().replace(/\.png$/, '');
+  return (DERELICT_ART.has(name) && spriteOf(src.replace(/\.png$/, '_derelict.png'))) || filtered(src, DERELICT_LOOK);
+}
 export function drawBuilding(ctx, sim, b, time, tint) {
   const d = sim.def(b);
   const box = buildingBox(sim, b);
@@ -1117,7 +1123,7 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const herbs = b.crop === 'herbs' && d.look.herbsSprite;
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick || {}; // (palier 2) la carriere et la glaisiere n'ont pas encore d'image
-  const img = !tint && b.derelict && b.site ? filtered(art.sprite, DERELICT_LOOK) // (sa demande) delabre : grise et sombre, en attendant une image peinte
+  const img = !tint && b.derelict && b.site ? derelictOf(art.sprite) // (sa demande) delabre : son image peinte, sinon grise et sombre
     : !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.png$/, '_stone.png')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
   if (img && b.len) { // le pont qui s'allonge : les deux bouts tels quels, les planches du milieu repetees
     drawLongBridge(ctx, img, x + W / 2, top + D / 2, b.len, d.look);
