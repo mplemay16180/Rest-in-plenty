@@ -965,3 +965,15 @@ test('(sa demande) delabre au depart : rien tant que le joueur ne repare pas ; d
   assert.equal(sim.totalGoods('wood') - wood0, 3, 'la moitie du bois revient');
   assert.equal(sim.totalGoods('straw') - straw0, 2, 'la moitie de la paille revient');
 });
+
+test('(sa demande) le decor pose en jeu coute du bois ; Erase l\'enleve', () => {
+  const sim = Sim.newGame(quiet, map);
+  const [x, y] = (() => { for (let y = 0; y < sim.s.height; y++) for (let x = 0; x < sim.s.width; x++) if (sim.terrain(x, y) === '.' && !sim.buildingAt(x, y)) return [x, y]; })();
+  for (const b of sim.stores()) b.inv.wood = 0;
+  assert.equal(sim.placeDecor('maple', x, y).reason, 'decor.no_wood', 'sans bois, rien');
+  sim.put('wood', 3);
+  assert.ok(sim.placeDecor('maple', x, y).ok);
+  assert.equal(sim.stock('wood'), 1, 'un arbre coute 2 bois');
+  assert.equal(sim.placeDecor('small_01', x, y).ok, false, 'une piece par case');
+  assert.ok(sim.eraseDecor(x, y) && sim.s.decor.length === 0);
+});

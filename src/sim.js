@@ -3,10 +3,10 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200102';
+import { findPath } from './path.js?v=202612200106';
 
 export const SAVE_VERSION = 4;
-export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
+export const GROUNDS = ['forest', 'grass', 'dirt', 'meadow', 'ochre', 'sand', 'asphalt']; // les sols qu'on peut peindre (sa demande : les 7)
 export const GROUND_LETTERS = { g: 'grass', d: 'dirt', m: 'meadow', o: 'ochre', s: 'sand', a: 'asphalt' }; // l'editeur note le sol en lettres (f = sous-bois, la valeur par defaut)
 export const TICKS_PER_SECOND = 10;
 const DT = 1 / TICKS_PER_SECOND;
@@ -774,6 +774,25 @@ export class Sim {
     let lost = 0;
     for (const [g, n] of Object.entries(back)) if (n > 0) lost += n - this.put(g, n);
     return { ok: true, back, lost };
+  }
+
+  // (sa demande) le decor pose par le joueur : arbres, buissons, petits decors. Il coute du bois, pris tout de
+  // suite dans les entrepots ; on marche a travers (il ne sert qu'a embellir) ; Erase l'enleve, sans rembourser.
+  decorCost(kind) { const c = this.rules.decor; return /^(maple|birch|willow)$/.test(kind) ? c.tree : kind.startsWith('bush') ? c.bush : c.small; }
+  placeDecor(kind, x, y) {
+    if (!this.inBounds(x, y) || this.terrain(x, y) !== '.' || this.buildingAt(x, y)) return { ok: false, reason: 'place.blocked' };
+    const list = this.s.decor || (this.s.decor = []);
+    if (list.some(d => d[1] === x && d[2] === y)) return { ok: false, reason: 'place.blocked' };
+    const cost = this.decorCost(kind);
+    if (this.stock('wood') < cost) return { ok: false, reason: 'decor.no_wood' };
+    this.take('wood', cost);
+    list.push([kind, x, y]);
+    return { ok: true };
+  }
+  eraseDecor(x, y) {
+    const list = this.s.decor || [], n = list.length;
+    this.s.decor = list.filter(d => d[1] !== x || d[2] !== y);
+    return this.s.decor.length !== n;
   }
 
   setOvertime(id, on) {

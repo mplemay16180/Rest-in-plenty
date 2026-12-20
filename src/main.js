@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200102';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200102';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200102';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200106';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200106';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200106';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200102';
-import { createMusic } from './music.js?v=202612200102';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200102';
+import { createDream } from './dream.js?v=202612200106';
+import { createMusic } from './music.js?v=202612200106';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200106';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -102,13 +102,27 @@ for (const type of Object.keys(buildings)) {
 // les outils de terrain vont dans l'onglet Terrain, avec un morceau de sol comme image
 // puis les sols a peindre (gratuits et tout de suite), sur les touches 8, 9, 0
 const TERRAIN_TOOLS = [['path', '3', 'art/ground/dirt.jpg', ''], ['erase', '4', 'art/ground/asphalt.jpg', '✖'], ['dig', '6', 'art/ground/water.jpg', ''], ['fill', '7', 'art/ground/grass.jpg', ''],
-  ['forest', '8', 'art/ground/forest.jpg', ''], ['grass', '9', 'art/ground/grass.jpg', ''], ['dirt', '0', 'art/ground/dirt.jpg', '']];
+  ['forest', '8', 'art/ground/forest.jpg', ''], ['grass', '9', 'art/ground/grass.jpg', ''], ['dirt', '0', 'art/ground/dirt.jpg', ''],
+  ['meadow', '', 'art/ground/meadow.jpg', ''], ['ochre', '', 'art/ground/ochre.jpg', ''], ['sand', '', 'art/ground/sand.jpg', ''], ['asphalt', '', 'art/ground/asphalt.jpg', '']];
 for (const [tool, key, ground, mark] of TERRAIN_TOOLS.slice().reverse()) {
   const b = document.createElement('button');
-  b.dataset.tool = tool; b.dataset.tab = 'terrain'; b.title = t('tool.' + tool) + ' (' + key + ')';
-  b.innerHTML = `<i class="swatch" style="background-image:url('${ground}')">${mark}</i><span><kbd>${key}</kbd> ${t('tool.' + tool)}</span>`;
+  b.dataset.tool = tool; b.dataset.tab = 'terrain'; b.title = t('tool.' + tool) + (key ? ' (' + key + ')' : '');
+  b.innerHTML = `<i class="swatch" style="background-image:url('${ground}')">${mark}</i><span>${key ? `<kbd>${key}</kbd> ` : ''}${t('tool.' + tool)}</span>`;
   buildBox.prepend(b);
 }
+// (sa demande) l'onglet Decor : arbres, buissons, petits decors ; ca coute du bois
+const DECOR_MENU = [['maple', 'art/trees/maple_summer.png'], ['birch', 'art/trees/birch_summer.png'], ['willow', 'art/trees/willow_summer.png'],
+  ...[1, 2, 3, 4].map(i => ['bush_' + i, `art/forest/bush_${i}.png`]),
+  ...Array.from({ length: 16 }, (_, i) => 'small_' + String(i + 1).padStart(2, '0')).map(k => [k, `art/small/${k}.png`])];
+for (const [kind, src] of DECOR_MENU) {
+  const b = document.createElement('button');
+  b.dataset.tool = 'decor'; b.dataset.decor = kind; b.dataset.tab = 'decor';
+  const name = t('decor.' + kind.replace(/_\d+$/, ''));
+  b.title = name;
+  b.innerHTML = `<img src="${src}" alt="" draggable="false"><span>${esc(name)}</span><span class="cost">${sim0Cost(kind)} ${esc(t('good.wood'))}</span>`;
+  buildBox.append(b);
+}
+function sim0Cost(kind) { const c = rules.decor; return /^(maple|birch|willow)$/.test(kind) ? c.tree : kind.startsWith('bush') ? c.bush : c.small; }
 let buildTab = 'buildings';
 function showTab(tab) {
   buildTab = tab;
@@ -117,7 +131,7 @@ function showTab(tab) {
 }
 document.getElementById('buildTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 showTab('buildings');
-const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill', ...GROUNDS]);
+const PAINT_TOOLS = new Set(['path', 'erase', 'dig', 'fill', 'decor', ...GROUNDS]);
 // glisser un batiment du menu jusqu'a la carte : on le pose au relachement
 let buildDrag = null; // { sx, sy, moved }
 buildBox.addEventListener('pointerdown', e => {
@@ -143,6 +157,7 @@ addEventListener('pointerup', e => {
 document.getElementById('tools').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.decor) { ui.decorKind = b.dataset.decor; setTool('decor'); for (const o of document.querySelectorAll('#tools button[data-decor]')) o.setAttribute('aria-pressed', String(o === b)); return; }
   if (b.dataset.tool) setTool(b.dataset.tool);
   if (b.dataset.build) setTool('build', b.dataset.build);
 });
@@ -510,7 +525,7 @@ function resetView() {
 
 function setTool(tool, buildType = null) {
   if (tool === 'build' || PAINT_TOOLS.has(tool)) ui.selected = null; // la fiche ne cache plus l'endroit ou on batit
-  if (PAINT_TOOLS.has(tool) && buildTab !== 'terrain') showTab('terrain'); // touches 3, 4, 6, 7
+  if (PAINT_TOOLS.has(tool) && tool !== 'decor' && buildTab !== 'terrain') showTab('terrain'); // touches 3, 4, 6, 7
   ui.tool = tool; ui.buildType = buildType; ui.moving = null; ui.ghost = null;
   for (const b of document.querySelectorAll('#tools button')) {
     b.setAttribute('aria-pressed', String(b.dataset.tool === tool || (tool === 'build' && b.dataset.build === buildType)));
@@ -828,7 +843,13 @@ function paintTile(x, y, first) {
   if (!sim.inBounds(x, y)) return;
   if (GROUNDS.includes(ui.tool)) return sim.paintGround(x, y, ui.tool);
   if (ui.tool === 'path') return sim.setPath(x, y, true);
-  if (ui.tool === 'erase') { if (!sim.cancelEarthwork(x, y)) sim.setPath(x, y, false); return; }
+  if (ui.tool === 'erase') { if (!sim.cancelEarthwork(x, y) && !sim.eraseDecor(x, y)) sim.setPath(x, y, false); return; }
+  if (ui.tool === 'decor') {
+    if (!first) return; // une case par clic : chaque piece coute du bois
+    const res = sim.placeDecor(ui.decorKind, x, y);
+    if (!res.ok && res.reason !== 'place.blocked') toast(t(res.reason));
+    return;
+  }
   const res = sim.build(ui.tool, x, y);
   if (!res.ok && first && res.reason !== 'place.blocked') toast(t(res.reason)); // seulement pour la premiere case
 }

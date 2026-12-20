@@ -130,5 +130,10 @@
       ],
       "perTile": 20
     }
+  },
+  "decor": {
+    "tree": 2,
+    "bush": 1,
+    "small": 1
   }
 }

@@ -108,8 +108,8 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #registry .muted { color: #7a6848; }
 
 /* les onglets du menu Build, et les outils de terrain avec leur morceau de sol */
-#buildTabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-#buildTabs button { padding: 5px 4px; font-size: 14px; text-align: center; }
+#buildTabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+#buildTabs button { padding: 5px 4px; font-size: 13px; letter-spacing: 0.5px; text-align: center; }
 #buildTabs button[aria-selected="true"] { border-color: #f8b579; color: #f8b579; }
 #build .swatch { display: grid; place-items: center; width: 100%; height: 50px; border-radius: 6px; background-size: 160px; background-position: center;
   font-style: normal; font-size: 26px; color: #f4e8ce; text-shadow: 0 1px 3px #000; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }

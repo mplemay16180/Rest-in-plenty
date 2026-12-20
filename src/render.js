@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200102';
+import { t } from './text.js?v=202612200106';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -949,7 +949,7 @@ export function drawWorld(ctx, sim, view, ui, time) {
   const sc = sceneryOf(sim);
   const pieces = (sc.autoBorder ? borderPieces(sim) : []).concat(sc.borders.map(([kind, cx, by]) => ({ kind, cx, base: by * TH })));
   for (const p of pieces) if (p.cx * TW > vx0 && p.cx * TW < vx1 && p.base > vy0 && p.base < vy1) items.push({ base: p.base, border: p });
-  for (const [kind, x, y] of sceneryOf(sim).decor) {
+  for (const [kind, x, y] of sceneryOf(sim).decor.concat(sim.s.decor || [])) { // (sa demande) + le decor pose en jeu
     if (x < x0 - 2 || x > x1 + 2 || y < y0 || y > y1 + 2) continue;
     const flat = RIVER[kind] && RIVER[kind][1]; // les bancs de gravier et les rapides sont a plat : derriere tout le reste
     items.push({ base: flat ? y * TH - 30 : (y + 1) * TH - 2, decor: kind, at: [x, y] });
