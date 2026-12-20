@@ -140,7 +140,7 @@ small { font: 13px 'Share Tech', system-ui, sans-serif; letter-spacing: .11em; t
 #goal.faded { opacity: 0; pointer-events: none; }
 
 /* l'editeur de carte (F9) : il prend la place des outils */
-body.editing #tools, body.editing #side, body.editing #panel, body.editing #speed, body.editing #night, body.editing #goal, body.editing #save, body.editing #load, body.editing #new { display: none; }
+body.editing #tools, body.editing #side, body.editing #panel, body.editing #speed, body.editing #night, body.editing #goal, body.editing #save, body.editing #load, body.editing #new, body.editing #quick { display: none; }
 #editor { position: fixed; left: 12px; top: 76px; bottom: 40px; width: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
   padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; z-index: 5; }
 #editor h2 { margin: 0; }
@@ -201,9 +201,6 @@ body.editing #menuList, body.editing #menuList[hidden] { display: flex !importan
 
 /* le menu Build : quatre colonnes, les outils sur une ligne */
 #tools { top: 76px; width: 372px; padding: 12px; }
-#tools .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-#tools .quick button { text-align: center; padding: 0 2px; font-size: 13px; letter-spacing: .03em; }
-#tools .quick kbd { margin-right: 3px; }
 #build { grid-template-columns: repeat(4, 1fr); }
 #build button { font-size: 14px; background: #151624; border-color: #2b2d4a; box-shadow: none; }
 #build button:hover { border-color: #f8b579; background: #1f2138; }
@@ -296,7 +293,8 @@ body.editing .fold { display: none; }
 #clock i { font-style: normal; font-size: 18px; }
 #clock .daybar { display: inline-block; width: 46px; height: 6px; margin-left: 4px; background: #00000066; border-radius: 3px; overflow: hidden; }
 #clock .daybar b { display: block; height: 100%; background: linear-gradient(90deg, #f8d27a, #f8b579); }
-#menuWrap { margin-left: auto; }
+#quick { margin-left: auto; display: flex; gap: 6px; }
+#quick kbd { margin-right: 4px; }
 
 /* (sa demande) menus en bandes pleine hauteur, du haut jusqu'en bas de l'ecran, moins larges */
 #top { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 2px; }

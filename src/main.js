@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200113';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200113';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200113';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200120';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200120';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200120';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200113';
-import { createMusic } from './music.js?v=202612200113';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200113';
+import { createDream } from './dream.js?v=202612200120';
+import { createMusic } from './music.js?v=202612200120';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200120';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -872,7 +872,6 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') cancel();
   if (e.key === 'r' || e.key === 'R') return registryBox.hidden ? openRegistry() : (registryBox.hidden = true);
   if (e.key === '1') setTool('select');
-  if (e.key === '2') setTool('move');
   if (e.key === '3') setTool('path');
   if (e.key === '4') setTool('erase');
   if (e.key === '6') setTool('dig');
