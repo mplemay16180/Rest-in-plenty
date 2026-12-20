@@ -2,7 +2,7 @@
 // Formes simples en attendant l'art peint : chaque batiment est une boite (toit + facade).
 // Ce fichier ne change jamais l'etat du jeu.
 
-import { t } from './text.js?v=202612200048';
+import { t } from './text.js?v=202612200056';
 
 export const TW = 48; // largeur d'une case en pixels
 export const TH = 32; // profondeur d'une case (ecrasee pour donner la vue de 3/4)
@@ -1087,6 +1087,7 @@ function drawPathTile(ctx, sim, x, y, n) {
 }
 
 const STONE_LOOK = 'saturate(0.3) brightness(0.95) contrast(1.08)';
+const DERELICT_LOOK = 'grayscale(0.7) sepia(0.35) brightness(0.55) contrast(0.9)';
 export function drawBuilding(ctx, sim, b, time, tint) {
   const d = sim.def(b);
   const box = buildingBox(sim, b);
@@ -1116,7 +1117,8 @@ export function drawBuilding(ctx, sim, b, time, tint) {
   const herbs = b.crop === 'herbs' && d.look.herbsSprite;
   const pick = own || variant || herbs || d.look.sprite;
   const art = typeof pick === 'string' ? { sprite: pick } : pick || {}; // (palier 2) la carriere et la glaisiere n'ont pas encore d'image
-  const img = !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.png$/, '_stone.png')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
+  const img = !tint && b.derelict && b.site ? filtered(art.sprite, DERELICT_LOOK) // (sa demande) delabre : grise et sombre, en attendant une image peinte
+    : !tint && !b.site && (b.tier === 2 ? spriteOf(art.sprite.replace(/\.png$/, '_stone.png')) || filtered(art.sprite, STONE_LOOK) : spriteOf(art.sprite)); // (palier 2, son art) la version pierre et argile ; grisee le temps qu'elle charge
   if (img && b.len) { // le pont qui s'allonge : les deux bouts tels quels, les planches du milieu repetees
     drawLongBridge(ctx, img, x + W / 2, top + D / 2, b.len, d.look);
     drawnArt.delete(b);
@@ -1148,6 +1150,14 @@ export function drawBuilding(ctx, sim, b, time, tint) {
     ctx.drawImage(img, -ax * sw, -ay * sh, sw, sh);
     ctx.restore();
     drawnArt.set(b, { img, x: px - ax * sw, y: py - ay * sh, w: sw, h: sh, flip });
+    if (b.derelict && b.site) { // la barre de la reparation, une fois demandee
+      if (!b.hold) {
+        const done = Math.min(1, b.build / (sim.siteSeconds(b) * 10));
+        ctx.fillStyle = 'rgba(14, 20, 22, 0.8)'; ctx.fillRect(x + 8, top + D + 2, W - 16, 5);
+        ctx.fillStyle = '#f8b579'; ctx.fillRect(x + 9, top + D + 3, (W - 18) * done, 3);
+      }
+      return;
+    }
     if (d.farm) drawFieldState(ctx, sim, b, x, top, W, D, time);
     if (b.crop === 'herbs' && !herbs) { // en attendant l'image du champ d'herbes : des rangs verts et des fleurs mauves
       ctx.fillStyle = 'rgba(70, 120, 60, 0.55)'; ctx.fillRect(x + 6, top + 6, W - 12, D - 12);

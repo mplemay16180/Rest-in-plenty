@@ -1,12 +1,12 @@
 // Demarrage, boucle de jeu, souris/clavier et panneaux.
 
-import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200048';
-import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200048';
-import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200048';
+import { Sim, TICKS_PER_SECOND, GROUNDS } from './sim.js?v=202612200056';
+import { drawWorld, cameraBounds, buildingBox, residentPoint, lookOf, setScenery, BORDER_KINDS, RIVER, SMALL, smallSrc, TW, TH } from './render.js?v=202612200056';
+import { loadText, t, pick as pickText, list as textList } from './text.js?v=202612200056';
 const sayLines = name => textList('say.' + name);
-import { createDream } from './dream.js?v=202612200048';
-import { createMusic } from './music.js?v=202612200048';
-import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200048';
+import { createDream } from './dream.js?v=202612200056';
+import { createMusic } from './music.js?v=202612200056';
+import { editableMap, blankMap, addBuilding, placeBorder, paint as edPaint, placeObstacle, placeDecor, eraseAt, mapBuildingAt, grabAt, moveGrabbed, mapToJson, OBSTACLE_WIDTH, DECOR_KINDS } from './editor.js?v=202612200056';
 
 const SAVE_KEY = 'after-us-save';
 const MORNING_KEY = 'after-us-morning';
@@ -411,7 +411,7 @@ function renderSide() {
   }
   html += `<h3>${esc(t('side.village'))}</h3>`;
   const B = k.beds;
-  const burnt = sim.s.buildings.filter(b => b.hold).length; // maisons brulees qui attendent ton ordre
+  const burnt = sim.s.buildings.filter(b => b.hold && b.burnt).length; // maisons brulees qui attendent ton ordre
   html += `<button class="line ${B.beds < B.n || burnt ? 'low' : ''}" data-kpi="beds">${icon('beds')}<span>${esc(t('kpi.beds', B))}${burnt ? esc(t('kpi.burnt', { n: burnt })) : ''}</span></button>`;
   if (k.winter) {
     const w = k.winter, bad = w.nights != null && w.nights < w.need;
@@ -902,6 +902,13 @@ panel.addEventListener('click', e => {
   if (who) { const r = sim.s.residents.find(x => x.id === +who.dataset.rid); if (r) goTo(r); return; }
   const bld = e.target.closest && e.target.closest('[data-bid]');
   if (bld) { ui.selected = { kind: 'b', id: +bld.dataset.bid }; renderPanel(); return; }
+  if (e.target.id === 'demolishBtn' && ui.selected) {
+    if (ui.demolish !== ui.selected.id) { ui.demolish = ui.selected.id; renderPanel(); return; }
+    const res = sim.demolish(ui.selected.id);
+    ui.demolish = null;
+    if (res.ok) { ui.selected = null; toast(t(res.lost ? 'hand.demolished_lost' : 'hand.demolished', { n: res.lost })); }
+    renderPanel(); return;
+  }
   if (e.target.id === 'repairBtn' && ui.selected) { sim.repair(ui.selected.id); renderPanel(); return; }
   if (e.target.id === 'upgradeBtn' && ui.selected) { sim.upgrade(ui.selected.id); renderPanel(); return; }
   if (e.target.id === 'overtimeBtn' && ui.selected) {
@@ -1031,7 +1038,7 @@ function renderPanel() {
     const title = b.past ? t(`memory.${b.tree}.title`) : b.type === 'memorial' ? t('panel.memorial', { name: b.name || '?' }) : owner ? t('panel.home', { name: owner }) : t('building.' + b.type);
     html += `<h2>${esc(title)}</h2>`;
     if (b.past) html += `<p class="memory">${esc(t(`memory.${b.tree}.note`))}</p>`; // la note de Mortimer
-    if (b.site) html += `<small>${esc(t(b.upgrading ? 'panel.site_upgrade' : b.burnt ? 'panel.site_burnt' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
+    if (b.site) html += `<small>${esc(t(b.upgrading ? 'panel.site_upgrade' : b.burnt ? 'panel.site_burnt' : b.derelict ? 'panel.site_derelict' : b.moved ? 'panel.site_moved' : b.type === 'memorial' ? 'panel.site_memorial' : 'panel.site'))}</small>`;
     if (key) html += `<div class="status"><span class="dot" style="background:${statusColor(key, b.alert)}"></span><span>${esc(t(key, b.vars))}</span></div>`;
     const goodsList = b.hold ? {} : b.site ? sim.siteCost(b) : { ...(d.input || {}), ...(d.output || {}), ...(d.storage || {}) };
     if (Object.keys(goodsList).length) {
@@ -1046,9 +1053,9 @@ function renderPanel() {
       }
     }
     if (b.hold) {
-      const cost = Object.entries(sim.def(b).cost).map(([g, n]) => `${n} ${t('good.' + g)}`).join(', ');
+      const cost = Object.entries(sim.siteCost(b)).map(([g, n]) => `${n} ${t('good.' + g)}`).join(', ');
       html += `<button id="repairBtn" class="spray">${esc(t('panel.repair', { cost }))}</button>`;
-      html += `<p class="muted">${esc(t('panel.repair_help'))}</p>`;
+      html += `<p class="muted">${esc(t(b.derelict ? 'panel.derelict_help' : 'panel.repair_help'))}</p>`;
     } else if (b.site) {
       const pct = Math.round(100 * b.build / (sim.siteSeconds(b) * TICKS_PER_SECOND));
       html += `<div class="row"><span>${esc(t('panel.work'))}</span><span class="bar"><i style="width:${pct}%;background:#c9a24a"></i></span><span>${pct}%</span></div>`;
@@ -1084,6 +1091,13 @@ function renderPanel() {
     const workers = sim.s.residents.filter(x => x.work === b.id);
     if (workers.length) html += `<small>${esc(t('panel.workers'))}</small><ul>${workers.map(w => `<li>${esc(w.name)} · ${esc(t(w.status, w.vars))}</li>`).join('')}</ul>`;
     if (!b.owner && b.type !== 'memorial') html += `<button id="moveBtn">${esc(t('panel.move'))}</button>`; // une maison de personnage et un arbre du souvenir ne bougent pas
+    // (sa demande) demolir, avec un 2e clic pour confirmer
+    if (!sim.canDemolish(b)) {
+      const sure = ui.demolish === b.id;
+      const back = b.site ? '' : Object.entries(sim.def(b).cost || {}).filter(([, n]) => n >= 2).map(([g, n]) => `${Math.floor(n / 2)} ${t('good.' + g)}`).join(', ');
+      html += `<button id="demolishBtn" class="danger">${esc(t(sure ? 'panel.demolish_sure' : 'panel.demolish'))}</button>`;
+      if (sure) html += `<p class="muted">${esc(t(back ? 'panel.demolish_help' : 'panel.demolish_help_free', { back }))}</p>`;
+    }
   } else if (sel && sel.kind === 'kpi') {
     html += renderKpi(sel.id);
   } else if (sel && sel.kind === 'pop') {
@@ -1185,6 +1199,12 @@ function edApplyAt(x, y, first) {
   }
   if (ED_BRUSHES.some(b => b[0] === tool)) { if (edPaint(m, sim, tool, x, y, ed.radius - 1)) ed.dirty = true; return; }
   if (tool === 'erase') { if (eraseAt(m, x, y, defs)) ed.dirty = true; return; }
+  if (tool === 'derelict') { // (sa demande) delabre au depart, ou plus ; pas les maisons des personnages ni les arbres
+    if (!first) return;
+    const i = mapBuildingAt(m, defs, x, y), mb = i >= 0 && m.buildings[i];
+    if (mb && !mb.owner && mb.type !== 'memorial') { if (mb.derelict) delete mb.derelict; else mb.derelict = true; ed.dirty = true; }
+    return;
+  }
   if (!first) return;
   if (tool === 'obstacle') { placeObstacle(m, ed.kind, x, y); ed.dirty = true; }
   if (tool === 'decor') { placeDecor(m, ed.kind, x, y); ed.dirty = true; }
@@ -1374,6 +1394,7 @@ function renderEditor() {
   h += btn('pan', null, { mark: '🧭' }, t('editor.tool.pan'));
   h += btn('move', null, { mark: '✋' }, t('editor.tool.move'));
   h += btn('erase', null, { mark: '✖' }, t('editor.tool.erase'));
+  h += btn('derelict', null, { mark: '🏚' }, t('editor.tool.derelict'));
   h += `</div><small>${esc(t('editor.buildings'))}</small><div class="grid">`;
   h += Object.keys(buildings).filter(k => !buildings[k].earthwork && !buildings[k].hidden && buildings[k].look?.sprite)
     .map(k => btn('building', k, { img: buildings[k].look.sprite }, t('building.' + k))).join('');

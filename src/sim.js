@@ -3,7 +3,7 @@
 // Aucun lien avec l'affichage : ce fichier tourne aussi dans Node pour les tests.
 // Tout l'etat du jeu est dans `sim.s` (un objet JSON simple) ; c'est ce qui est sauvegarde.
 
-import { findPath } from './path.js?v=202612200048';
+import { findPath } from './path.js?v=202612200056';
 
 export const SAVE_VERSION = 4;
 export const GROUNDS = ['forest', 'grass', 'dirt']; // les sols qu'on peut peindre
@@ -62,6 +62,8 @@ export class Sim {
       if (b.owner) sim.byId.get(r.id).owner = b.owner; // la maison d'un personnage
       if (b.crop === 'herbs') sim.byId.get(r.id).crop = 'herbs'; // un champ d'herbes des le depart (pour l'infirmerie)
       if (b.tree) Object.assign(sim.byId.get(r.id), { tree: b.tree, past: true }); // l'arbre d'un proche mort avant l'histoire
+      // (sa demande) delabre au depart : il est la, mais ne sert a rien tant que le joueur n'a pas demande la reparation
+      if (b.derelict && !b.owner && b.type !== 'memorial') Object.assign(sim.byId.get(r.id), { site: true, hold: true, derelict: true, build: 0, overtime: false });
       return r.id;
     });
     sim.unplaced = unplaced;
@@ -575,7 +577,7 @@ export class Sim {
   produce(b) {
     const d = this.def(b);
     if (b.alert && b.alert.until < this.s.tick) b.alert = null;
-    if (b.hold) return setStatus(b, 'status.site_hold', {}); // brulee : attend que le joueur demande la reparation
+    if (b.hold) return setStatus(b, b.derelict ? 'status.derelict' : 'status.site_hold', {}); // brulee : attend que le joueur demande la reparation
     if (b.site) {
       const missing = Object.entries(this.siteCost(b)).find(([g, n]) => (b.inv[g] || 0) < n);
       return missing ? setStatus(b, 'status.site_waiting', { good: missing[0] }) : setStatus(b, b.moved ? 'status.site_moving' : 'status.site_ready', {});
@@ -652,10 +654,15 @@ export class Sim {
   // ---------- chantiers ----------
 
   // Un chantier deplace ne demande aucun materiau ; il se remonte en la moitie du temps.
-  siteCost(b) { return b.moved ? {} : b.upgrading ? this.rules.tier2.upgrade : this.def(b).cost; }
+  siteCost(b) { return b.moved ? {} : b.upgrading ? this.rules.tier2.upgrade : b.derelict ? this.repairCost(b) : this.def(b).cost; }
+  // un batiment delabre : la moitie de son prix (arrondie vers le haut), ou 2 bois s'il etait gratuit
+  repairCost(b) {
+    const c = Object.entries(this.def(b).cost || {}).filter(([, n]) => n > 0);
+    return c.length ? Object.fromEntries(c.map(([g, n]) => [g, Math.ceil(n / 2)])) : { wood: 2 };
+  }
   siteSeconds(b) {
     const M = this.rules.move, d = this.def(b);
-    return b.moved ? (d.build || M.baseSeconds) * M.factor : d.build;
+    return b.moved || b.derelict ? (d.build || M.baseSeconds) * M.factor : d.build;
   }
   siteReady(b) { return b.site && !b.hold && Object.entries(this.siteCost(b)).every(([g, n]) => (b.inv[g] || 0) >= n); }
 
@@ -710,9 +717,9 @@ export class Sim {
       return;
     }
     for (const [g, n] of Object.entries(this.siteCost(b))) b.inv[g] -= n;
-    if (!b.moved && !b.burnt) this.s.stats.built = (this.s.stats.built || 0) + 1;
+    if (!b.moved && !b.burnt && !b.derelict) this.s.stats.built = (this.s.stats.built || 0) + 1;
     if (b.upgrading) { b.tier = 2; delete b.upgrading; } // la hutte est maintenant en pierre et argile
-    b.site = false; b.overtime = false; delete b.build; delete b.moved; delete b.burnt;
+    b.site = false; b.overtime = false; delete b.build; delete b.moved; delete b.burnt; delete b.derelict;
     if (b.felled) { this.put('wood', b.felled); delete b.felled; } // les arbres abattus pour faire de la place
   }
 
@@ -744,6 +751,29 @@ export class Sim {
     delete b.hold;
     this.changed();
     return true;
+  }
+
+  // (sa demande) demolir : le batiment disparait tout de suite. On recupere ce qu'il contenait et la moitie
+  // de son prix (un chantier pas fini rend ce qui a ete livre). Les maisons des personnages, les arbres
+  // du souvenir et le moulin restent (l'histoire en a besoin).
+  canDemolish(b) {
+    if (!b) return 'place.unknown';
+    if (b.owner) return 'demolish.home';
+    if (b.type === 'memorial') return 'demolish.memorial';
+    if (b.type === 'mill') return 'demolish.mill';
+    if (this.def(b).earthwork) return 'demolish.earthwork';
+    return null;
+  }
+  demolish(id) {
+    const b = this.byId.get(id);
+    const no = this.canDemolish(b);
+    if (no) return { ok: false, reason: no };
+    const back = { ...b.inv };
+    if (!b.site) for (const [g, n] of Object.entries(this.def(b).cost || {})) back[g] = (back[g] || 0) + Math.floor(n / 2);
+    this.removeBuilding(b);
+    let lost = 0;
+    for (const [g, n] of Object.entries(back)) if (n > 0) lost += n - this.put(g, n);
+    return { ok: true, back, lost };
   }
 
   setOvertime(id, on) {

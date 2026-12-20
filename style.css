@@ -334,3 +334,5 @@ body.rushing #speed [aria-pressed=true] { box-shadow: 0 0 0 2px #f8b579 inset; }
 #build button.locked { display: none; }
 #build .tempIcon { font-style: normal; font-size: 30px; line-height: 46px; height: 46px; }
 #toast { z-index: 40; bottom: 64px; font-size: 17px; }
+#panel button.danger { color: #e7a08f; border-color: #7a3b32; }
+#panel button.danger:hover { background: #3a1f22; }

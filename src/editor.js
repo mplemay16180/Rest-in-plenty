@@ -2,7 +2,7 @@
 // puis le jeu la reconstruit avec Sim.newGame. Ce qu'on voit = ce que le jeu fera.
 // Ici : seulement les operations sur la carte (testables sans navigateur).
 
-import { Sim } from './sim.js?v=202612200048';
+import { Sim } from './sim.js?v=202612200056';
 
 // la place au sol des obstacles peints, en cases (comme dans data/map.json)
 export const OBSTACLE_WIDTH = { boulder: 1, rocks: 2, mound: 2, car: 2, slab: 1, pylon: 2, brambles: 2, sinkhole: 1, log: 3, tyres: 2 };

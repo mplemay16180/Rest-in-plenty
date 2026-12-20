@@ -942,3 +942,26 @@ test('palier 2 : carriere contre les roches (qui s epuisent), glaisiere au bord 
   sim.burnHuts(rep, 99);
   assert.ok(sim.s.buildings.includes(hut) && !hut.burnt, 'la pierre ne brule pas');
 });
+
+test('(sa demande) delabre au depart : rien tant que le joueur ne repare pas ; demolir rend la moitie', () => {
+  const big = read('data/map.json');
+  const sim = Sim.newGame(defs, big);
+  const hut = sim.s.buildings.find(b => b.type === 'hut' && b.derelict);
+  const field = sim.s.buildings.find(b => b.type === 'field' && b.derelict);
+  assert.ok(hut && field && hut.hold && hut.site, 'la hutte et le champ delabres sont en attente');
+  assert.deepEqual(sim.siteCost(hut), { wood: 3, straw: 2 }, 'la moitie du prix de la hutte');
+  assert.deepEqual(sim.siteCost(field), { wood: 2 }, 'un champ gratuit coute 2 bois a reparer');
+  assert.deepEqual(sim.needs(hut), {}, 'rien n\'est livre avant l\'ordre');
+  assert.ok(sim.repair(hut.id) && !hut.hold);
+  hut.inv = { wood: 3, straw: 2 };
+  sim.finishSite(hut);
+  assert.ok(!hut.site && !hut.derelict, 'reparee, la hutte sert');
+  // demolir
+  assert.equal(sim.demolish(find(sim, 'mill').id).ok, false, 'le moulin reste');
+  assert.equal(sim.demolish(sim.s.buildings.find(b => b.owner).id).ok, false, 'la maison d\'un personnage reste');
+  const wood0 = sim.totalGoods('wood'), straw0 = sim.totalGoods('straw');
+  const res = sim.demolish(hut.id);
+  assert.ok(res.ok && !sim.byId.get(hut.id));
+  assert.equal(sim.totalGoods('wood') - wood0, 3, 'la moitie du bois revient');
+  assert.equal(sim.totalGoods('straw') - straw0, 2, 'la moitie de la paille revient');
+});
